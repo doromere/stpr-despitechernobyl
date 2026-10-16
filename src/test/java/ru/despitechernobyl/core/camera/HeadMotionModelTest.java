@@ -172,6 +172,43 @@ public class HeadMotionModelTest {
         assertTrue("мягкое приземление: " + peak, peak < 0.4f);
     }
 
+    /** Наибольшее изменение каждой оси за один тик, градусы или блоки (признак «рывка» в анимации). */
+    private float[] maxStepDelta(HeadMotionModel m, HeadMotionInput in, int warmup, int ticks) {
+        float[] d = new float[4];
+        CameraOffset prev = null;
+        for (int i = 0; i < warmup + ticks; i++) {
+            CameraOffset o = m.tick(in, settings);
+            if (i >= warmup && prev != null) {
+                d[0] = Math.max(d[0], Math.abs(o.pitch - prev.pitch));
+                d[1] = Math.max(d[1], Math.abs(o.yaw - prev.yaw));
+                d[2] = Math.max(d[2], Math.abs(o.roll - prev.roll));
+                d[3] = Math.max(d[3], Math.abs(o.down - prev.down));
+            }
+            prev = o;
+        }
+        return d;
+    }
+
+    @Test
+    public void idleBreathingIsSeamlessAcrossManyBreathCycles() {
+        // 5000 тиков = больше 60 «вдохов»: любой разрыв фазы на стыке цикла даст рывок.
+        float[] d = maxStepDelta(new HeadMotionModel(), walking(0), 200, 5000);
+        assertTrue("pitch: " + d[0], d[0] < 0.02f);
+        assertTrue("yaw: " + d[1], d[1] < 0.02f);
+        assertTrue("roll: " + d[2], d[2] < 0.02f);
+        assertTrue("down: " + d[3], d[3] < 0.001f);
+    }
+
+    @Test
+    public void walkingIsSeamlessAcrossManyStrides() {
+        float[] d = maxStepDelta(new HeadMotionModel(), walking(WALK), 200, 5000);
+        // Границы чуть выше естественной скорости изменения синуса (амплитуда * частота): 0,37 / 0,12 / 0,21 / 0,012.
+        assertTrue("pitch: " + d[0], d[0] < 0.42f);
+        assertTrue("yaw: " + d[1], d[1] < 0.16f);
+        assertTrue("roll: " + d[2], d[2] < 0.24f);
+        assertTrue("down: " + d[3], d[3] < 0.014f);
+    }
+
     @Test
     public void shortHopOrStairStepDoesNotTriggerLandingKick() {
         HeadMotionModel m = new HeadMotionModel();

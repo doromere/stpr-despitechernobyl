@@ -21,6 +21,12 @@ public final class HeadMotionModel {
     private static final double STRIDE_RAD_PER_BLOCK = 2.0 * Math.PI / STRIDE_BLOCKS;
     /** Период дыхания, тиков (4 секунды). */
     private static final double BREATH_PERIOD_TICKS = 80.0;
+    /**
+     * Фазу дыхания сбрасываем не на 2π, а на 32π. Составляющие дыхания идут с множителями 1, 1/2 и 3/8,
+     * и только на 32π все три делают целое число оборотов (32π, 16π, 12π). При сбросе на 2π синусы
+     * с дробными множителями «прыгали» бы каждые 4 секунды (видно как лёгкое вздёргивание камеры).
+     */
+    private static final double BREATH_WRAP = 32.0 * Math.PI;
 
     /** Жёсткие пределы итоговой поправки, градусов: камера не должна «ломать» прицеливание. */
     public static final float MAX_PITCH = 4.5f;
@@ -92,8 +98,8 @@ public final class HeadMotionModel {
         idleBlend += (idleTarget - idleBlend) * 0.10;
 
         // --- Фазы ---
-        stridePhase = wrap(stridePhase + walkSpeed * STRIDE_RAD_PER_BLOCK);
-        breathPhase = wrap(breathPhase + 2.0 * Math.PI / BREATH_PERIOD_TICKS);
+        stridePhase = wrap(stridePhase + walkSpeed * STRIDE_RAD_PER_BLOCK, 2.0 * Math.PI);
+        breathPhase = wrap(breathPhase + 2.0 * Math.PI / BREATH_PERIOD_TICKS, BREATH_WRAP);
 
         double pitch = 0;
         double yaw = 0;
@@ -113,7 +119,7 @@ public final class HeadMotionModel {
         double breath = s.breathing * k * idleBlend;
         pitch += breath * 0.14 * Math.sin(breathPhase);
         roll += breath * 0.10 * Math.sin(breathPhase * 0.5 + 1.3);
-        yaw += breath * 0.06 * Math.sin(breathPhase * 0.37 + 0.4);
+        yaw += breath * 0.06 * Math.sin(breathPhase * 0.375 + 0.4);
         down += s.verticalBob * breath * 0.004 * Math.sin(breathPhase);
 
         // --- Наклон при движении боком ---
@@ -153,9 +159,9 @@ public final class HeadMotionModel {
                 (float) clamp(down, -MAX_DOWN, MAX_DOWN));
     }
 
-    private static double wrap(double phase) {
-        double twoPi = 2.0 * Math.PI;
-        return phase >= twoPi ? phase - twoPi * Math.floor(phase / twoPi) : phase;
+    /** Приводит фазу к диапазону [0, period). Все множители фазы в формулах должны делать целое число оборотов за period. */
+    private static double wrap(double phase, double period) {
+        return phase >= period ? phase - period * Math.floor(phase / period) : phase;
     }
 
     private static double clamp(double v, double lo, double hi) {
