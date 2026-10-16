@@ -1,4 +1,4 @@
-package ru.despitechernobyl.command;
+package ru.despitechernobyl.mc.command;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -15,7 +15,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
-import ru.despitechernobyl.tile.TileEntityLootContainer;
+import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
 
 /**
  * Админская команда /dc (нужны права оператора).

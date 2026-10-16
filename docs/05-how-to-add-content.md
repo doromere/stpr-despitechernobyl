@@ -1,7 +1,7 @@
 # Как добавить контент
 
 ## Новый предмет
-1. `init/ModItems.java`: добавьте поле, например
+1. `mc/init/ModItems.java`: добавьте поле, например
    `public static final Item BATTERY = new ItemBase("battery", Rarity.UNCOMMON);`
    и добавьте его в массив `ALL`.
 2. Модель: `assets/despitechernobyl/models/item/battery.json`
@@ -14,8 +14,8 @@
 5. Чтобы он выпадал, добавьте его в нужную таблицу лута (ниже).
 
 ## Новый контейнер
-1. `block/ContainerType.java`: новая строка (имя, размер кратно 9, секунды респавна, редкость).
-2. `init/ModBlocks.java`: поле блока + добавить в массив `ALL`.
+1. `core/ContainerType.java`: новая строка (имя, размер кратно 9, секунды респавна, редкость).
+2. `mc/init/ModBlocks.java`: поле блока + добавить в массив `ALL`.
 3. Файлы: `blockstates/<имя>.json`, `models/block/<имя>.json`, `models/item/<имя>.json`,
    `textures/blocks/<имя>.png` (по образцу `wooden_crate`).
 4. Переводы: `tile.despitechernobyl.<имя>.name` и `container.despitechernobyl.<имя>`.

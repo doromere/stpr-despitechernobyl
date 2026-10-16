@@ -13,11 +13,11 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 | Что есть | Где |
 |---|---|
 | Сборка Forge 1.12.2 (Gradle) | `build.gradle` |
-| 4 редкости (обычный / необычный / редкий / эпический) | `util/Rarity.java` |
-| 7 предметов-заглушек для лута | `init/ModItems.java` |
-| 3 блока-контейнера (ящик, шкафчик, военный ящик) | `init/ModBlocks.java`, `block/ContainerType.java` |
+| 4 редкости (обычный / необычный / редкий / эпический) | `core/Rarity.java` |
+| 7 предметов-заглушек для лута | `mc/init/ModItems.java` |
+| 3 блока-контейнера (ящик, шкафчик, военный ящик) | `mc/init/ModBlocks.java`, `core/ContainerType.java` |
 | Таблицы лута по контейнерам | `src/main/resources/assets/despitechernobyl/loot_tables/containers/` |
-| Респавн лута по таймеру | `tile/TileEntityLootContainer.java` |
+| Респавн лута по таймеру | `mc/tile/TileEntityLootContainer.java` |
 | Тексты RU + EN | `assets/despitechernobyl/lang/` |
 
 Артефакты, аномалии, крафт, оружие, выброс, радиация, мутанты и NPC в скелет **не входят**:
@@ -44,6 +44,7 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 Нужны JDK 8 и Gradle (идёт в проекте). Подробно: [docs/03-setup-guide.md](docs/03-setup-guide.md).
 
 ```
+gradlew test         # тесты ядра (без Minecraft)
 gradlew build        # собрать мод -> build/libs/despitechernobyl-0.1.0.jar
 gradlew runClient    # запустить Minecraft с модом
 gradlew runServer    # запустить тестовый сервер

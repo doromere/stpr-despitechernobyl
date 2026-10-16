@@ -1,4 +1,4 @@
-package ru.despitechernobyl.block;
+package ru.despitechernobyl.mc.block;
 
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
@@ -12,8 +12,9 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import ru.despitechernobyl.Reference;
-import ru.despitechernobyl.init.ModCreativeTab;
-import ru.despitechernobyl.tile.TileEntityLootContainer;
+import ru.despitechernobyl.core.ContainerType;
+import ru.despitechernobyl.mc.init.ModCreativeTab;
+import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
 
 /**
  * Блок-контейнер с лутом. Игрок ПКМ открывает инвентарь, содержимое берётся из таблицы лута

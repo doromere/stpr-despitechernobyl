@@ -1,10 +1,9 @@
-package ru.despitechernobyl.block;
-
-import ru.despitechernobyl.util.Rarity;
+package ru.despitechernobyl.core;
 
 /**
  * Виды контейнеров с лутом. Каждый вид = имя блока + таблица лута + размер + время респавна.
- * Чтобы добавить новый контейнер, добавь строку сюда, потом блок в ModBlocks (см. docs/05).
+ * Чтобы добавить новый контейнер, добавь строку сюда, потом блок в mc/init/ModBlocks (см. docs/05).
+ * Это правила (ядро): без Minecraft, поэтому покрыто обычными тестами.
  */
 public enum ContainerType {
     //            имя блока        размер  респавн (сек)  редкость контейнера

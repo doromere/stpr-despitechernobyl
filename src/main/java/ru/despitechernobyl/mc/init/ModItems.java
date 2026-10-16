@@ -1,13 +1,13 @@
-package ru.despitechernobyl.init;
+package ru.despitechernobyl.mc.init;
 
 import net.minecraft.item.Item;
 import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import ru.despitechernobyl.Reference;
-import ru.despitechernobyl.item.ItemBase;
-import ru.despitechernobyl.item.ItemFoodBase;
-import ru.despitechernobyl.util.Rarity;
+import ru.despitechernobyl.mc.item.ItemBase;
+import ru.despitechernobyl.mc.item.ItemFoodBase;
+import ru.despitechernobyl.core.Rarity;
 
 /**
  * Все предметы мода. Чтобы добавить новый предмет:

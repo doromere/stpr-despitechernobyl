@@ -1,4 +1,4 @@
-package ru.despitechernobyl.proxy;
+package ru.despitechernobyl.mc.proxy;
 
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;

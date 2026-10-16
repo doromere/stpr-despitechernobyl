@@ -1,4 +1,4 @@
-package ru.despitechernobyl.client;
+package ru.despitechernobyl.mc.client;
 
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.item.Item;
@@ -8,8 +8,8 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import ru.despitechernobyl.Reference;
-import ru.despitechernobyl.init.ModBlocks;
-import ru.despitechernobyl.init.ModItems;
+import ru.despitechernobyl.mc.init.ModBlocks;
+import ru.despitechernobyl.mc.init.ModItems;
 
 /** Привязывает json-модели к предметам и блокам. Работает только на клиенте. */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)

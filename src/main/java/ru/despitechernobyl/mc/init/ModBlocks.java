@@ -1,4 +1,4 @@
-package ru.despitechernobyl.init;
+package ru.despitechernobyl.mc.init;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
@@ -7,8 +7,8 @@ import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import ru.despitechernobyl.Reference;
-import ru.despitechernobyl.block.BlockLootContainer;
-import ru.despitechernobyl.block.ContainerType;
+import ru.despitechernobyl.mc.block.BlockLootContainer;
+import ru.despitechernobyl.core.ContainerType;
 
 /** Все блоки мода и их предметы-блоки. */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID)

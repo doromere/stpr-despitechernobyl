@@ -1,4 +1,4 @@
-package ru.despitechernobyl.init;
+package ru.despitechernobyl.mc.init;
 
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.ItemStack;

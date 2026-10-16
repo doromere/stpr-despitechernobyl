@@ -7,8 +7,8 @@ import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import org.apache.logging.log4j.Logger;
-import ru.despitechernobyl.command.CommandDc;
-import ru.despitechernobyl.proxy.CommonProxy;
+import ru.despitechernobyl.mc.command.CommandDc;
+import ru.despitechernobyl.mc.proxy.CommonProxy;
 
 /** Точка входа мода. Всё остальное регистрируется в пакете init. */
 @Mod(modid = Reference.MOD_ID, name = Reference.NAME, version = Reference.VERSION,

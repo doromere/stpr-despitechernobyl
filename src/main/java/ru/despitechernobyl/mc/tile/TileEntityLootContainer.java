@@ -1,4 +1,4 @@
-package ru.despitechernobyl.tile;
+package ru.despitechernobyl.mc.tile;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -11,7 +11,8 @@ import net.minecraft.tileentity.TileEntityLockableLoot;
 import net.minecraft.util.NonNullList;
 import net.minecraft.util.ResourceLocation;
 import ru.despitechernobyl.Reference;
-import ru.despitechernobyl.block.ContainerType;
+import ru.despitechernobyl.core.ContainerType;
+import ru.despitechernobyl.core.RespawnClock;
 
 /**
  * Хранит предметы контейнера и логику респавна лута.
@@ -25,7 +26,7 @@ public class TileEntityLootContainer extends TileEntityLockableLoot {
     private ContainerType type;
     private NonNullList<ItemStack> items;
     /** Тик мира, начиная с которого лут можно обновить. -1 = ещё ни разу не заполнялся. */
-    private long nextRefillTick = -1L;
+    private long nextRefillTick = RespawnClock.NEVER_FILLED;
 
     /** Нужен Minecraft'у для загрузки из файла сохранения: тип восстановится из NBT. */
     public TileEntityLootContainer() {
@@ -44,10 +45,10 @@ public class TileEntityLootContainer extends TileEntityLockableLoot {
     /** Вызывать на сервере перед открытием GUI. */
     public void prepareForOpen() {
         long now = world.getTotalWorldTime();
-        if (nextRefillTick < 0L || now >= nextRefillTick) {
+        if (RespawnClock.isDue(now, nextRefillTick)) {
             items.clear();
             setLootTable(new ResourceLocation(Reference.MOD_ID, type.getLootTablePath()), world.rand.nextLong());
-            nextRefillTick = now + type.getRespawnTicks();
+            nextRefillTick = RespawnClock.nextRefillAfter(now, type.getRespawnTicks());
             markDirty();
         }
     }
@@ -57,16 +58,13 @@ public class TileEntityLootContainer extends TileEntityLockableLoot {
      * Само содержимое меняется при открытии, поэтому здесь достаточно сбросить время.
      */
     public void forceRefill() {
-        nextRefillTick = -1L;
+        nextRefillTick = RespawnClock.NEVER_FILLED;
         markDirty();
     }
 
     /** Сколько тиков осталось до возможного обновления. 0 = при следующем открытии обновится. */
     public long getTicksUntilRefill() {
-        if (nextRefillTick < 0L) {
-            return 0L;
-        }
-        return Math.max(0L, nextRefillTick - world.getTotalWorldTime());
+        return RespawnClock.ticksUntil(world.getTotalWorldTime(), nextRefillTick);
     }
 
     public ContainerType getContainerType() {
@@ -128,7 +126,7 @@ public class TileEntityLootContainer extends TileEntityLockableLoot {
             }
         }
         setType(loaded);
-        nextRefillTick = compound.hasKey("NextRefill") ? compound.getLong("NextRefill") : -1L;
+        nextRefillTick = compound.hasKey("NextRefill") ? compound.getLong("NextRefill") : RespawnClock.NEVER_FILLED;
         if (!checkLootAndRead(compound)) {
             ItemStackHelper.loadAllItems(compound, items);
         }
