@@ -21,3 +21,7 @@ commands.despitechernobyl.info=Container %s: %s s until loot refresh.
 commands.despitechernobyl.refill.one=Container %s will refresh on next open.
 commands.despitechernobyl.refill.radius=Containers reset: %s (radius %s).
 commands.despitechernobyl.no_container=Look at a loot container (within 8 blocks).
+key.despitechernobyl.camera_toggle=Camera effects (on/off)
+key.categories.despitechernobyl=Despite Chernobyl
+msg.despitechernobyl.camera.on=Camera effects: on
+msg.despitechernobyl.camera.off=Camera effects: off

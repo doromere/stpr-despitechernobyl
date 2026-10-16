@@ -21,3 +21,7 @@ commands.despitechernobyl.info=Контейнер %s: до обновления 
 commands.despitechernobyl.refill.one=Контейнер %s обновится при следующем открытии.
 commands.despitechernobyl.refill.radius=Контейнеров сброшено: %s (радиус %s).
 commands.despitechernobyl.no_container=Смотрите на контейнер с лутом (до 8 блоков).
+key.despitechernobyl.camera_toggle=Эффекты камеры (вкл/выкл)
+key.categories.despitechernobyl=Несмотря на Чернобыль
+msg.despitechernobyl.camera.on=Эффекты камеры: включены
+msg.despitechernobyl.camera.off=Эффекты камеры: выключены

@@ -24,6 +24,9 @@
 | `mc/block/BlockLootContainer.java` | Блок-контейнер (ПКМ открывает лут) |
 | `mc/tile/TileEntityLootContainer.java` | Хранилище предметов; вызывает правила из `core` |
 | `mc/command/CommandDc.java` | Админская команда `/dc` (info, refill) |
+| `core/camera/` | Модель движений головы от первого лица (математика, без Minecraft) |
+| `mc/client/camera/CameraHandler.java` | Применяет модель к камере игрока (события Forge, клавиша F7) |
+| `mc/config/ModConfig.java`, `mc/client/ClientConfigSync.java` | Клиентские настройки (config/despitechernobyl-client.cfg) |
 | `mc/util/RarityTooltip.java` | Цвет и перевод редкости в подсказке |
 | `mc/client/ModelHandler.java` | Привязка json-моделей (только клиент) |
 
