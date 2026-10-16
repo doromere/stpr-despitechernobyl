@@ -34,7 +34,9 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 | [docs/04-architecture.md](docs/04-architecture.md) | Карта кода: что где лежит |
 | [docs/05-how-to-add-content.md](docs/05-how-to-add-content.md) | Как добавить предмет, контейнер, таблицу лута |
 | [docs/06-assets-pipeline.md](docs/06-assets-pipeline.md) | Blender, модели, текстуры, заглушки |
-| [docs/07-open-questions.md](docs/07-open-questions.md) | Нерешённые вопросы |
+| [docs/07-open-questions.md](docs/07-open-questions.md) | Решённое и открытые вопросы |
+| [docs/08-hosting-and-scaling.md](docs/08-hosting-and-scaling.md) | Хостинг и рост до 1000+ онлайна |
+| [docs/09-gameplay-rules.md](docs/09-gameplay-rules.md) | Смерть, экономика, карта |
 
 ## Быстрый старт
 
