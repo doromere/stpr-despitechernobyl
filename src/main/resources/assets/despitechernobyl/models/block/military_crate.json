@@ -1,6 +1,12 @@
 {
-  "parent": "block/cube_all",
+  "parent": "block/cube",
   "textures": {
-    "all": "despitechernobyl:blocks/military_crate"
+    "particle": "despitechernobyl:blocks/military_crate_side",
+    "down": "despitechernobyl:blocks/military_crate_top",
+    "up": "despitechernobyl:blocks/military_crate_top",
+    "north": "despitechernobyl:blocks/military_crate_front",
+    "east": "despitechernobyl:blocks/military_crate_side",
+    "south": "despitechernobyl:blocks/military_crate_side",
+    "west": "despitechernobyl:blocks/military_crate_side"
   }
 }

@@ -1,6 +1,12 @@
 {
-  "parent": "block/cube_all",
+  "parent": "block/cube",
   "textures": {
-    "all": "despitechernobyl:blocks/wooden_crate"
+    "particle": "despitechernobyl:blocks/wooden_crate_side",
+    "down": "despitechernobyl:blocks/wooden_crate_top",
+    "up": "despitechernobyl:blocks/wooden_crate_top",
+    "north": "despitechernobyl:blocks/wooden_crate_front",
+    "east": "despitechernobyl:blocks/wooden_crate_side",
+    "south": "despitechernobyl:blocks/wooden_crate_side",
+    "west": "despitechernobyl:blocks/wooden_crate_side"
   }
 }

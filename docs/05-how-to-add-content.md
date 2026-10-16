@@ -17,7 +17,8 @@
 1. `core/ContainerType.java`: новая строка (имя, размер кратно 9, секунды респавна, редкость).
 2. `mc/init/ModBlocks.java`: поле блока + добавить в массив `ALL`.
 3. Файлы: `blockstates/<имя>.json`, `models/block/<имя>.json`, `models/item/<имя>.json`,
-   `textures/blocks/<имя>.png` (по образцу `wooden_crate`).
+   `textures/blocks/<имя>_top.png`, `<имя>_side.png`, `<имя>_front.png` (по образцу `wooden_crate`; в blockstate скопируйте
+   четыре варианта `facing=...`, они разворачивают лицо блока).
 4. Переводы: `tile.despitechernobyl.<имя>.name` и `container.despitechernobyl.<имя>`.
 5. Таблица лута: `loot_tables/containers/<имя>.json`.
 

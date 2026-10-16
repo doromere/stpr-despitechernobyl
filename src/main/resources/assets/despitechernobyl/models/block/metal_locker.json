@@ -1,6 +1,12 @@
 {
-  "parent": "block/cube_all",
+  "parent": "block/cube",
   "textures": {
-    "all": "despitechernobyl:blocks/metal_locker"
+    "particle": "despitechernobyl:blocks/metal_locker_side",
+    "down": "despitechernobyl:blocks/metal_locker_top",
+    "up": "despitechernobyl:blocks/metal_locker_top",
+    "north": "despitechernobyl:blocks/metal_locker_front",
+    "east": "despitechernobyl:blocks/metal_locker_side",
+    "south": "despitechernobyl:blocks/metal_locker_side",
+    "west": "despitechernobyl:blocks/metal_locker_side"
   }
 }

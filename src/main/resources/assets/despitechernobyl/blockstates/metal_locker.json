@@ -1,7 +1,19 @@
 {
   "variants": {
-    "normal": {
+    "facing=north": {
       "model": "despitechernobyl:metal_locker"
+    },
+    "facing=east": {
+      "model": "despitechernobyl:metal_locker",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "despitechernobyl:metal_locker",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "despitechernobyl:metal_locker",
+      "y": 270
     }
   }
 }
