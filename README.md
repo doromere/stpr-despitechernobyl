@@ -37,6 +37,7 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 | [docs/07-open-questions.md](docs/07-open-questions.md) | Решённое и открытые вопросы |
 | [docs/08-hosting-and-scaling.md](docs/08-hosting-and-scaling.md) | Хостинг и рост до 1000+ онлайна |
 | [docs/09-gameplay-rules.md](docs/09-gameplay-rules.md) | Смерть, экономика, карта |
+| [docs/10-engine-and-graphics-strategy.md](docs/10-engine-and-graphics-strategy.md) | Амбиция «отдельная игра», движок и графика |
 
 ## Быстрый старт
 
