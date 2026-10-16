@@ -55,3 +55,5 @@ cd stpr-despitechernobyl
 - **«Unsupported class file major version»**: запущено не на JDK 8.
 - **Ошибки кодировки русских букв**: проект собирается в UTF-8, ничего менять не нужно.
 - **Нехватка памяти при первой настройке**: в `gradle.properties` значение `-Xmx3G` можно увеличить.
+- **Фиолетово-чёрные квадраты вместо текстур / в логе `FileNotFoundException ... blockstates`**: ресурсы не попали в папку с классами. В `build.gradle` для этого стоит строка `sourceSets.main.output.resourcesDir = ...`. После правки сборки выполните `gradlew clean` и перезапустите игру.
+- **В логе `Couldn't load loot table ... Missing name entry for pool`**: в таблице лута у каждого пула (`pools`) должно быть поле `"name"`. Это требование Forge 1.12.2.

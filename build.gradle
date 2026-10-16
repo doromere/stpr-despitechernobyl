@@ -24,6 +24,9 @@ tasks.withType(JavaCompile) {
     options.encoding = 'UTF-8'
 }
 
+// Классы и ресурсы в одну папку: иначе Forge в среде разработки не видит json-модели, текстуры и lang-файлы.
+sourceSets.main.output.resourcesDir = sourceSets.main.java.outputDir
+
 processResources {
     // Подставляет версию в mcmod.info
     inputs.property 'version', project.version
