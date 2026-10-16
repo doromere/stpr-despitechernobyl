@@ -14,6 +14,7 @@
 | `block/BlockLootContainer.java` | Блок-контейнер (ПКМ открывает лут) |
 | `block/ContainerType.java` | **Настройки контейнеров**: размер, время респавна |
 | `tile/TileEntityLootContainer.java` | Хранилище предметов и логика респавна |
+| `command/CommandDc.java` | Админская команда `/dc` (info, refill) |
 | `util/Rarity.java` | Редкости и цвета |
 | `client/ModelHandler.java` | Привязка json-моделей (только клиент) |
 

@@ -52,6 +52,27 @@ public class TileEntityLootContainer extends TileEntityLockableLoot {
         }
     }
 
+    /**
+     * Админская команда: сделать так, чтобы при следующем открытии лут сразу бросился заново.
+     * Само содержимое меняется при открытии, поэтому здесь достаточно сбросить время.
+     */
+    public void forceRefill() {
+        nextRefillTick = -1L;
+        markDirty();
+    }
+
+    /** Сколько тиков осталось до возможного обновления. 0 = при следующем открытии обновится. */
+    public long getTicksUntilRefill() {
+        if (nextRefillTick < 0L) {
+            return 0L;
+        }
+        return Math.max(0L, nextRefillTick - world.getTotalWorldTime());
+    }
+
+    public ContainerType getContainerType() {
+        return type;
+    }
+
     // --- Инвентарь ---
 
     @Override

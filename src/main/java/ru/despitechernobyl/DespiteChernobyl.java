@@ -5,7 +5,9 @@ import net.minecraftforge.fml.common.SidedProxy;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import org.apache.logging.log4j.Logger;
+import ru.despitechernobyl.command.CommandDc;
 import ru.despitechernobyl.proxy.CommonProxy;
 
 /** Точка входа мода. Всё остальное регистрируется в пакете init. */
@@ -30,6 +32,12 @@ public class DespiteChernobyl {
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
         proxy.init(event);
+    }
+
+    /** Сервер запускается (в том числе встроенный в одиночной игре): регистрируем команды. */
+    @Mod.EventHandler
+    public void serverStarting(FMLServerStartingEvent event) {
+        event.registerServerCommand(new CommandDc());
     }
 
     @Mod.EventHandler

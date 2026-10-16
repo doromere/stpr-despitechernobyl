@@ -1,0 +1,117 @@
+package ru.despitechernobyl.command;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import javax.annotation.Nullable;
+import net.minecraft.command.CommandBase;
+import net.minecraft.command.CommandException;
+import net.minecraft.command.ICommandSender;
+import net.minecraft.command.WrongUsageException;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.world.World;
+import ru.despitechernobyl.tile.TileEntityLootContainer;
+
+/**
+ * Админская команда /dc (нужны права оператора).
+ *
+ *   /dc info              показать, сколько осталось до обновления контейнера, на который смотрите
+ *   /dc refill            обновить лут контейнера, на который смотрите
+ *   /dc refill <радиус>   обновить лут всех контейнеров в радиусе (1..64 блоков)
+ */
+public class CommandDc extends CommandBase {
+
+    private static final int MAX_RADIUS = 64;
+    private static final double REACH = 8.0D;
+
+    @Override
+    public String getName() {
+        return "dc";
+    }
+
+    @Override
+    public String getUsage(ICommandSender sender) {
+        return "commands.despitechernobyl.dc.usage";
+    }
+
+    @Override
+    public int getRequiredPermissionLevel() {
+        return 2;
+    }
+
+    @Override
+    public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
+        if (args.length == 0) {
+            throw new WrongUsageException(getUsage(sender));
+        }
+        EntityPlayerMP player = getCommandSenderAsPlayer(sender);
+        switch (args[0]) {
+            case "info":
+                info(player);
+                break;
+            case "refill":
+                refill(player, args);
+                break;
+            default:
+                throw new WrongUsageException(getUsage(sender));
+        }
+    }
+
+    private void info(EntityPlayerMP player) throws CommandException {
+        TileEntityLootContainer container = lookedAtContainer(player);
+        long seconds = container.getTicksUntilRefill() / 20L;
+        player.sendMessage(new TextComponentTranslation("commands.despitechernobyl.info",
+                container.getContainerType().getName(), seconds));
+    }
+
+    private void refill(EntityPlayerMP player, String[] args) throws CommandException {
+        if (args.length >= 2) {
+            int radius = parseInt(args[1], 1, MAX_RADIUS);
+            int count = refillInRadius(player.world, player.getPosition(), radius);
+            player.sendMessage(new TextComponentTranslation("commands.despitechernobyl.refill.radius", count, radius));
+        } else {
+            TileEntityLootContainer container = lookedAtContainer(player);
+            container.forceRefill();
+            player.sendMessage(new TextComponentTranslation("commands.despitechernobyl.refill.one",
+                    container.getContainerType().getName()));
+        }
+    }
+
+    private int refillInRadius(World world, BlockPos center, int radius) {
+        int count = 0;
+        // Копия списка: forceRefill() вызывает markDirty(), и мы не хотим менять список во время обхода.
+        for (TileEntity tile : new java.util.ArrayList<>(world.loadedTileEntityList)) {
+            if (tile instanceof TileEntityLootContainer && tile.getPos().distanceSq(center) <= (double) radius * radius) {
+                ((TileEntityLootContainer) tile).forceRefill();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Находит контейнер, на который игрок смотрит (до 8 блоков). Если такого нет, бросает понятную ошибку. */
+    private TileEntityLootContainer lookedAtContainer(EntityPlayerMP player) throws CommandException {
+        RayTraceResult hit = player.rayTrace(REACH, 1.0F);
+        if (hit != null && hit.typeOfHit == RayTraceResult.Type.BLOCK) {
+            TileEntity tile = player.world.getTileEntity(hit.getBlockPos());
+            if (tile instanceof TileEntityLootContainer) {
+                return (TileEntityLootContainer) tile;
+            }
+        }
+        throw new CommandException("commands.despitechernobyl.no_container");
+    }
+
+    @Override
+    public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
+                                          @Nullable BlockPos targetPos) {
+        if (args.length == 1) {
+            return getListOfStringsMatchingLastWord(args, Arrays.asList("info", "refill"));
+        }
+        return Collections.emptyList();
+    }
+}
