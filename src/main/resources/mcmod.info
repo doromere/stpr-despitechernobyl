@@ -1,0 +1,14 @@
+[
+  {
+    "modid": "despitechernobyl",
+    "name": "Despite Chernobyl",
+    "description": "Stalker-like survival mod: Chernobyl Exclusion Zone, right bank.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "authorList": [
+      "doromere"
+    ],
+    "credits": "",
+    "url": "https://github.com/doromere/stpr-despitechernobyl"
+  }
+]

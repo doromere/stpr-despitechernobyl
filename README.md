@@ -1,0 +1,47 @@
+# Despite Chernobyl (stpr-despitechernobyl)
+
+Мод для Minecraft **1.12.2** (Forge) в духе S.T.A.L.K.E.R.: Чернобыльская Зона Отчуждения,
+survival-horror, PvE и PvP, открытый мир. Основной геймплей: поиск лута, крафт, поиск артефактов.
+
+> **Лор.** Масштабный выброс накрыл левый берег ЧЗО. Люди переходят на правый берег,
+> где появились новые территории с новыми артефактами и аномалиями.
+
+## Статус
+
+Это **скелет проекта (v0.1.0)**. Он уже собирается и содержит рабочую основу первой игровой версии (MVP):
+
+| Что есть | Где |
+|---|---|
+| Сборка Forge 1.12.2 (Gradle) | `build.gradle` |
+| 4 редкости (обычный / необычный / редкий / эпический) | `util/Rarity.java` |
+| 7 предметов-заглушек для лута | `init/ModItems.java` |
+| 3 блока-контейнера (ящик, шкафчик, военный ящик) | `init/ModBlocks.java`, `block/ContainerType.java` |
+| Таблицы лута по контейнерам | `src/main/resources/assets/despitechernobyl/loot_tables/containers/` |
+| Респавн лута по таймеру | `tile/TileEntityLootContainer.java` |
+| Тексты RU + EN | `assets/despitechernobyl/lang/` |
+
+Артефакты, аномалии, крафт, оружие, выброс, радиация, мутанты и NPC в скелет **не входят**:
+они идут после MVP (см. [дорожную карту](docs/02-roadmap.md)).
+
+## Документация
+
+| Файл | Про что |
+|---|---|
+| [docs/00-vision.md](docs/00-vision.md) | Концепт, лор, столпы геймплея |
+| [docs/01-decisions.md](docs/01-decisions.md) | Принятые технические решения и почему |
+| [docs/02-roadmap.md](docs/02-roadmap.md) | Этапы разработки от MVP до релиза |
+| [docs/03-setup-guide.md](docs/03-setup-guide.md) | **Начни отсюда**: установка и первый запуск (пошагово) |
+| [docs/04-architecture.md](docs/04-architecture.md) | Карта кода: что где лежит |
+| [docs/05-how-to-add-content.md](docs/05-how-to-add-content.md) | Как добавить предмет, контейнер, таблицу лута |
+| [docs/06-assets-pipeline.md](docs/06-assets-pipeline.md) | Blender, модели, текстуры, заглушки |
+| [docs/07-open-questions.md](docs/07-open-questions.md) | Нерешённые вопросы |
+
+## Быстрый старт
+
+Нужны JDK 8 и Gradle (идёт в проекте). Подробно: [docs/03-setup-guide.md](docs/03-setup-guide.md).
+
+```
+gradlew build        # собрать мод -> build/libs/despitechernobyl-0.1.0.jar
+gradlew runClient    # запустить Minecraft с модом
+gradlew runServer    # запустить тестовый сервер
+```

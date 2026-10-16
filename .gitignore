@@ -1,0 +1,22 @@
+# Gradle / Forge
+.gradle/
+build/
+run/
+out/
+mcmodsrepo/
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+# Blender / работа с ассетами
+*.blend1
+*.blend2
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,39 @@
+# Как добавить контент
+
+## Новый предмет
+1. `init/ModItems.java`: добавьте поле, например
+   `public static final Item BATTERY = new ItemBase("battery", Rarity.UNCOMMON);`
+   и добавьте его в массив `ALL`.
+2. Модель: `assets/despitechernobyl/models/item/battery.json`
+   ```json
+   { "parent": "item/generated", "textures": { "layer0": "despitechernobyl:items/battery" } }
+   ```
+3. Текстура 16×16: `assets/despitechernobyl/textures/items/battery.png`
+4. Переводы: в `ru_ru.lang` и `en_us.lang`
+   `item.despitechernobyl.battery.name=Батарейка`
+5. Чтобы он выпадал, добавьте его в нужную таблицу лута (ниже).
+
+## Новый контейнер
+1. `block/ContainerType.java`: новая строка (имя, размер кратно 9, секунды респавна, редкость).
+2. `init/ModBlocks.java`: поле блока + добавить в массив `ALL`.
+3. Файлы: `blockstates/<имя>.json`, `models/block/<имя>.json`, `models/item/<имя>.json`,
+   `textures/blocks/<имя>.png` (по образцу `wooden_crate`).
+4. Переводы: `tile.despitechernobyl.<имя>.name` и `container.despitechernobyl.<имя>`.
+5. Таблица лута: `loot_tables/containers/<имя>.json`.
+
+## Таблица лута
+```json
+{
+  "pools": [{
+    "rolls": { "min": 1, "max": 3 },
+    "entries": [
+      { "type": "item", "name": "despitechernobyl:bandage", "weight": 30,
+        "functions": [{ "function": "set_count", "count": { "min": 1, "max": 2 } }] },
+      { "type": "empty", "weight": 20 }
+    ]
+  }]
+}
+```
+- `rolls`: сколько раз бросается жребий.
+- `weight`: относительный шанс. Шанс = вес / сумма всех весов.
+- `empty`: «ничего не выпало».
