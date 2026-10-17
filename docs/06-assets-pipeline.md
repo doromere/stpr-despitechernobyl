@@ -19,3 +19,5 @@
 Если используете чужие модели, текстуры или звуки, храните ссылку на источник и лицензию в `docs/credits.md`.
 
 Уровни улучшения графики описаны в [10-engine-and-graphics-strategy.md](10-engine-and-graphics-strategy.md).
+
+3D-модели блоков-декораций: [13-3d-models-guide.md](13-3d-models-guide.md).

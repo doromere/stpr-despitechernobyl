@@ -1,13 +1,23 @@
 package ru.despitechernobyl.mc.proxy;
 
+import net.minecraftforge.client.model.obj.OBJLoader;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
+import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.mc.client.camera.CameraHandler;
 
 /** Код только для клиента (модели, интерфейсы, рендер, клавиши). Сюда позже придут оружие и HUD. */
 @SideOnly(Side.CLIENT)
 public class ClientProxy extends CommonProxy {
+
+    @Override
+    public void preInit(FMLPreInitializationEvent event) {
+        super.preInit(event);
+        // Включаем загрузчик .obj для наших моделей (assets/despitechernobyl/models/block/*.obj).
+        OBJLoader.INSTANCE.addDomain(Reference.MOD_ID);
+    }
 
     @Override
     public void init(FMLInitializationEvent event) {

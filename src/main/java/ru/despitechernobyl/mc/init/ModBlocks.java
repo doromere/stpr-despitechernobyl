@@ -1,5 +1,16 @@
 package ru.despitechernobyl.mc.init;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
@@ -7,7 +18,11 @@ import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import ru.despitechernobyl.Reference;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import ru.despitechernobyl.core.PropDefinition;
 import ru.despitechernobyl.mc.block.BlockLootContainer;
+import ru.despitechernobyl.mc.block.BlockProp;
 import ru.despitechernobyl.core.ContainerType;
 
 /** Все блоки мода и их предметы-блоки. */
@@ -18,14 +33,69 @@ public final class ModBlocks {
     public static final Block METAL_LOCKER = new BlockLootContainer(ContainerType.METAL_LOCKER);
     public static final Block MILITARY_CRATE = new BlockLootContainer(ContainerType.MILITARY_CRATE);
 
-    private static final Block[] ALL = {WOODEN_CRATE, METAL_LOCKER, MILITARY_CRATE};
+    private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
 
-    private static final Item[] ITEM_BLOCKS = new Item[ALL.length];
+    private static final Block[] ALL = buildAll();
 
-    static {
-        for (int i = 0; i < ALL.length; i++) {
-            ITEM_BLOCKS[i] = new ItemBlock(ALL[i]).setRegistryName(ALL[i].getRegistryName());
+    private static final Item[] ITEM_BLOCKS = buildItemBlocks();
+
+    private static Block[] buildAll() {
+        List<Block> all = new ArrayList<>();
+        all.add(WOODEN_CRATE);
+        all.add(METAL_LOCKER);
+        all.add(MILITARY_CRATE);
+        for (PropDefinition prop : loadProps()) {
+            all.add(new BlockProp(prop));
         }
+        return all.toArray(new Block[0]);
+    }
+
+    private static Item[] buildItemBlocks() {
+        Item[] items = new Item[ALL.length];
+        for (int i = 0; i < ALL.length; i++) {
+            items[i] = new ItemBlock(ALL[i]).setRegistryName(ALL[i].getRegistryName());
+        }
+        return items;
+    }
+
+    /**
+     * Читает список блоков-декораций из assets/despitechernobyl/props.json.
+     * Файл ведёт инструмент tools/prepare_obj.py; ошибки в записях не ломают игру, запись просто пропускается.
+     */
+    private static List<PropDefinition> loadProps() {
+        List<PropDefinition> result = new ArrayList<>();
+        try (InputStream in = ModBlocks.class.getResourceAsStream("/assets/" + Reference.MOD_ID + "/props.json")) {
+            if (in == null) {
+                return result;
+            }
+            JsonObject root = new JsonParser().parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonArray array = root.has("props") ? root.getAsJsonArray("props") : new JsonArray();
+            Set<String> seen = new HashSet<>();
+            for (JsonElement element : array) {
+                JsonObject entry = element.getAsJsonObject();
+                double[] bounds = null;
+                if (entry.has("bounds")) {
+                    JsonArray b = entry.getAsJsonArray("bounds");
+                    bounds = new double[b.size()];
+                    for (int k = 0; k < b.size(); k++) {
+                        bounds[k] = b.get(k).getAsDouble();
+                    }
+                }
+                String[] error = new String[1];
+                PropDefinition def = PropDefinition.create(
+                        entry.has("name") ? entry.get("name").getAsString() : null, bounds, error);
+                if (def == null) {
+                    LOG.warn("props.json: skipped an entry: {}", error[0]);
+                } else if (!seen.add(def.getName())) {
+                    LOG.warn("props.json: duplicate prop '{}' skipped", def.getName());
+                } else {
+                    result.add(def);
+                }
+            }
+        } catch (Exception e) {
+            LOG.error("props.json could not be read, props are disabled", e);
+        }
+        return result;
     }
 
     @SubscribeEvent

@@ -38,6 +38,7 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 | [docs/08-hosting-and-scaling.md](docs/08-hosting-and-scaling.md) | Хостинг и рост до 1000+ онлайна |
 | [docs/09-gameplay-rules.md](docs/09-gameplay-rules.md) | Смерть, экономика, карта |
 | [docs/10-engine-and-graphics-strategy.md](docs/10-engine-and-graphics-strategy.md) | Амбиция «отдельная игра», движок и графика |
+| [docs/13-3d-models-guide.md](docs/13-3d-models-guide.md) | 3D-модели из Blender (OBJ) в игру |
 | [docs/12-textures-guide.md](docs/12-textures-guide.md) | Текстуры: как делать и менять |
 | [docs/11-camera-module.md](docs/11-camera-module.md) | Экспериментальный модуль: реалистичная камера от первого лица |
 

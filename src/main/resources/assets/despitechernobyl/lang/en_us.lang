@@ -25,3 +25,4 @@ key.despitechernobyl.camera_toggle=Camera effects (on/off)
 key.categories.despitechernobyl=Despite Chernobyl
 msg.despitechernobyl.camera.on=Camera effects: on
 msg.despitechernobyl.camera.off=Camera effects: off
+tile.despitechernobyl.prop_sample.name=Ammo Crate
