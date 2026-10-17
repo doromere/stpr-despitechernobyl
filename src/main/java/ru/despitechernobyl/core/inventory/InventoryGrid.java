@@ -1,0 +1,274 @@
+package ru.despitechernobyl.core.inventory;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Инвентарь-сетка: предмет занимает прямоугольник клеток (ширина × высота), стопки одинаковых предметов объединяются.
+ * Это правила (ядро): без Minecraft. Все операции проверяют границы и занятость, поэтому сервер может доверять
+ * только результату этих методов, а не координатам от клиента.
+ *
+ * Не потокобезопасен: используется из главного потока игры.
+ */
+public final class InventoryGrid {
+
+    private final int width;
+    private final int height;
+    private final boolean allowRotation;
+    private final PlacedItem[][] cells; // [x][y], ссылка на стопку, занимающую клетку
+    private final List<PlacedItem> items = new ArrayList<>();
+
+    public InventoryGrid(int width, int height, boolean allowRotation) {
+        if (width < 1 || height < 1 || width > 64 || height > 64) {
+            throw new IllegalArgumentException("grid size must be 1..64: " + width + "x" + height);
+        }
+        this.width = width;
+        this.height = height;
+        this.allowRotation = allowRotation;
+        this.cells = new PlacedItem[width][height];
+    }
+
+    public int getWidth() {
+        return width;
+    }
+
+    public int getHeight() {
+        return height;
+    }
+
+    public boolean isRotationAllowed() {
+        return allowRotation;
+    }
+
+    /** Стопка, занимающая клетку (x, y), или null (в том числе за пределами сетки). */
+    public PlacedItem itemAt(int x, int y) {
+        return inBounds(x, y) ? cells[x][y] : null;
+    }
+
+    /** Копия списка стопок в порядке добавления. */
+    public List<PlacedItem> items() {
+        return Collections.unmodifiableList(new ArrayList<>(items));
+    }
+
+    public int freeCells() {
+        int free = 0;
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                if (cells[x][y] == null) {
+                    free++;
+                }
+            }
+        }
+        return free;
+    }
+
+    /** Помещается ли предмет с левым верхним углом (x, y): внутри сетки и все клетки свободны. */
+    public boolean canPlace(ItemSpec spec, int x, int y, boolean rotated) {
+        return canPlaceIgnoring(spec, x, y, rotated, null);
+    }
+
+    /** Кладёт стопку в точное место. false, если не помещается или данные неверны. */
+    public boolean place(ItemSpec spec, int count, int x, int y, boolean rotated) {
+        if (spec == null || count < 1 || count > spec.getMaxStack() || !rotationValid(spec, rotated)) {
+            return false;
+        }
+        if (!canPlace(spec, x, y, rotated)) {
+            return false;
+        }
+        insert(new PlacedItem(spec, count, x, y, rotated));
+        return true;
+    }
+
+    /**
+     * Первое подходящее место (слева направо, сверху вниз). Сначала без поворота, потом с поворотом,
+     * если поворот разрешён и предмет поворачиваемый. Возвращает null, если места нет.
+     */
+    public Placement findSpace(ItemSpec spec) {
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (canPlace(spec, x, y, false)) {
+                    return new Placement(x, y, false);
+                }
+                if (canRotate(spec) && spec.getWidth() != spec.getHeight() && canPlace(spec, x, y, true)) {
+                    return new Placement(x, y, true);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Добавляет предметы автоматически: сначала доливает неполные стопки того же предмета, потом создаёт новые стопки
+     * в свободных местах. Возвращает, сколько НЕ поместилось (0 = всё добавлено).
+     */
+    public int add(ItemSpec spec, int count) {
+        if (spec == null || count < 1) {
+            return Math.max(count, 0);
+        }
+        int left = count;
+        for (PlacedItem item : new ArrayList<>(items)) {
+            if (left == 0) {
+                break;
+            }
+            if (sameItem(item, spec) && item.getCount() < spec.getMaxStack()) {
+                int add = Math.min(left, spec.getMaxStack() - item.getCount());
+                replace(item, item.withCount(item.getCount() + add));
+                left -= add;
+            }
+        }
+        while (left > 0) {
+            Placement p = findSpace(spec);
+            if (p == null) {
+                break;
+            }
+            int put = Math.min(left, spec.getMaxStack());
+            insert(new PlacedItem(spec, put, p.x, p.y, p.rotated));
+            left -= put;
+        }
+        return left;
+    }
+
+    /** Забирает до {@code count} предметов из стопки в клетке (x, y). Возвращает, сколько забрано. */
+    public int remove(int x, int y, int count) {
+        PlacedItem item = itemAt(x, y);
+        if (item == null || count < 1) {
+            return 0;
+        }
+        int taken = Math.min(count, item.getCount());
+        if (taken == item.getCount()) {
+            erase(item);
+        } else {
+            replace(item, item.withCount(item.getCount() - taken));
+        }
+        return taken;
+    }
+
+    /**
+     * Переносит стопку, лежащую в клетке (fromX, fromY), так, чтобы её левый верхний угол оказался в (toX, toY).
+     * Если в целевой клетке лежит стопка того же предмета, стопки сливаются (до предела стопки).
+     * Обмен местами с другим предметом не поддерживается (BLOCKED).
+     */
+    public MoveResult move(int fromX, int fromY, int toX, int toY, boolean rotated) {
+        PlacedItem item = itemAt(fromX, fromY);
+        if (item == null || !inBounds(toX, toY) || !rotationValid(item.getSpec(), rotated)) {
+            return MoveResult.INVALID;
+        }
+        PlacedItem target = cells[toX][toY];
+        if (target != null && target != item) {
+            if (sameItem(target, item.getSpec()) && rotated == item.isRotated() && target.getCount() < item.getSpec().getMaxStack()) {
+                int room = item.getSpec().getMaxStack() - target.getCount();
+                int moved = Math.min(room, item.getCount());
+                replace(target, target.withCount(target.getCount() + moved));
+                if (moved == item.getCount()) {
+                    erase(item);
+                    return MoveResult.MERGED;
+                }
+                replace(item, item.withCount(item.getCount() - moved));
+                return MoveResult.PARTIAL;
+            }
+            return MoveResult.BLOCKED;
+        }
+        if (!canPlaceIgnoring(item.getSpec(), toX, toY, rotated, item)) {
+            return MoveResult.BLOCKED;
+        }
+        replace(item, item.movedTo(toX, toY, rotated));
+        return MoveResult.MOVED;
+    }
+
+    /** Поворачивает стопку на месте (левый верхний угол остаётся). BLOCKED, если повёрнутой не хватает места. */
+    public MoveResult rotate(int x, int y) {
+        PlacedItem item = itemAt(x, y);
+        if (item == null || !canRotate(item.getSpec())) {
+            return MoveResult.INVALID;
+        }
+        boolean flipped = !item.isRotated();
+        if (!canPlaceIgnoring(item.getSpec(), item.getX(), item.getY(), flipped, item)) {
+            return MoveResult.BLOCKED;
+        }
+        replace(item, item.movedTo(item.getX(), item.getY(), flipped));
+        return MoveResult.MOVED;
+    }
+
+    /** Суммарный вес (вес предмета × количество). */
+    public double totalWeight() {
+        double sum = 0.0;
+        for (PlacedItem item : items) {
+            sum += item.getSpec().getWeight() * item.getCount();
+        }
+        return sum;
+    }
+
+    /** Сколько всего предметов с таким id. */
+    public int totalCount(String id) {
+        int sum = 0;
+        for (PlacedItem item : items) {
+            if (item.getSpec().getId().equals(id)) {
+                sum += item.getCount();
+            }
+        }
+        return sum;
+    }
+
+    // ---------------------------------------------------------------- внутреннее
+
+    private boolean canRotate(ItemSpec spec) {
+        return allowRotation && spec.isRotatable();
+    }
+
+    private boolean rotationValid(ItemSpec spec, boolean rotated) {
+        return !rotated || canRotate(spec);
+    }
+
+    private boolean inBounds(int x, int y) {
+        return x >= 0 && y >= 0 && x < width && y < height;
+    }
+
+    private static boolean sameItem(PlacedItem item, ItemSpec spec) {
+        return item.getSpec().getId().equals(spec.getId());
+    }
+
+    private boolean canPlaceIgnoring(ItemSpec spec, int x, int y, boolean rotated, PlacedItem ignore) {
+        if (spec == null || !rotationValid(spec, rotated)) {
+            return false;
+        }
+        int w = rotated ? spec.getHeight() : spec.getWidth();
+        int h = rotated ? spec.getWidth() : spec.getHeight();
+        if (x < 0 || y < 0 || x + w > width || y + h > height) {
+            return false;
+        }
+        for (int cx = x; cx < x + w; cx++) {
+            for (int cy = y; cy < y + h; cy++) {
+                PlacedItem occupant = cells[cx][cy];
+                if (occupant != null && occupant != ignore) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private void insert(PlacedItem item) {
+        items.add(item);
+        fill(item, item);
+    }
+
+    private void erase(PlacedItem item) {
+        items.remove(item);
+        fill(item, null);
+    }
+
+    private void replace(PlacedItem old, PlacedItem updated) {
+        fill(old, null);
+        items.set(items.indexOf(old), updated);
+        fill(updated, updated);
+    }
+
+    private void fill(PlacedItem area, PlacedItem value) {
+        for (int cx = area.getX(); cx < area.getX() + area.getWidth(); cx++) {
+            for (int cy = area.getY(); cy < area.getY() + area.getHeight(); cy++) {
+                cells[cx][cy] = value;
+            }
+        }
+    }
+}

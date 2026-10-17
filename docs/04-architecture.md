@@ -27,6 +27,7 @@
 | `core/camera/` | Модель движений головы от первого лица (математика, без Minecraft) |
 | `mc/client/camera/CameraHandler.java` | Применяет модель к камере игрока (события Forge, клавиша F7) |
 | `mc/config/ModConfig.java`, `mc/client/ClientConfigSync.java` | Клиентские настройки (config/despitechernobyl-client.cfg) |
+| `core/inventory/` | **Инвентарь-сетка**: `ItemSpec` (размер, стопка, вес), `InventoryGrid` (размещение, перенос, поворот, слияние) |
 | `core/PropDefinition.java` | Правила описания блока-декорации (имя, границы) |
 | `mc/block/BlockProp.java` | Блок-декорация с 3D-моделью (OBJ), список в `props.json` |
 | `mc/util/RarityTooltip.java` | Цвет и перевод редкости в подсказке |
