@@ -66,6 +66,8 @@ public class ModConfig {
 
         /** Вертикальное поле зрения камеры из Blender (50 мм объектив), градусы. */
         public static final double DEFAULT_FOV = 22.9;
+        /** Фоновая яркость по умолчанию: светлее, чем у ванильных предметов (0.4), иначе руки получаются тёмными. */
+        public static final double DEFAULT_LIGHT_AMBIENT = 0.8;
 
         @Config.Comment("Включить анимацию ПДА (клавиша P достаёт и убирает).")
         public boolean enabled = true;
@@ -77,6 +79,10 @@ public class ModConfig {
         @Config.Comment("Вертикальное поле зрения руки (градусы). 22.9 = как камера в Blender; больше значит дальше и шире.")
         @Config.RangeDouble(min = 5.0, max = 90.0)
         public double fov = DEFAULT_FOV;
+
+        @Config.Comment("Фоновая яркость освещения рук и ПДА (0..1). 0.4 = как у ванильных предметов (темно), 0.8 = светлее.")
+        @Config.RangeDouble(min = 0.0, max = 1.0)
+        public double lightAmbient = DEFAULT_LIGHT_AMBIENT;
 
         @Config.Comment("Сдвиг картинки по горизонтали (доля экрана, вправо положительно).")
         @Config.RangeDouble(min = -1.0, max = 1.0)

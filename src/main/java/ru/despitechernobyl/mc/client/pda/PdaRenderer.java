@@ -33,6 +33,9 @@ public final class PdaRenderer {
     private static final Set<String> MIPMAPPED = new HashSet<>();
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
     private static final float[] POSE = new float[16];
+    private static final FloatBuffer AMBIENT = BufferUtils.createFloatBuffer(4);
+    /** GL_LIGHT_MODEL_AMBIENT. */
+    private static final int LIGHT_MODEL_AMBIENT = 2899;
 
     private static final float[] VIEW = new float[16];
 
@@ -58,6 +61,7 @@ public final class PdaRenderer {
 
         // Освещение задаём при единичной матрице: источники света остаются привязаны к глазу, как у ванильной руки.
         RenderHelper.enableStandardItemLighting();
+        setAmbient((float) cfg.lightAmbient);
         GlStateManager.enableLighting();
         GlStateManager.enableNormalize();
         GlStateManager.disableCull();
@@ -87,11 +91,19 @@ public final class PdaRenderer {
         GlStateManager.disableNormalize();
         GlStateManager.disableLighting();
         RenderHelper.disableStandardItemLighting();
+        setAmbient(0.4F); // вернуть ванильное значение
         GlStateManager.popMatrix();
         GlStateManager.matrixMode(GL11.GL_PROJECTION);
         GlStateManager.popMatrix();
         GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         mc.entityRenderer.disableLightmap();
+    }
+
+    private static void setAmbient(float a) {
+        AMBIENT.clear();
+        AMBIENT.put(a).put(a).put(a).put(1.0F);
+        AMBIENT.flip();
+        GlStateManager.glLightModel(LIGHT_MODEL_AMBIENT, AMBIENT);
     }
 
     private static void bind(PdaPart part) {

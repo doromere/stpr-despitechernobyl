@@ -22,6 +22,7 @@ import ru.despitechernobyl.mc.config.ModConfig;
  *   /dcpda show               текущие значения
  *   /dcpda fov x              вертикальное поле зрения руки, градусы (22.9 = как камера Blender)
  *   /dcpda shift x y          сдвиг картинки (доля экрана: x вправо, y вверх)
+ *   /dcpda light x            фоновая яркость рук и ПДА, 0..1 (0.4 = ванильная, 0.8 = светлее)
  *   /dcpda speed s            скорость анимации (1 = как нарисована)
  *   /dcpda frame N | off      показать застывший кадр N (для проверки) или отключить
  *   /dcpda play               то же, что клавиша P
@@ -36,7 +37,7 @@ public class CommandPda extends CommandBase {
 
     @Override
     public String getUsage(ICommandSender sender) {
-        return "/dcpda show | fov x | shift x y | speed s | frame N|off | play | reset";
+        return "/dcpda show | fov x | shift x y | light x | speed s | frame N|off | play | reset";
     }
 
     @Override
@@ -67,6 +68,10 @@ public class CommandPda extends CommandBase {
                 p.shiftX = clampValue(parseDouble(args[1]), -1, 1);
                 p.shiftY = clampValue(parseDouble(args[2]), -1, 1);
                 break;
+            case "light":
+                need(args, 2);
+                p.lightAmbient = clampValue(parseDouble(args[1]), 0, 1);
+                break;
             case "speed":
                 need(args, 2);
                 p.speed = clampValue(parseDouble(args[1]), 0.1, 3);
@@ -90,14 +95,15 @@ public class CommandPda extends CommandBase {
                 p.shiftX = 0.0;
                 p.shiftY = 0.0;
                 p.speed = 1.0;
+                p.lightAmbient = ModConfig.Pda.DEFAULT_LIGHT_AMBIENT;
                 break;
             default:
                 throw new WrongUsageException(getUsage(sender));
         }
         ConfigManager.sync(Reference.MOD_ID, Config.Type.INSTANCE);
         sender.sendMessage(new TextComponentString(String.format(
-                "PDA: fov %.2f | shift %.3f %.3f | speed %.2f | frame %s",
-                p.fov, p.shiftX, p.shiftY, p.speed,
+                "PDA: fov %.2f | shift %.3f %.3f | light %.2f | speed %.2f | frame %s",
+                p.fov, p.shiftX, p.shiftY, p.lightAmbient, p.speed,
                 Double.isNaN(PdaHandler.getDebugFrame()) ? "off" : String.valueOf(PdaHandler.getDebugFrame()))));
     }
 
@@ -115,7 +121,7 @@ public class CommandPda extends CommandBase {
     public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
                                           @Nullable BlockPos targetPos) {
         if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args, Arrays.asList("show", "fov", "shift", "speed", "frame", "play", "reset"));
+            return getListOfStringsMatchingLastWord(args, Arrays.asList("show", "fov", "shift", "light", "speed", "frame", "play", "reset"));
         }
         return Collections.emptyList();
     }
