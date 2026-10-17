@@ -93,4 +93,24 @@ public class PlayerInventoryTest {
     public void negativeBonusRejected() {
         MEDKIT.withBonuses(-1.0, 0.0);
     }
+
+    @Test
+    public void takeStackRemovesWholeStack() {
+        PlayerInventory inv = new PlayerInventory();
+        inv.getGrid().place(MEDKIT, 3, 2, 2, false);
+        PlacedItem taken = inv.takeStack(2, 2);
+        assertEquals(3, taken.getCount());
+        assertEquals("medkit", taken.getSpec().getId());
+        assertNull(inv.getGrid().itemAt(2, 2));
+        assertNull(inv.takeStack(2, 2));
+        assertNull(inv.takeStack(99, 99));
+    }
+
+    @Test
+    public void dropIsNotHandledByCore() {
+        PlayerInventory inv = new PlayerInventory();
+        inv.getGrid().place(MEDKIT, 3, 0, 0, false);
+        assertFalse(inv.apply(InventoryAction.drop(0, 0)));
+        assertNotNull(inv.getGrid().itemAt(0, 0));
+    }
 }

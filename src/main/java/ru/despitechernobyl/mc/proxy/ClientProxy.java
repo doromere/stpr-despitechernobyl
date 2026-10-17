@@ -8,6 +8,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import ru.despitechernobyl.Reference;
 import net.minecraftforge.client.ClientCommandHandler;
 import ru.despitechernobyl.mc.client.camera.CameraHandler;
+import ru.despitechernobyl.mc.client.inventory.InventoryScreenHandler;
 import ru.despitechernobyl.mc.client.pda.CommandPda;
 import ru.despitechernobyl.mc.client.pda.PdaHandler;
 
@@ -28,6 +29,7 @@ public class ClientProxy extends CommonProxy {
         // Клавиши регистрируются при загрузке мода, до чтения настроек управления игрока.
         CameraHandler.registerKeys();
         PdaHandler.init();
+        InventoryScreenHandler.init();
         ClientCommandHandler.instance.registerCommand(new CommandPda());
     }
 }

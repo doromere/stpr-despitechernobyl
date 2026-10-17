@@ -41,9 +41,19 @@ public final class PlayerInventory {
                 return equipFromGrid(action.fromX(), action.fromY(), action.kind(), action.slot());
             case UNEQUIP:
                 return unequipToGrid(action.kind(), action.slot());
-            default:
+            default: // DROP выполняет слой Minecraft (нужно создать предмет в мире), см. takeStack
                 return false;
         }
+    }
+
+    /** Забирает стопку целиком из клетки (x, y) и возвращает её (или null, если там пусто). Для выбрасывания в мир. */
+    public PlacedItem takeStack(int x, int y) {
+        PlacedItem item = grid.itemAt(x, y);
+        if (item == null) {
+            return null;
+        }
+        grid.remove(x, y, item.getCount());
+        return item;
     }
 
     /** Надевает предмет из клетки сетки в слот. Надеть можно только одиночный предмет. */

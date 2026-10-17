@@ -10,7 +10,7 @@ import java.io.IOException;
  */
 public final class InventoryAction {
 
-    public enum Type { MOVE, EQUIP, UNEQUIP }
+    public enum Type { MOVE, EQUIP, UNEQUIP, DROP }
 
     private final Type type;
     private final int a;
@@ -41,6 +41,20 @@ public final class InventoryAction {
     /** Снять предмет из слота в сетку. */
     public static InventoryAction unequip(SlotKind kind, int slot) {
         return new InventoryAction(Type.UNEQUIP, 0, 0, slot, 0, kind);
+    }
+
+    /** Выбросить стопку из клетки (x, y) в мир. Само выбрасывание выполняет слой Minecraft: {@link PlayerInventory#takeStack}. */
+    public static InventoryAction drop(int cellX, int cellY) {
+        return new InventoryAction(Type.DROP, cellX, cellY, 0, 0, null);
+    }
+
+    /** Для DROP: клетка стопки. */
+    public int getCellX() {
+        return a;
+    }
+
+    public int getCellY() {
+        return b;
     }
 
     public Type getType() {
