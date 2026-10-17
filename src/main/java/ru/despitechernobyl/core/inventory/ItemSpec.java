@@ -12,8 +12,13 @@ public final class ItemSpec {
     private final int maxStack;
     private final double weight;
     private final boolean rotatable;
+    private final SlotKind slotKind; // null: предмет не надевается
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable) {
+        this(id, width, height, maxStack, weight, rotatable, null);
+    }
+
+    public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind) {
         if (id == null || id.isEmpty()) {
             throw new IllegalArgumentException("item id must not be empty");
         }
@@ -32,6 +37,7 @@ public final class ItemSpec {
         this.maxStack = maxStack;
         this.weight = weight;
         this.rotatable = rotatable;
+        this.slotKind = slotKind;
     }
 
     /** Предмет 1×1, стопка до 1, без веса, не поворачивается (значения «по умолчанию»). */
@@ -61,5 +67,10 @@ public final class ItemSpec {
 
     public boolean isRotatable() {
         return rotatable;
+    }
+
+    /** В какой слот экипировки надевается предмет, или null, если его только носят в сетке. */
+    public SlotKind getSlotKind() {
+        return slotKind;
     }
 }
