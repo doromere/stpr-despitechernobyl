@@ -6,7 +6,10 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import ru.despitechernobyl.Reference;
+import net.minecraftforge.client.ClientCommandHandler;
 import ru.despitechernobyl.mc.client.camera.CameraHandler;
+import ru.despitechernobyl.mc.client.pda.CommandPda;
+import ru.despitechernobyl.mc.client.pda.PdaHandler;
 
 /** Код только для клиента (модели, интерфейсы, рендер, клавиши). Сюда позже придут оружие и HUD. */
 @SideOnly(Side.CLIENT)
@@ -24,5 +27,7 @@ public class ClientProxy extends CommonProxy {
         super.init(event);
         // Клавиши регистрируются при загрузке мода, до чтения настроек управления игрока.
         CameraHandler.registerKeys();
+        PdaHandler.init();
+        ClientCommandHandler.instance.registerCommand(new CommandPda());
     }
 }
