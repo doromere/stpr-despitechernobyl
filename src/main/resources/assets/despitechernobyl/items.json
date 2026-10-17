@@ -1,0 +1,12 @@
+{
+  "_comment": "Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE.",
+  "items": [
+    {"id": "despitechernobyl:bandage", "width": 1, "height": 1, "maxStack": 8, "weight": 0.1},
+    {"id": "despitechernobyl:canned_food", "width": 1, "height": 1, "maxStack": 4, "weight": 0.4},
+    {"id": "despitechernobyl:scrap_metal", "width": 1, "height": 1, "maxStack": 16, "weight": 0.5},
+    {"id": "despitechernobyl:medkit", "width": 1, "height": 1, "maxStack": 4, "weight": 0.5},
+    {"id": "despitechernobyl:gas_mask_filter", "width": 1, "height": 2, "maxStack": 2, "weight": 0.3},
+    {"id": "despitechernobyl:microchip", "width": 1, "height": 1, "maxStack": 8, "weight": 0.05},
+    {"id": "despitechernobyl:classified_documents", "width": 2, "height": 1, "maxStack": 1, "weight": 0.1}
+  ]
+}

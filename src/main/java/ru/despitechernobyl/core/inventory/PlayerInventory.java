@@ -30,6 +30,22 @@ public final class PlayerInventory {
         return loadout;
     }
 
+    /** Выполняет запрос клиента. true, если что-то изменилось; иначе инвентарь остался как был. */
+    public boolean apply(InventoryAction action) {
+        switch (action.getType()) {
+            case MOVE: {
+                MoveResult r = grid.move(action.fromX(), action.fromY(), action.toX(), action.toY(), false);
+                return r == MoveResult.MOVED || r == MoveResult.MERGED || r == MoveResult.PARTIAL;
+            }
+            case EQUIP:
+                return equipFromGrid(action.fromX(), action.fromY(), action.kind(), action.slot());
+            case UNEQUIP:
+                return unequipToGrid(action.kind(), action.slot());
+            default:
+                return false;
+        }
+    }
+
     /** Надевает предмет из клетки сетки в слот. Надеть можно только одиночный предмет. */
     public boolean equipFromGrid(int cellX, int cellY, SlotKind kind, int slotIndex) {
         PlacedItem placed = grid.itemAt(cellX, cellY);

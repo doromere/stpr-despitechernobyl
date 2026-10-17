@@ -15,6 +15,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
+import ru.despitechernobyl.mc.inventory.InventoryCommands;
 import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
 
 /**
@@ -23,6 +24,7 @@ import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
  *   /dc info              показать, сколько осталось до обновления контейнера, на который смотрите
  *   /dc refill            обновить лут контейнера, на который смотрите
  *   /dc refill <радиус>   обновить лут всех контейнеров в радиусе (1..64 блоков)
+ *   /dc inv ...           проверка инвентаря-сетки без экрана (см. InventoryCommands)
  */
 public class CommandDc extends CommandBase {
 
@@ -56,6 +58,9 @@ public class CommandDc extends CommandBase {
                 break;
             case "refill":
                 refill(player, args);
+                break;
+            case "inv":
+                InventoryCommands.execute(player, args);
                 break;
             default:
                 throw new WrongUsageException(getUsage(sender));
@@ -110,7 +115,7 @@ public class CommandDc extends CommandBase {
     public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
                                           @Nullable BlockPos targetPos) {
         if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args, Arrays.asList("info", "refill"));
+            return getListOfStringsMatchingLastWord(args, Arrays.asList("info", "refill", "inv"));
         }
         return Collections.emptyList();
     }

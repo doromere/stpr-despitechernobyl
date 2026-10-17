@@ -1,0 +1,32 @@
+package ru.despitechernobyl.mc.network;
+
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraftforge.fml.common.network.NetworkRegistry;
+import net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import net.minecraftforge.fml.relauncher.Side;
+import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.inventory.InventoryCodec;
+import ru.despitechernobyl.core.inventory.PlayerInventory;
+import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
+
+/** Сетевой канал мода. Клиент шлёт только запросы, сервер отвечает полным состоянием инвентаря (оно маленькое). */
+public final class ModNetwork {
+
+    public static final SimpleNetworkWrapper CHANNEL = NetworkRegistry.INSTANCE.newSimpleChannel(Reference.MOD_ID);
+
+    private ModNetwork() {
+    }
+
+    public static void register() {
+        CHANNEL.registerMessage(PacketInventoryAction.Handler.class, PacketInventoryAction.class, 0, Side.SERVER);
+        CHANNEL.registerMessage(PacketInventorySync.Handler.class, PacketInventorySync.class, 1, Side.CLIENT);
+    }
+
+    /** Отправляет игроку актуальное состояние его инвентаря. */
+    public static void syncInventory(EntityPlayerMP player) {
+        PlayerInventory inv = PlayerInventoryHolder.of(player);
+        if (inv != null) {
+            CHANNEL.sendTo(new PacketInventorySync(InventoryCodec.encode(inv)), player);
+        }
+    }
+}
