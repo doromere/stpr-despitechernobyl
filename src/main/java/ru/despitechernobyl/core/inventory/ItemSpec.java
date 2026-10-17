@@ -13,12 +13,19 @@ public final class ItemSpec {
     private final double weight;
     private final boolean rotatable;
     private final SlotKind slotKind; // null: предмет не надевается
+    private final double capacityBonus; // для рюкзаков: прибавка к переносимому весу
+    private final double staminaBonus; // для рюкзаков: прибавка к выносливости
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable) {
         this(id, width, height, maxStack, weight, rotatable, null);
     }
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind) {
+        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0);
+    }
+
+    private ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind,
+                     double capacityBonus, double staminaBonus) {
         if (id == null || id.isEmpty()) {
             throw new IllegalArgumentException("item id must not be empty");
         }
@@ -37,7 +44,26 @@ public final class ItemSpec {
         this.maxStack = maxStack;
         this.weight = weight;
         this.rotatable = rotatable;
+        if (capacityBonus < 0 || Double.isNaN(capacityBonus) || Double.isInfinite(capacityBonus)
+                || staminaBonus < 0 || Double.isNaN(staminaBonus) || Double.isInfinite(staminaBonus)) {
+            throw new IllegalArgumentException("bad bonus: " + id);
+        }
         this.slotKind = slotKind;
+        this.capacityBonus = capacityBonus;
+        this.staminaBonus = staminaBonus;
+    }
+
+    /** Копия с бонусами рюкзака: прибавка к вместимости (вес) и к выносливости. */
+    public ItemSpec withBonuses(double capacityBonus, double staminaBonus) {
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus);
+    }
+
+    public double getCapacityBonus() {
+        return capacityBonus;
+    }
+
+    public double getStaminaBonus() {
+        return staminaBonus;
     }
 
     /** Предмет 1×1, стопка до 1, без веса, не поворачивается (значения «по умолчанию»). */

@@ -5,7 +5,8 @@ import java.util.Map;
 
 /**
  * Экипировка игрока: слоты по видам. По одному слоту на каждый вид, кроме приборов (по умолчанию три).
- * Предмет надевается только в слот своего вида ({@link ItemSpec#getSlotKind()}).
+ * Предмет надевается только в слот своего вида ({@link ItemSpec#getSlotKind()}). Исключение: рюкзак и контейнер артефактов
+ * делят один слот BACKPACK, игрок выбирает одно из двух.
  * Это правила (ядро): без Minecraft.
  */
 public final class EquipmentLoadout {
@@ -23,23 +24,32 @@ public final class EquipmentLoadout {
             throw new IllegalArgumentException("deviceSlots must be 0..8: " + deviceSlots);
         }
         for (SlotKind kind : SlotKind.values()) {
-            slots.put(kind, new ItemSpec[kind == SlotKind.DEVICE ? deviceSlots : 1]);
+            if (kind != SlotKind.ARTIFACT_CONTAINER) { // делит слот с рюкзаком
+                slots.put(kind, new ItemSpec[kind == SlotKind.DEVICE ? deviceSlots : 1]);
+            }
         }
     }
 
+    /** В какой слот надевается предмет данного вида. Контейнер артефактов занимает слот рюкзака (одно из двух). */
+    public static SlotKind slotFor(SlotKind itemKind) {
+        return itemKind == SlotKind.ARTIFACT_CONTAINER ? SlotKind.BACKPACK : itemKind;
+    }
+
     public int slotCount(SlotKind kind) {
-        return slots.get(kind).length;
+        ItemSpec[] arr = slots.get(kind);
+        return arr == null ? 0 : arr.length;
     }
 
     /** Предмет в слоте или null (в том числе при неверном номере слота). */
     public ItemSpec get(SlotKind kind, int index) {
         ItemSpec[] arr = slots.get(kind);
-        return index >= 0 && index < arr.length ? arr[index] : null;
+        return arr != null && index >= 0 && index < arr.length ? arr[index] : null;
     }
 
     public boolean canEquip(ItemSpec spec, SlotKind kind, int index) {
         ItemSpec[] arr = slots.get(kind);
-        return spec != null && spec.getSlotKind() == kind && index >= 0 && index < arr.length && arr[index] == null;
+        return arr != null && spec != null && spec.getSlotKind() != null && slotFor(spec.getSlotKind()) == kind
+                && index >= 0 && index < arr.length && arr[index] == null;
     }
 
     /** Надевает предмет в пустой слот своего вида. false, если вид не тот, слот занят или номер неверный. */
@@ -56,7 +66,7 @@ public final class EquipmentLoadout {
         if (spec == null || spec.getSlotKind() == null) {
             return -1;
         }
-        ItemSpec[] arr = slots.get(spec.getSlotKind());
+        ItemSpec[] arr = slots.get(slotFor(spec.getSlotKind()));
         for (int i = 0; i < arr.length; i++) {
             if (arr[i] == null) {
                 arr[i] = spec;
@@ -69,7 +79,7 @@ public final class EquipmentLoadout {
     /** Снимает предмет и возвращает его (или null, если слот пуст). */
     public ItemSpec unequip(SlotKind kind, int index) {
         ItemSpec[] arr = slots.get(kind);
-        if (index < 0 || index >= arr.length) {
+        if (arr == null || index < 0 || index >= arr.length) {
             return null;
         }
         ItemSpec old = arr[index];

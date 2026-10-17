@@ -1,0 +1,96 @@
+package ru.despitechernobyl.core.inventory;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+public class PlayerInventoryTest {
+
+    private static final ItemSpec ARMOR = new ItemSpec("armor", 3, 3, 1, 6.0, false, SlotKind.ARMOR);
+    private static final ItemSpec PACK = new ItemSpec("pack", 3, 3, 1, 2.0, false, SlotKind.BACKPACK).withBonuses(15.0, 20.0);
+    private static final ItemSpec ART_BOX = new ItemSpec("artbox", 2, 2, 1, 1.0, false, SlotKind.ARTIFACT_CONTAINER).withBonuses(99.0, 99.0);
+    private static final ItemSpec MEDKIT = new ItemSpec("medkit", 1, 1, 5, 0.5, false);
+
+    @Test
+    public void defaultGridIs10x6WithoutRotation() {
+        PlayerInventory inv = new PlayerInventory();
+        assertEquals(10, inv.getGrid().getWidth());
+        assertEquals(6, inv.getGrid().getHeight());
+        assertFalse(inv.getGrid().isRotationAllowed());
+    }
+
+    @Test
+    public void equipFromGridMovesItem() {
+        PlayerInventory inv = new PlayerInventory();
+        inv.getGrid().place(ARMOR, 1, 4, 2, false);
+        assertTrue(inv.equipFromGrid(5, 3, SlotKind.ARMOR, 0));
+        assertNull(inv.getGrid().itemAt(4, 2));
+        assertEquals("armor", inv.getLoadout().get(SlotKind.ARMOR, 0).getId());
+    }
+
+    @Test
+    public void equipFailureChangesNothing() {
+        PlayerInventory inv = new PlayerInventory();
+        inv.getGrid().place(ARMOR, 1, 0, 0, false);
+        assertFalse(inv.equipFromGrid(0, 0, SlotKind.KNIFE, 0)); // не тот слот
+        assertFalse(inv.equipFromGrid(9, 5, SlotKind.ARMOR, 0)); // пустая клетка
+        assertNotNull(inv.getGrid().itemAt(0, 0));
+    }
+
+    @Test
+    public void cannotEquipIntoOccupiedSlotAndItemStaysInGrid() {
+        PlayerInventory inv = new PlayerInventory();
+        inv.getGrid().place(ARMOR, 1, 0, 0, false);
+        inv.getGrid().place(ARMOR, 1, 4, 0, false);
+        assertTrue(inv.equipFromGrid(0, 0, SlotKind.ARMOR, 0));
+        assertFalse(inv.equipFromGrid(4, 0, SlotKind.ARMOR, 0));
+        assertNotNull(inv.getGrid().itemAt(4, 0));
+    }
+
+    @Test
+    public void unequipNeedsRoomInGrid() {
+        PlayerInventory full = new PlayerInventory(new InventoryGrid(3, 3, false), new EquipmentLoadout(), EncumbranceSettings.defaults());
+        full.getLoadout().equip(ARMOR, SlotKind.ARMOR, 0);
+        full.getGrid().place(MEDKIT, 1, 1, 1, false); // середина занята: 3×3 не поместится
+        assertFalse(full.unequipToGrid(SlotKind.ARMOR, 0));
+        assertNotNull(full.getLoadout().get(SlotKind.ARMOR, 0)); // осталось надето
+        full.getGrid().remove(1, 1, 1);
+        assertTrue(full.unequipToGrid(SlotKind.ARMOR, 0));
+        assertNull(full.getLoadout().get(SlotKind.ARMOR, 0));
+        assertEquals(1, full.getGrid().totalCount("armor"));
+    }
+
+    @Test
+    public void backpackRaisesCapacityButArtifactContainerDoesNot() {
+        PlayerInventory inv = new PlayerInventory();
+        assertEquals(40.0, inv.carryProfile().getCapacity(), 1e-9);
+        inv.getLoadout().equip(PACK, SlotKind.BACKPACK, 0);
+        assertEquals(55.0, inv.carryProfile().getCapacity(), 1e-9);
+        assertEquals(120.0, inv.carryProfile().getMaxStamina(), 1e-9);
+        inv.getLoadout().unequip(SlotKind.BACKPACK, 0);
+        inv.getLoadout().equip(ART_BOX, SlotKind.BACKPACK, 0);
+        assertEquals(40.0, inv.carryProfile().getCapacity(), 1e-9);
+    }
+
+    @Test
+    public void weightIncludesGridAndEquipmentAndDrivesEncumbrance() {
+        PlayerInventory inv = new PlayerInventory();
+        inv.getLoadout().equip(ARMOR, SlotKind.ARMOR, 0); // 6
+        inv.getGrid().add(new ItemSpec("ore", 1, 1, 50, 1.0, false), 36); // 36 → 42 > 40
+        assertEquals(42.0, inv.totalWeight(), 1e-9);
+        assertEquals(Encumbrance.Level.HEAVY, inv.encumbrance().getLevel());
+        assertFalse(inv.encumbrance().canSprint());
+        inv.getLoadout().unequip(SlotKind.BACKPACK, 0);
+        inv.getLoadout().equip(PACK, SlotKind.BACKPACK, 0); // вместимость 55, вес 44
+        assertEquals(Encumbrance.Level.NORMAL, inv.encumbrance().getLevel());
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void negativeBonusRejected() {
+        MEDKIT.withBonuses(-1.0, 0.0);
+    }
+}

@@ -19,7 +19,8 @@ public class EquipmentLoadoutTest {
         EquipmentLoadout l = new EquipmentLoadout();
         assertEquals(3, l.slotCount(SlotKind.DEVICE));
         assertEquals(1, l.slotCount(SlotKind.ARMOR));
-        assertEquals(1, l.slotCount(SlotKind.ARTIFACT_CONTAINER));
+        assertEquals(1, l.slotCount(SlotKind.BACKPACK));
+        assertEquals(0, l.slotCount(SlotKind.ARTIFACT_CONTAINER)); // отдельного слота нет, он делит слот рюкзака
         assertEquals(1, l.slotCount(SlotKind.GRENADE));
     }
 
@@ -88,5 +89,19 @@ public class EquipmentLoadoutTest {
     @Test(expected = IllegalArgumentException.class)
     public void tooManyDeviceSlotsRejected() {
         new EquipmentLoadout(9);
+    }
+
+    @Test
+    public void backpackAndArtifactContainerShareOneSlot() {
+        EquipmentLoadout l = new EquipmentLoadout();
+        ItemSpec pack = item("pack", SlotKind.BACKPACK, 2);
+        ItemSpec box = item("artbox", SlotKind.ARTIFACT_CONTAINER, 1);
+        assertTrue(l.equip(box, SlotKind.BACKPACK, 0));
+        assertFalse(l.equip(pack, SlotKind.BACKPACK, 0)); // занято контейнером
+        assertSame(box, l.unequip(SlotKind.BACKPACK, 0));
+        assertTrue(l.equip(pack, SlotKind.BACKPACK, 0));
+        assertFalse(l.equip(box, SlotKind.BACKPACK, 0)); // занято рюкзаком
+        assertFalse(l.equip(box, SlotKind.ARTIFACT_CONTAINER, 0)); // отдельного слота нет
+        assertEquals(-1, l.equipFirstFree(item("artbox2", SlotKind.ARTIFACT_CONTAINER, 1))); // слот рюкзака занят
     }
 }

@@ -1,0 +1,69 @@
+package ru.despitechernobyl.core.inventory;
+
+/**
+ * Всё снаряжение игрока: сетка с лутом, слоты экипировки и вес/перегруз.
+ * Операции «из сетки в слот» и «из слота в сетку» атомарны: либо выполнены целиком, либо ничего не изменилось.
+ * Это правила (ядро): без Minecraft; сервер вызывает их по запросам клиента.
+ */
+public final class PlayerInventory {
+
+    private final InventoryGrid grid;
+    private final EquipmentLoadout loadout;
+    private final EncumbranceSettings settings;
+
+    public PlayerInventory() {
+        this(new InventoryGrid(InventoryDefaults.GRID_WIDTH, InventoryDefaults.GRID_HEIGHT, InventoryDefaults.ALLOW_ROTATION),
+                new EquipmentLoadout(), EncumbranceSettings.defaults());
+    }
+
+    public PlayerInventory(InventoryGrid grid, EquipmentLoadout loadout, EncumbranceSettings settings) {
+        this.grid = grid;
+        this.loadout = loadout;
+        this.settings = settings;
+    }
+
+    public InventoryGrid getGrid() {
+        return grid;
+    }
+
+    public EquipmentLoadout getLoadout() {
+        return loadout;
+    }
+
+    /** Надевает предмет из клетки сетки в слот. Надеть можно только одиночный предмет. */
+    public boolean equipFromGrid(int cellX, int cellY, SlotKind kind, int slotIndex) {
+        PlacedItem placed = grid.itemAt(cellX, cellY);
+        if (placed == null || placed.getCount() != 1 || !loadout.canEquip(placed.getSpec(), kind, slotIndex)) {
+            return false;
+        }
+        grid.remove(cellX, cellY, 1);
+        return loadout.equip(placed.getSpec(), kind, slotIndex);
+    }
+
+    /** Снимает предмет в сетку. Если в сетке нет места, остаётся надетым (false). */
+    public boolean unequipToGrid(SlotKind kind, int slotIndex) {
+        ItemSpec spec = loadout.get(kind, slotIndex);
+        if (spec == null || grid.findSpace(spec) == null) {
+            return false;
+        }
+        loadout.unequip(kind, slotIndex);
+        return grid.add(spec, 1) == 0;
+    }
+
+    /** Вместимость и выносливость: тело плюс надетый рюкзак (контейнер артефактов бонусов не даёт). */
+    public CarryProfile carryProfile() {
+        ItemSpec pack = loadout.get(SlotKind.BACKPACK, 0);
+        boolean isBackpack = pack != null && pack.getSlotKind() == SlotKind.BACKPACK;
+        return CarryProfile.of(InventoryDefaults.BASE_CAPACITY, InventoryDefaults.BASE_STAMINA,
+                isBackpack ? pack.getCapacityBonus() : 0.0, isBackpack ? pack.getStaminaBonus() : 0.0);
+    }
+
+    /** Вес сетки и надетого. */
+    public double totalWeight() {
+        return grid.totalWeight() + loadout.totalWeight();
+    }
+
+    public Encumbrance encumbrance() {
+        return Encumbrance.evaluate(totalWeight(), carryProfile(), settings);
+    }
+}
