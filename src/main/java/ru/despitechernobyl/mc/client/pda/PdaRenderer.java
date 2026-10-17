@@ -16,38 +16,47 @@ import net.minecraft.util.math.BlockPos;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.util.glu.Project;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.pda.PdaPart;
 import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
- * Рисует сцену ПДА (руки и ПДА) от первого лица вместо ванильной руки.
+ * Рисует сцену ПДА (руки и ПДА) от первого лица вместо ванильной руки, глазами камеры из Blender.
  *
  * Каждый объект один раз превращается в «display list» (готовый список команд OpenGL), дальше за кадр это одна
  * команда на объект плюс матрица позы с текущего кадра анимации.
  */
 public final class PdaRenderer {
 
-    /** Точка модели, которую мы «ставим» в позицию offset: середина задних концов рук (плечи). */
-    private static final float PIVOT_X = 2.675F;
-    private static final float PIVOT_Y = 1.33F;
-    private static final float PIVOT_Z = 3.98F;
-
     private static final Map<PdaPart, Integer> LISTS = new HashMap<>();
     private static final Set<String> MIPMAPPED = new HashSet<>();
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
     private static final float[] POSE = new float[16];
 
+    private static final float[] VIEW = new float[16];
+
     public static void render(PdaModel model, double frame, Minecraft mc, ModConfig.Pda cfg) {
         EntityPlayerSP player = mc.player;
-        if (player == null || mc.world == null) {
+        if (player == null || mc.world == null || model.camera == null) {
             return;
         }
         mc.entityRenderer.enableLightmap();
         int light = mc.world.getCombinedLight(new BlockPos(player.posX, player.posY + player.getEyeHeight(), player.posZ), 0);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, (float) (light & 65535), (float) (light >> 16));
 
+        // Собственная проекция: поле зрения камеры из Blender (а не поле зрения игрока), чтобы кадр совпал с рендером в Blender.
+        GlStateManager.matrixMode(GL11.GL_PROJECTION);
         GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        GlStateManager.translate((float) cfg.shiftX, (float) cfg.shiftY, 0.0F);
+        float aspect = (float) mc.displayWidth / (float) Math.max(1, mc.displayHeight);
+        Project.gluPerspective((float) cfg.fov, aspect, 0.1F, 100.0F);
+        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+
+        // Освещение задаём при единичной матрице: источники света остаются привязаны к глазу, как у ванильной руки.
         RenderHelper.enableStandardItemLighting();
         GlStateManager.enableLighting();
         GlStateManager.enableNormalize();
@@ -55,14 +64,12 @@ public final class PdaRenderer {
         GlStateManager.enableTexture2D();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 
-        // Положение сцены перед камерой (система координат глаза: вперёд это -Z, вправо +X, вверх +Y).
-        GlStateManager.translate((float) cfg.offsetX, (float) cfg.offsetY, (float) cfg.offsetZ);
-        GlStateManager.rotate((float) cfg.rotZ, 0.0F, 0.0F, 1.0F);
-        GlStateManager.rotate((float) cfg.rotY, 0.0F, 1.0F, 0.0F);
-        GlStateManager.rotate((float) cfg.rotX, 1.0F, 0.0F, 0.0F);
-        float s = (float) cfg.scale;
-        GlStateManager.scale(s, s, s);
-        GlStateManager.translate(-PIVOT_X, -PIVOT_Y, -PIVOT_Z);
+        // Вид: из мира сцены в систему координат камеры (положение и поворот камеры Blender на этом кадре).
+        model.camera.sampleInverseMatrix(frame, VIEW);
+        MATRIX.clear();
+        MATRIX.put(VIEW);
+        MATRIX.flip();
+        GlStateManager.multMatrix(MATRIX);
 
         for (PdaPart part : model.parts) {
             bind(part);
@@ -81,6 +88,9 @@ public final class PdaRenderer {
         GlStateManager.disableLighting();
         RenderHelper.disableStandardItemLighting();
         GlStateManager.popMatrix();
+        GlStateManager.matrixMode(GL11.GL_PROJECTION);
+        GlStateManager.popMatrix();
+        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         mc.entityRenderer.disableLightmap();
     }
 

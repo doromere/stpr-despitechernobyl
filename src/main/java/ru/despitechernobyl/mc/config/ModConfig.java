@@ -64,10 +64,8 @@ public class ModConfig {
 
     public static class Pda {
 
-        public static final double DEFAULT_OFFSET_Y = -0.55;
-        public static final double DEFAULT_OFFSET_Z = -0.20;
-        public static final double DEFAULT_ROT_X = 15.0;
-        public static final double DEFAULT_SCALE = 0.30;
+        /** Вертикальное поле зрения камеры из Blender (50 мм объектив), градусы. */
+        public static final double DEFAULT_FOV = 22.9;
 
         @Config.Comment("Включить анимацию ПДА (клавиша P достаёт и убирает).")
         public boolean enabled = true;
@@ -76,32 +74,16 @@ public class ModConfig {
         @Config.RangeDouble(min = 0.1, max = 3.0)
         public double speed = 1.0;
 
-        @Config.Comment("Масштаб сцены.")
-        @Config.RangeDouble(min = 0.02, max = 5.0)
-        public double scale = DEFAULT_SCALE;
+        @Config.Comment("Вертикальное поле зрения руки (градусы). 22.9 = как камера в Blender; больше значит дальше и шире.")
+        @Config.RangeDouble(min = 5.0, max = 90.0)
+        public double fov = DEFAULT_FOV;
 
-        @Config.Comment("Сдвиг сцены от глаза: вправо (блоки).")
-        @Config.RangeDouble(min = -5.0, max = 5.0)
-        public double offsetX = 0.0;
+        @Config.Comment("Сдвиг картинки по горизонтали (доля экрана, вправо положительно).")
+        @Config.RangeDouble(min = -1.0, max = 1.0)
+        public double shiftX = 0.0;
 
-        @Config.Comment("Сдвиг сцены от глаза: вверх (блоки).")
-        @Config.RangeDouble(min = -5.0, max = 5.0)
-        public double offsetY = DEFAULT_OFFSET_Y;
-
-        @Config.Comment("Сдвиг сцены от глаза: вперёд это отрицательные значения (блоки).")
-        @Config.RangeDouble(min = -5.0, max = 5.0)
-        public double offsetZ = DEFAULT_OFFSET_Z;
-
-        @Config.Comment("Поворот сцены вокруг оси X (градусы).")
-        @Config.RangeDouble(min = -180.0, max = 180.0)
-        public double rotX = DEFAULT_ROT_X;
-
-        @Config.Comment("Поворот сцены вокруг оси Y (градусы).")
-        @Config.RangeDouble(min = -180.0, max = 180.0)
-        public double rotY = 0.0;
-
-        @Config.Comment("Поворот сцены вокруг оси Z (градусы).")
-        @Config.RangeDouble(min = -180.0, max = 180.0)
-        public double rotZ = 0.0;
+        @Config.Comment("Сдвиг картинки по вертикали (доля экрана, вверх положительно).")
+        @Config.RangeDouble(min = -1.0, max = 1.0)
+        public double shiftY = 0.0;
     }
 }

@@ -13,6 +13,7 @@ import org.apache.logging.log4j.Logger;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.pda.PdaPart;
 import ru.despitechernobyl.core.pda.RigidTrack;
+import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
  * Читает assets/despitechernobyl/pda/pda.json (его делает tools/prepare_glb.py).
@@ -47,8 +48,20 @@ public final class PdaModelLoader {
             if (hold >= frames) {
                 hold = frames - 1;
             }
-            LOG.info("PDA: loaded {} parts, {} frames at {} fps", parts.size(), frames, fps);
-            return new PdaModel(fps, frames, hold, parts);
+            RigidTrack camera = null;
+            double fov = ModConfig.Pda.DEFAULT_FOV;
+            if (root.has("camera") && !root.get("camera").isJsonNull()) {
+                JsonObject c = root.getAsJsonObject("camera");
+                fov = c.get("fovY").getAsDouble();
+                int n = c.getAsJsonArray("t").size();
+                float[] scale = new float[n * 3];
+                java.util.Arrays.fill(scale, 1.0F);
+                camera = new RigidTrack(flatFloats(c.getAsJsonArray("t")), flatFloats(c.getAsJsonArray("r")), scale);
+            } else {
+                LOG.warn("PDA: pda.json has no camera, the PDA animation is disabled (export the .glb with Include > Cameras)");
+            }
+            LOG.info("PDA: loaded {} parts, {} frames at {} fps, camera: {}", parts.size(), frames, fps, camera != null);
+            return new PdaModel(fps, frames, hold, camera, fov, parts);
         } catch (Exception e) {
             LOG.error("PDA: could not read pda.json, the PDA animation is disabled", e);
             return null;

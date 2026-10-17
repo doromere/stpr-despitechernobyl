@@ -3,18 +3,23 @@
 Подготовка анимации ПДА из .glb (glTF 2.0 из Blender) для мода.
 
 Запуск из корня проекта:
-    python tools/prepare_glb.py art/pda/PDA_dostaem.glb
+    python tools/prepare_glb.py art/pda/PDA_dostaem_cameras.glb
 
 Что делает:
-  1. Читает .glb (сетки, материалы, текстуры, анимацию узлов).
-  2. Записывает assets/despitechernobyl/pda/pda.json: три объекта (левая рука, правая рука, ПДА):
-     вершины, нормали, UV, индексы и покадровую анимацию (положение, поворот, масштаб).
+  1. Читает .glb: сетки (руки и ПДА), анимацию ПДА, камеру сцены и её анимацию.
+  2. Записывает assets/despitechernobyl/pda/pda.json: сетки, покадровые положения ПДА и камеры, положение рук.
   3. Сохраняет текстуры в assets/despitechernobyl/textures/pda/: руки как есть, ПДА уменьшена до 2048x2048 (8 бит).
 Нужен Pillow (pip install pillow). Повторный запуск перезапишет файлы.
 
-Важно: в файле руки (skin) привязаны к двум костям, и кости не двигаются: движение рук записано на самих объектах.
-По стандарту glTF оно игнорируется, поэтому по умолчанию руки остаются в позе покоя (--arms none).
-Режим --arms model применяет это смещение в системе координат модели (для проверки по эталонным кадрам).
+Как устроена картинка в игре: сцена рисуется глазами камеры из Blender (положение и анимация камеры, вертикальное поле
+зрения), поэтому кадр совпадает с вашим рендером в Blender.
+
+Руки. В файле руки привязаны к двум костям, кости не двигаются, а движение записано на самих объектах рук. По стандарту
+glTF оно игнорируется, поэтому в режиме --arms spec руки остаются в позе покоя (в кадре их не видно). Режим --arms fit
+(по умолчанию) применяет смещение, подобранное по эталонным кадрам из Blender (art/pda/reference): руки «взлетают» вверх
+примерно на 1,06 единицы и остаются там. Параметры подбора можно изменить (--arm-rise и другие).
+
+Текстура ПДА. Если в .glb нет основной текстуры (baseColor), берётся --body-texture (по умолчанию art/pda/PDA_BaseColor.png).
 """
 import argparse
 import io
@@ -35,16 +40,16 @@ def load_glb(path):
     magic, ver, length = struct.unpack("<4sII", d[:12])
     if magic != b"glTF" or ver != 2:
         sys.exit("ОШИБКА: это не glTF 2.0 (.glb)")
-    off, js, binchunk = 12, None, b""
+    off, js, blob = 12, None, b""
     while off < len(d):
         l, t = struct.unpack("<I4s", d[off:off + 8])
         body = d[off + 8:off + 8 + l]
         if t == b"JSON":
             js = json.loads(body)
         elif t.startswith(b"BIN"):
-            binchunk = body
+            blob = body
         off += 8 + l
-    return js, binchunk
+    return js, blob
 
 
 class Gltf:
@@ -95,7 +100,7 @@ def apply_normal(m, n):
     return (x / l, y / l, z / l)
 
 
-def slerp_sample(path, ts, vs, interp, t):
+def sample_channel(path, ts, vs, interp, t):
     if t <= ts[0]:
         return vs[0]
     if t >= ts[-1]:
@@ -116,13 +121,31 @@ def slerp_sample(path, ts, vs, interp, t):
     return vs[-1]
 
 
+def arm_delta(frame, a):
+    """Смещение рук в мировых координатах (подобрано по эталонным кадрам Blender), единицы сцены."""
+    if frame >= a.arm_rise_frames:
+        span = max(1.0, a.last_frame - a.arm_rise_frames)
+        k = min(1.0, (frame - a.arm_rise_frames) / span)
+        dy = a.arm_rise + a.arm_drift * k
+    else:
+        dy = a.arm_rise * (1.0 - (1.0 - frame / a.arm_rise_frames) ** a.arm_ease)
+    return [0.0, dy, a.arm_z]
+
+
 def main():
     ap = argparse.ArgumentParser(description="Подготовка анимации ПДА из .glb")
     ap.add_argument("glb")
     ap.add_argument("--tex-size", type=int, default=2048, help="размер текстуры ПДА (по умолчанию 2048)")
-    ap.add_argument("--arms", choices=["none", "model"], default="none", help="движение рук (по умолчанию руки неподвижны)")
+    ap.add_argument("--arms", choices=["fit", "spec"], default="fit", help="поза рук: fit (по эталонным кадрам) или spec (как в файле)")
+    ap.add_argument("--arm-rise", type=float, default=1.064, help="на сколько руки поднимаются вверх")
+    ap.add_argument("--arm-rise-frames", type=float, default=43.0, help="к какому кадру руки достигают высоты")
+    ap.add_argument("--arm-ease", type=float, default=3.0, help="плавность подъёма (больше значит резче в начале)")
+    ap.add_argument("--arm-drift", type=float, default=0.011, help="доп. подъём от кадра подъёма до последнего кадра")
+    ap.add_argument("--arm-z", type=float, default=0.26, help="смещение рук к камере")
     ap.add_argument("--hold-frame", type=int, default=43, help="кадр, в котором ПДА «достан» (удерживается)")
     ap.add_argument("--fps", type=float, default=60.0)
+    ap.add_argument("--body-texture", default=os.path.join("art", "pda", "PDA_BaseColor.png"),
+                    help="основная текстура ПДА, если её нет внутри .glb")
     args = ap.parse_args()
 
     try:
@@ -152,7 +175,7 @@ def main():
         if (node, path) not in anim:
             return default
         ts, vs, interp = anim[(node, path)]
-        return slerp_sample(path, ts, vs, interp, t)
+        return sample_channel(path, ts, vs, interp, t)
 
     def local(i, t):
         n = nodes[i]
@@ -170,31 +193,46 @@ def main():
     last_key = max(ts[-1] for ts, _, _ in anim.values())
     frames = int(round(last_key * args.fps)) + 1
     print("кадров: %d (%.3f с при %g к/с)" % (frames, last_key, args.fps))
+    args.last_frame = frames - 1
 
+    # --- камера ---
+    cam_nodes = [i for i, n in enumerate(nodes) if "camera" in n]
+    camera = None
+    if cam_nodes:
+        ci = cam_nodes[0]
+        cam = js["cameras"][nodes[ci]["camera"]]["perspective"]
+        ct, cr = [], []
+        for f in range(frames):
+            t = f / args.fps
+            ct.append(list(sample(ci, "translation", t, tuple(nodes[ci].get("translation", (0, 0, 0))))))
+            cr.append(list(sample(ci, "rotation", t, tuple(nodes[ci].get("rotation", (0, 0, 0, 1))))))
+        camera = {"fovY": round(math.degrees(cam["yfov"]), 4),
+                  "t": [[round(c, 6) for c in v] for v in ct], "r": [[round(c, 6) for c in v] for v in cr]}
+        print("камера: узел '%s', вертикальное поле зрения %.2f градуса" % (nodes[ci].get("name"), camera["fovY"]))
+    else:
+        print("ВНИМАНИЕ: в файле нет камеры, положение сцены придётся задавать вручную (экспортируйте с Include > Cameras)")
+
+    # --- сетки ---
     mesh_nodes = [(i, n) for i, n in enumerate(nodes) if "mesh" in n]
-    names = {}
     objects = []
     for i, n in mesh_nodes:
-        mesh = js["meshes"][n["mesh"]]
-        prim = mesh["primitives"][0]
+        prim = js["meshes"][n["mesh"]]["primitives"][0]
         attrs = prim["attributes"]
         pos = g.read(attrs["POSITION"])
         nor = g.read(attrs["NORMAL"]) if "NORMAL" in attrs else [(0, 1, 0)] * len(pos)
         uv = g.read(attrs["TEXCOORD_0"]) if "TEXCOORD_0" in attrs else [(0, 0)] * len(pos)
         idx = [v[0] for v in g.read(prim["indices"])]
         material = js["materials"][prim["material"]]
-        tex_index = material["pbrMetallicRoughness"]["baseColorTexture"]["index"]
-        image_index = js["textures"][tex_index]["source"]
+        base = material["pbrMetallicRoughness"].get("baseColorTexture")
+        image_index = js["textures"][base["index"]]["source"] if base else None
         skinned = "skin" in n
         if skinned:
-            # Руки: вершины скиннинга. Кости не двигаются, поэтому один раз считаем матрицы суставов по спецификации.
             skin = js["skins"][n["skin"]]
             ibm = g.read(skin["inverseBindMatrices"])
             jw = []
             for ji, joint in enumerate(skin["joints"]):
                 m = world(joint, 0.0)
-                m2 = [[sum(m[r][k] * ibm[ji][c * 4 + k] for k in range(4)) for c in range(4)] for r in range(4)]  # IBM column-major
-                jw.append(m2)
+                jw.append([[sum(m[r][k] * ibm[ji][c * 4 + k] for k in range(4)) for c in range(4)] for r in range(4)])
             joints = g.read(attrs["JOINTS_0"])
             weights = g.read(attrs["WEIGHTS_0"])
             new_pos, new_nor = [], []
@@ -210,13 +248,8 @@ def main():
                 new_pos.append(tuple(acc))
                 new_nor.append(apply_normal([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]], accn))
             pos, nor = new_pos, new_nor
-            if args.arms == "model" and (i, "translation") in anim:
-                ts, vs, interp = anim[(i, "translation")]
-                base = vs[0]
-                track_t = []
-                for f in range(frames):
-                    v = slerp_sample("translation", ts, vs, interp, f / args.fps)
-                    track_t.append([v[c] - base[c] for c in range(3)])
+            if args.arms == "fit":
+                track_t = [arm_delta(f, args) for f in range(frames)]
             else:
                 track_t = [[0.0, 0.0, 0.0]]
             track_r = [[0.0, 0.0, 0.0, 1.0]] * len(track_t)
@@ -225,14 +258,11 @@ def main():
             track_t, track_r, track_s = [], [], []
             for f in range(frames):
                 t = f / args.fps
-                nd = nodes[i]
-                track_t.append(list(sample(i, "translation", t, tuple(nd.get("translation", (0, 0, 0))))))
-                track_r.append(list(sample(i, "rotation", t, tuple(nd.get("rotation", (0, 0, 0, 1))))))
-                track_s.append(list(sample(i, "scale", t, tuple(nd.get("scale", (1, 1, 1))))))
-        # Имена костей в файле путаются (L/R), поэтому руку определяем по положению: меньший x это левая (смотрим вдоль -Z).
-        role = "pda" if not skinned else "arm"
+                track_t.append(list(sample(i, "translation", t, tuple(n.get("translation", (0, 0, 0))))))
+                track_r.append(list(sample(i, "rotation", t, tuple(n.get("rotation", (0, 0, 0, 1))))))
+                track_s.append(list(sample(i, "scale", t, tuple(n.get("scale", (1, 1, 1))))))
         objects.append({
-            "name": role, "image": image_index, "skinned": skinned,
+            "name": "arm" if skinned else "pda", "image": image_index, "skinned": skinned,
             "positions": [round(c, 5) for p in pos for c in p],
             "normals": [round(c, 4) for q in nor for c in q],
             "uvs": [round(c, 5) for u in uv for c in u],
@@ -245,33 +275,35 @@ def main():
     # --- текстуры ---
     tex_dir = os.path.join(ASSETS, "textures", "pda")
     os.makedirs(tex_dir, exist_ok=True)
-    tex_names = {}
+    saved = {}
     for o in objects:
-        ii = o["image"]
-        if ii in tex_names:
-            o["texture"] = tex_names[ii]
-            continue
         name = "pda_body" if not o["skinned"] else "pda_arms"
-        im = Image.open(io.BytesIO(g.image_bytes(ii)))
-        im.load()
-        if im.mode not in ("RGB", "RGBA"):
-            im = im.convert("RGB")
-        if not o["skinned"] and max(im.size) > args.tex_size:
-            im = im.resize((args.tex_size, args.tex_size), Image.LANCZOS)
-        out = os.path.join(tex_dir, name + ".png")
-        im.save(out, optimize=True)
-        print("текстура %s: %dx%d, %.2f МБ" % (name, im.size[0], im.size[1], os.path.getsize(out) / 1e6))
-        tex_names[ii] = name
+        if name not in saved:
+            if o["image"] is not None:
+                im = Image.open(io.BytesIO(g.image_bytes(o["image"])))
+            elif not o["skinned"] and os.path.exists(args.body_texture):
+                print("основной текстуры ПДА в .glb нет, берём", args.body_texture)
+                im = Image.open(args.body_texture)
+            else:
+                sys.exit("ОШИБКА: нет текстуры для %s. Укажите --body-texture файл.png" % name)
+            im.load()
+            if im.mode not in ("RGB", "RGBA"):
+                im = im.convert("RGB")
+            if not o["skinned"] and max(im.size) > args.tex_size:
+                im = im.resize((args.tex_size, args.tex_size), Image.LANCZOS)
+            out = os.path.join(tex_dir, name + ".png")
+            im.save(out, optimize=True)
+            print("текстура %s: %dx%d, %.2f МБ" % (name, im.size[0], im.size[1], os.path.getsize(out) / 1e6))
+            saved[name] = True
         o["texture"] = name
+
     arms = sorted([o for o in objects if o["name"] == "arm"], key=lambda o: sum(o["positions"][0::3]) / (len(o["positions"]) // 3))
     for k, o in enumerate(arms):
         o["name"] = "arm_left" if k == 0 else "arm_right"
     for o in objects:
-        xs, ys, zs = o["positions"][0::3], o["positions"][1::3], o["positions"][2::3]
-        print("  %-10s x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f" % (o["name"], min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)))
         del o["image"], o["skinned"]
 
-    out = {"fps": args.fps, "frames": frames, "holdFrame": args.hold_frame, "objects": objects}
+    out = {"fps": args.fps, "frames": frames, "holdFrame": args.hold_frame, "camera": camera, "objects": objects}
     pda_dir = os.path.join(ASSETS, "pda")
     os.makedirs(pda_dir, exist_ok=True)
     path = os.path.join(pda_dir, "pda.json")

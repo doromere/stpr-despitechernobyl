@@ -90,6 +90,35 @@ public class RigidTrackTest {
     }
 
     @Test
+    public void inverseMatrixUndoesTheMatrixForAnyPose() {
+        float qx = 0.2f, qy = -0.5f, qz = 0.3f, qw = 0.78f;
+        float len = (float) Math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+        RigidTrack t = new RigidTrack(new float[]{1.5f, -2f, 3f}, new float[]{qx / len, qy / len, qz / len, qw / len},
+                new float[]{2f, 0.5f, 3f});
+        float[] m = new float[16];
+        float[] inv = new float[16];
+        t.sampleMatrix(0, m);
+        t.sampleInverseMatrix(0, inv);
+        float[] p = transform(m, 0.7f, -1.1f, 2.3f);
+        float[] back = transform(inv, p[0], p[1], p[2]);
+        assertEquals(0.7f, back[0], 1e-4);
+        assertEquals(-1.1f, back[1], 1e-4);
+        assertEquals(2.3f, back[2], 1e-4);
+    }
+
+    @Test
+    public void cameraInverseMovesCameraToOriginLookingDownMinusZ() {
+        // камера в точке (0, 0, 5) без поворота: точка (0, 0, 0) должна оказаться перед ней, на (0, 0, -5)
+        RigidTrack cam = new RigidTrack(new float[]{0, 0, 5}, new float[]{0, 0, 0, 1}, new float[]{1, 1, 1});
+        float[] inv = new float[16];
+        cam.sampleInverseMatrix(0, inv);
+        float[] p = transform(inv, 0, 0, 0);
+        assertEquals(0f, p[0], 1e-6);
+        assertEquals(0f, p[1], 1e-6);
+        assertEquals(-5f, p[2], 1e-6);
+    }
+
+    @Test
     public void framesOutOfRangeAreClamped() {
         RigidTrack t = two(new float[]{0, 0, 0}, new float[]{5, 0, 0}, new float[]{0, 0, 0, 1}, new float[]{0, 0, 0, 1});
         float[] m = new float[16];
