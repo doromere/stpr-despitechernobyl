@@ -83,4 +83,21 @@ public class SlidePanelTest {
     public void slideTimeMustBePositive() {
         new SlidePanel(0.0, 1.0);
     }
+
+    @Test
+    public void hidesFasterThanItSlidesOutWhenAsked() {
+        SlidePanel p = new SlidePanel(0.4, 0.1, 0.0);
+        p.update(0.4, true);
+        assertEquals(1.0, p.getProgress(), 1e-9);
+        p.update(0.05, false);
+        assertEquals(0.5, p.getProgress(), 1e-9); // убирается за 0.1 с
+        p.update(0.05, false);
+        assertEquals(0.0, p.getProgress(), 1e-9);
+        assertFalse(p.isVisible());
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void hideTimeMustBePositive() {
+        new SlidePanel(0.4, 0.0, 0.0);
+    }
 }

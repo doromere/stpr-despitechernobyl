@@ -76,6 +76,8 @@ def pad(x, sec):
 
 SOUNDS = {
     "rad_level_up__ph1": (np.concatenate([beep(880, 0.12), np.zeros(int(SR * 0.05)), beep(1175, 0.16)]), 2),
+    "rad_zone_enter__ph1": (np.concatenate([sweep(220, 900, 0.32, 0.45), np.zeros(int(SR * 0.04)), click(11, 2600) * 0.6, np.zeros(int(SR * 0.05)),
+                                           click(12, 3100) * 0.6, np.zeros(int(SR * 0.04)), click(13, 2400) * 0.5]), 2),
     "ui_open__ph1": (sweep(500, 900, 0.12), 2),
     "ui_close__ph1": (sweep(900, 450, 0.12), 2),
     "item_pickup__ph1": (rustle(0.16), 1),

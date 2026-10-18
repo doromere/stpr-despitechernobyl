@@ -18,8 +18,8 @@ public class RadiationLoopSound extends MovingSound {
     private double level; // «логическая» громкость 0..1 до умножения на общую настройку
     private double target;
     private boolean stopping;
-    private double riseSeconds = 0.6;
-    private double fallSeconds = 1.2;
+    private double tauRise = 0.3;
+    private double tauFall = 0.5;
 
     public RadiationLoopSound(SoundEvent event, double startTarget) {
         super(event, SoundCategory.PLAYERS);
@@ -30,10 +30,10 @@ public class RadiationLoopSound extends MovingSound {
         this.volume = 0.01F; // не ноль: Minecraft не запускает звук с нулевой громкостью
     }
 
-    /** Скорость нарастания и затихания: в зоне плавно, на всплесках напоминания быстро. */
-    public void setFade(double rise, double fall) {
-        this.riseSeconds = rise;
-        this.fallSeconds = fall;
+    /** Постоянные времени нарастания и затихания, секунды (около трёх таких постоянных до 95% пути). */
+    public void setFade(double tauRiseSeconds, double tauFallSeconds) {
+        this.tauRise = tauRiseSeconds;
+        this.tauFall = tauFallSeconds;
     }
 
     public void setTarget(double newTarget) {
@@ -52,9 +52,9 @@ public class RadiationLoopSound extends MovingSound {
 
     @Override
     public void update() {
-        level = RadiationAmbience.fade(level, target, TICK_SECONDS, riseSeconds, fallSeconds);
+        level = RadiationAmbience.smooth(level, target, TICK_SECONDS, tauRise, tauFall);
         this.volume = (float) Math.max(0.0001, level * ModConfig.ui.soundVolume); // не ноль, иначе игра перестаёт обновлять звук
-        if (stopping && level <= 0.0) {
+        if (stopping && level < 0.004) {
             this.donePlaying = true;
         }
     }

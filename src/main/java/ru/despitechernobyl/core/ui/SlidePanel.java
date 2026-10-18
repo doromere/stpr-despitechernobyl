@@ -7,15 +7,22 @@ package ru.despitechernobyl.core.ui;
 public final class SlidePanel {
 
     private final double slideSeconds;
+    private final double hideSeconds;
     private final double lingerSeconds;
     private double progress; // 0 = спрятана, 1 = выехала
     private double lingerLeft;
 
     public SlidePanel(double slideSeconds, double lingerSeconds) {
-        if (!(slideSeconds > 0.0) || !(lingerSeconds >= 0.0)) {
-            throw new IllegalArgumentException("slideSeconds must be > 0 and lingerSeconds >= 0");
+        this(slideSeconds, slideSeconds, lingerSeconds);
+    }
+
+    /** {@code slideSeconds} время выезда, {@code hideSeconds} время убирания (может быть быстрее). */
+    public SlidePanel(double slideSeconds, double hideSeconds, double lingerSeconds) {
+        if (!(slideSeconds > 0.0) || !(hideSeconds > 0.0) || !(lingerSeconds >= 0.0)) {
+            throw new IllegalArgumentException("slideSeconds and hideSeconds must be > 0 and lingerSeconds >= 0");
         }
         this.slideSeconds = slideSeconds;
+        this.hideSeconds = hideSeconds;
         this.lingerSeconds = lingerSeconds;
     }
 
@@ -30,8 +37,7 @@ public final class SlidePanel {
             lingerLeft = Math.max(0.0, lingerLeft - dt);
         }
         boolean show = wanted || lingerLeft > 0.0;
-        double step = dt / slideSeconds;
-        progress = show ? Math.min(1.0, progress + step) : Math.max(0.0, progress - step);
+        progress = show ? Math.min(1.0, progress + dt / slideSeconds) : Math.max(0.0, progress - dt / hideSeconds);
     }
 
     /** Линейный прогресс 0..1. */

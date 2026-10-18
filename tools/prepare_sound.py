@@ -5,6 +5,7 @@
   1. Положите звуки в папку art/audio/ (WAV, MP3, FLAC, OGG, M4A). Имя файла = имя события, см. tools/sound_events.py.
      Несколько вариантов: item_move.wav, item_move_2.wav, item_move_3.wav (игра выберет случайный).
   2. Запустите из корня репозитория:  python tools/prepare_sound.py
+  (ключ --force пересобирает всё заново)
   3. Файлы появятся в src/main/resources/assets/despitechernobyl/sounds/ в формате OGG Vorbis (нужен ffmpeg),
      а sounds.json соберётся сам. Для событий, где вы дали свои файлы, заглушки (имена с __ph) отключаются.
 """
@@ -94,6 +95,13 @@ def convert():
             continue
         mono = EVENTS[event][1]
         out = os.path.join(DST, stem + ".ogg")
+        # не пересобираем то, что уже готово и новее исходника и списка событий (иначе в git лишние изменения из-за случайных номеров в ogg)
+        newest_input = max(os.path.getmtime(os.path.join(SRC, name)), os.path.getmtime(os.path.join(os.path.dirname(__file__), "sound_events.py")),
+                           os.path.getmtime(__file__))
+        if "--force" not in sys.argv and os.path.exists(out) and os.path.getmtime(out) >= newest_input:
+            print("без изменений: %s" % name)
+            done.append(stem)
+            continue
         src = os.path.join(SRC, name)
         if event in LOOPS:
             make_loop(src, out, mono)

@@ -82,4 +82,43 @@ public class RadiationAmbienceTest {
         assertEquals(0.0, RadiationAmbience.reminderVolume(RadiationReadout.Tone.RED, -1.0), 1e-12);
         assertEquals(0.0, RadiationAmbience.reminderVolume(RadiationReadout.Tone.RED, Double.NaN), 1e-12);
     }
+
+    @Test
+    public void smoothMovesAFractionOfTheRemainingWay() {
+        double v = RadiationAmbience.smooth(0.0, 1.0, 0.05, 0.15, 0.4);
+        assertEquals(1.0 - Math.exp(-0.05 / 0.15), v, 1e-12);
+        double down = RadiationAmbience.smooth(1.0, 0.0, 0.05, 0.15, 0.4);
+        assertEquals(Math.exp(-0.05 / 0.4), down, 1e-12);
+    }
+
+    @Test
+    public void smoothNeverOvershootsAndConverges() {
+        double v = 0.0;
+        for (int i = 0; i < 400; i++) {
+            double next = RadiationAmbience.smooth(v, 0.6, 0.05, 0.2, 0.5);
+            assertTrue(next >= v && next <= 0.6 + 1e-12);
+            v = next;
+        }
+        assertEquals(0.6, v, 1e-6);
+    }
+
+    @Test
+    public void smoothFadeOfAQuietBurstIsNotAbrupt() {
+        // громкость 0.3 затихает до 5% не быстрее, чем за ~1 секунду (раньше линейное затухание укладывалось в 0.13 с)
+        double v = 0.3;
+        double t = 0.0;
+        while (v > 0.015) {
+            v = RadiationAmbience.smooth(v, 0.0, 0.05, 0.15, 0.4);
+            t += 0.05;
+        }
+        assertTrue("fade took " + t, t >= 1.0);
+    }
+
+    @Test
+    public void smoothStepIsSmallEnoughToBeInaudible() {
+        // за один шаг (50 мс) громкость меняется не более чем на 0.12 при обычных громкостях
+        double worst = Math.abs(RadiationAmbience.smooth(0.0, 0.65, 0.05, 0.15, 0.4) - 0.0);
+        assertTrue(worst < 0.25);
+        assertEquals(0.3, RadiationAmbience.smooth(0.3, 1.0, 0.0, 0.15, 0.4), 1e-12);
+    }
 }

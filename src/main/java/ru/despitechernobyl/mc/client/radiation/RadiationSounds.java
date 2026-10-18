@@ -28,10 +28,14 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 public final class RadiationSounds {
 
     private static final double TICK_SECONDS = 0.05;
+    private static final int ENTER_COOLDOWN_TICKS = 60;
     private static RadiationLoopSound active;
     private static int activeClip;
     private static RadiationLevel lastLevel = RadiationLevel.NONE;
     private static int reminderTicks;
+    private static boolean wasInZone;
+    private static int ticksOutside = ENTER_COOLDOWN_TICKS; // при первом входе звук играет
+
 
     private RadiationSounds() {
     }
@@ -88,6 +92,16 @@ public final class RadiationSounds {
                 RadiationZones.environmentAt(mc.world, player.posX, player.posY, player.posZ, PlayerRadiation.SETTINGS);
         PlayerInventory inv = ClientInventoryState.get();
         double rating = inv.protectionRating(HazardType.RADIATION);
+        // звук входа в зону: один раз при пересечении границы (после 3 секунд вне зон, чтобы не звенело на краю)
+        if (env != null) {
+            if (!wasInZone && ticksOutside >= ENTER_COOLDOWN_TICKS) {
+                UiSounds.play(ModSounds.RAD_ZONE_ENTER, 1.0F, 1.0F);
+            }
+            ticksOutside = 0;
+        } else {
+            ticksOutside++;
+        }
+        wasInZone = env != null;
         boolean contaminated = PlayerRadiation.SETTINGS.isContaminated(dose);
 
         int clip;
@@ -99,16 +113,16 @@ public final class RadiationSounds {
             RadiationReadout r = RadiationReadout.compute(PlayerRadiation.SETTINGS, env.level, env.falloff, dose, rating);
             clip = RadiationAmbience.clipFor(r.getTone());
             target = RadiationAmbience.targetVolume(r.getGaugeSegments());
-            rise = 0.6;
-            fall = 1.2;
+            rise = 0.30;
+            fall = 0.50;
             reminderTicks = 0;
         } else if (contaminated) {
             // вне зоны, но заражён: тот же треск, но тише и отдельными всплесками
             RadiationReadout r = RadiationReadout.compute(PlayerRadiation.SETTINGS, 0, 0.0, dose, rating);
             clip = RadiationAmbience.clipFor(r.getTone());
             target = RadiationAmbience.reminderVolume(r.getTone(), reminderTicks * TICK_SECONDS);
-            rise = 0.12;
-            fall = 0.45;
+            rise = 0.15;
+            fall = 0.40;
             reminderTicks++;
         } else {
             stopNow();

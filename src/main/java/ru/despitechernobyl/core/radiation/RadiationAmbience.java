@@ -87,4 +87,19 @@ public final class RadiationAmbience {
         }
         return Math.max(target, current - dt / fallSeconds);
     }
+
+    /**
+     * Плавное изменение громкости по экспоненте (как у настоящего «затухания»): за каждый шаг проходит часть оставшегося пути.
+     * Постоянная времени {@code tauRise} секунд для нарастания и {@code tauFall} для затихания: примерно за три постоянные
+     * громкость доходит до 95% пути. В отличие от линейного {@link #fade}, время не зависит от того, насколько громко звук
+     * (тихий всплеск не обрывается за доли секунды).
+     */
+    public static double smooth(double current, double target, double dt, double tauRise, double tauFall) {
+        if (!(dt > 0.0)) {
+            return current;
+        }
+        double tau = target > current ? tauRise : tauFall;
+        double k = 1.0 - Math.exp(-dt / tau);
+        return current + (target - current) * k;
+    }
 }

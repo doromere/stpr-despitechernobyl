@@ -50,13 +50,23 @@ public final class RadiationHud {
 
     private static final SlidePanel PANEL = new SlidePanel(0.45, 4.0);
     /** Маленький квадрат со значком: остаётся, пока игрок заражён, но вне зоны. */
-    private static final SlidePanel SQUARE = new SlidePanel(0.35, 0.0);
+    private static final SlidePanel SQUARE = new SlidePanel(0.35, 0.10, 0.0); // выезжает 0.35 с, убирается за 0.1 с (при входе в зону)
     private static final int SQUARE_SIZE = 130;
     private static long lastNanos = -1L;
     // последние показания, чтобы при выезде и уезжании панель не «прыгала» нулями
     private static RadiationReadout lastReadout;
 
     private RadiationHud() {
+    }
+
+    /** Насколько выехал маленький квадрат (0..1). Для проверок. */
+    public static double getSquareProgress() {
+        return SQUARE.getProgress();
+    }
+
+    /** Насколько выехало главное окно (0..1). Для проверок. */
+    public static double getPanelProgress() {
+        return PANEL.getProgress();
     }
 
     @SubscribeEvent
@@ -91,11 +101,12 @@ public final class RadiationHud {
         if (mc.gameSettings.hideGUI) {
             return;
         }
-        if (PANEL.isVisible()) {
-            draw(mc, lastReadout, PANEL.eased());
-        }
+        // квадрат рисуем первым: окно, выезжая, закрывает его, а не наоборот
         if (SQUARE.isVisible()) {
             drawSquare(mc, lastReadout, SQUARE.eased());
+        }
+        if (PANEL.isVisible()) {
+            draw(mc, lastReadout, PANEL.eased());
         }
     }
 

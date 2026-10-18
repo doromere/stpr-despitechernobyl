@@ -19,6 +19,7 @@ public final class ModSounds {
     public static final SoundEvent RADIATION_LEVEL_2 = create("radiation_level_2");
     public static final SoundEvent RADIATION_LEVEL_3_DEATH = create("radiation_level_3_death");
     public static final SoundEvent RAD_LEVEL_UP = create("rad_level_up");
+    public static final SoundEvent RAD_ZONE_ENTER = create("rad_zone_enter");
     public static final SoundEvent UI_OPEN = create("ui_open");
     public static final SoundEvent UI_CLOSE = create("ui_close");
     public static final SoundEvent ITEM_PICKUP = create("item_pickup");
@@ -28,7 +29,7 @@ public final class ModSounds {
     public static final SoundEvent ITEM_DROP = create("item_drop");
 
     private static final SoundEvent[] ALL = {
-            RADIATION_LEVEL_1, RADIATION_LEVEL_2, RADIATION_LEVEL_3_DEATH, RAD_LEVEL_UP, UI_OPEN, UI_CLOSE, ITEM_PICKUP, ITEM_MOVE, ITEM_EQUIP, ITEM_UNEQUIP, ITEM_DROP
+            RADIATION_LEVEL_1, RADIATION_LEVEL_2, RADIATION_LEVEL_3_DEATH, RAD_LEVEL_UP, RAD_ZONE_ENTER, UI_OPEN, UI_CLOSE, ITEM_PICKUP, ITEM_MOVE, ITEM_EQUIP, ITEM_UNEQUIP, ITEM_DROP
     };
 
     private ModSounds() {

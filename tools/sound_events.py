@@ -12,6 +12,7 @@ EVENTS = {
     "radiation_level_2": ("player", False),        # фон счётчика: средняя доза (жёлтый значок), зацикливается
     "radiation_level_3_death": ("player", False),  # фон счётчика: критическая доза (красный значок), зацикливается
     "rad_level_up": ("player", False),    # предупреждение, когда болезнь стала тяжелее
+    "rad_zone_enter": ("player", False),  # игрок вошёл в зону заражения (один раз при входе)
     "ui_open": ("master", False),         # открыли инвентарь
     "ui_close": ("master", False),        # закрыли инвентарь
     "item_pickup": ("player", True),      # подобрали предмет с земли в сетку
