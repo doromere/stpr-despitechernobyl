@@ -1,24 +1,27 @@
 package ru.despitechernobyl.core;
 
 /**
- * Виды контейнеров с лутом. Каждый вид = имя блока + таблица лута + размер + время респавна.
+ * Виды контейнеров с лутом. Каждый вид = имя блока + таблица лута + размер сетки + время респавна.
  * Чтобы добавить новый контейнер, добавь строку сюда, потом блок в mc/init/ModBlocks (см. docs/05).
  * Это правила (ядро): без Minecraft, поэтому покрыто обычными тестами.
  */
 public enum ContainerType {
-    //            имя блока        размер  респавн (сек)  редкость контейнера
-    WOODEN_CRATE("wooden_crate",    9,     600,           Rarity.COMMON),
-    METAL_LOCKER("metal_locker",   18,     900,           Rarity.UNCOMMON),
-    MILITARY_CRATE("military_crate", 27,  1800,           Rarity.RARE);
+    //            имя блока        строк  респавн (сек)  редкость контейнера
+    WOODEN_CRATE("wooden_crate",    3,     600,           Rarity.COMMON),
+    METAL_LOCKER("metal_locker",    5,     900,           Rarity.UNCOMMON),
+    MILITARY_CRATE("military_crate", 8,   1800,           Rarity.RARE);
+
+    /** Ширина сетки у всех контейнеров одинаковая (как у рюкзака): отличается только высота. */
+    public static final int GRID_WIDTH = 9;
 
     private final String name;
-    private final int size;
+    private final int rows;
     private final int respawnSeconds;
     private final Rarity rarity;
 
-    ContainerType(String name, int size, int respawnSeconds, Rarity rarity) {
+    ContainerType(String name, int rows, int respawnSeconds, Rarity rarity) {
         this.name = name;
-        this.size = size;
+        this.rows = rows;
         this.respawnSeconds = respawnSeconds;
         this.rarity = rarity;
     }
@@ -27,9 +30,19 @@ public enum ContainerType {
         return name;
     }
 
-    /** Кол-во слотов, кратно 9 (так работает ванильный интерфейс сундука). */
+    /** Высота сетки контейнера в клетках. */
+    public int getGridHeight() {
+        return rows;
+    }
+
+    /** Ширина сетки контейнера в клетках (у всех одинаковая). */
+    public int getGridWidth() {
+        return GRID_WIDTH;
+    }
+
+    /** Сколько всего клеток. */
     public int getSize() {
-        return size;
+        return GRID_WIDTH * rows;
     }
 
     public int getRespawnTicks() {

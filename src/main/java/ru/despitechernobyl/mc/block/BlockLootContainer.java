@@ -8,6 +8,8 @@ import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
 import net.minecraft.inventory.InventoryHelper;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumBlockRenderType;
@@ -19,11 +21,12 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.ContainerType;
+import ru.despitechernobyl.mc.container.ContainerSessions;
 import ru.despitechernobyl.mc.init.ModCreativeTab;
 import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
 
 /**
- * Блок-контейнер с лутом. Игрок ПКМ открывает инвентарь, содержимое берётся из таблицы лута
+ * Блок-контейнер с лутом. Игрок ПКМ открывает окно с сеткой, содержимое берётся из таблицы лута
  * и периодически обновляется (респавн). Сломать может только оператор/креатив.
  */
 public class BlockLootContainer extends BlockContainer {
@@ -102,7 +105,7 @@ public class BlockLootContainer extends BlockContainer {
         if (tile instanceof TileEntityLootContainer) {
             TileEntityLootContainer container = (TileEntityLootContainer) tile;
             container.prepareForOpen();
-            player.displayGUIChest(container);
+            ContainerSessions.open((EntityPlayerMP) player, container);
         }
         return true;
     }
@@ -112,7 +115,9 @@ public class BlockLootContainer extends BlockContainer {
         // Оператор сломал контейнер: содержимое выбрасываем на землю.
         TileEntity tile = world.getTileEntity(pos);
         if (tile instanceof TileEntityLootContainer) {
-            InventoryHelper.dropInventoryItems(world, pos, (TileEntityLootContainer) tile);
+            for (ItemStack stack : ((TileEntityLootContainer) tile).toItemStacks()) {
+                InventoryHelper.spawnItemStack(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
+            }
         }
         super.breakBlock(world, pos, state);
     }

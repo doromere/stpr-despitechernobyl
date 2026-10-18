@@ -1,30 +1,36 @@
 package ru.despitechernobyl.mc.tile;
 
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
-import net.minecraft.inventory.ContainerChest;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.inventory.ItemStackHelper;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.tileentity.TileEntityLockableLoot;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.NonNullList;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.storage.loot.LootContext;
+import net.minecraft.world.storage.loot.LootTable;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.ContainerType;
 import ru.despitechernobyl.core.RespawnClock;
+import ru.despitechernobyl.core.inventory.GridCodec;
+import ru.despitechernobyl.core.inventory.InventoryGrid;
+import ru.despitechernobyl.core.inventory.PlacedItem;
+import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 
 /**
- * Хранит предметы контейнера и логику респавна лута.
+ * Хранит содержимое контейнера (сетка предметов, как у рюкзака) и логику респавна лута.
  *
  * Респавн сделан «лениво», без постоянных тиков (экономит ресурсы сервера):
  * при открытии проверяем, прошло ли время. Если прошло, старое содержимое стирается
- * и заново бросается таблица лута. Время хранится в тиках мира и сохраняется в NBT.
+ * и заново бросается таблица лута (обычные таблицы Minecraft, результат раскладывается в сетку). Время хранится в тиках мира и сохраняется в NBT.
  */
-public class TileEntityLootContainer extends TileEntityLockableLoot {
+public class TileEntityLootContainer extends TileEntity {
 
     private ContainerType type;
-    private NonNullList<ItemStack> items;
+    private InventoryGrid grid;
     /** Тик мира, начиная с которого лут можно обновить. -1 = ещё ни разу не заполнялся. */
     private long nextRefillTick = RespawnClock.NEVER_FILLED;
 
@@ -39,17 +45,32 @@ public class TileEntityLootContainer extends TileEntityLockableLoot {
 
     private void setType(ContainerType type) {
         this.type = type;
-        this.items = NonNullList.withSize(type.getSize(), ItemStack.EMPTY);
+        this.grid = new InventoryGrid(type.getGridWidth(), type.getGridHeight(), false);
     }
 
-    /** Вызывать на сервере перед открытием GUI. */
+    /** Вызывать на сервере перед открытием окна. */
     public void prepareForOpen() {
         long now = world.getTotalWorldTime();
         if (RespawnClock.isDue(now, nextRefillTick)) {
-            items.clear();
-            setLootTable(new ResourceLocation(Reference.MOD_ID, type.getLootTablePath()), world.rand.nextLong());
+            setType(type); // пустая сетка
+            fillWithLoot();
             nextRefillTick = RespawnClock.nextRefillAfter(now, type.getRespawnTicks());
             markDirty();
+        }
+    }
+
+    /** Бросает таблицу лута контейнера и раскладывает выпавшее по сетке (что не поместилось, пропадает). */
+    private void fillWithLoot() {
+        if (!(world instanceof WorldServer)) {
+            return;
+        }
+        LootTable table = world.getLootTableManager().getLootTableFromLocation(new ResourceLocation(Reference.MOD_ID, type.getLootTablePath()));
+        LootContext context = new LootContext.Builder((WorldServer) world).build();
+        for (ItemStack stack : table.generateLootForPools(world.rand, context)) {
+            if (stack.isEmpty() || stack.getItem().getRegistryName() == null) {
+                continue;
+            }
+            grid.add(ModItemCatalog.get().get(stack.getItem().getRegistryName().toString()), stack.getCount());
         }
     }
 
@@ -71,47 +92,26 @@ public class TileEntityLootContainer extends TileEntityLockableLoot {
         return type;
     }
 
-    // --- Инвентарь ---
-
-    @Override
-    public int getSizeInventory() {
-        return items.size();
+    /** Содержимое контейнера. Изменив его, вызовите {@link #markDirty()}. */
+    public InventoryGrid getGrid() {
+        return grid;
     }
 
-    @Override
-    public boolean isEmpty() {
-        for (ItemStack stack : items) {
-            if (!stack.isEmpty()) {
-                return false;
+    /** Ключ перевода названия контейнера (container.despitechernobyl.<имя>). */
+    public String getNameKey() {
+        return "container." + Reference.MOD_ID + "." + type.getName();
+    }
+
+    /** Содержимое как обычные стопки Minecraft (чтобы выбросить при разрушении блока). Предметы, которых нет в игре, пропускаются. */
+    public List<ItemStack> toItemStacks() {
+        List<ItemStack> result = new ArrayList<>();
+        for (PlacedItem placed : grid.items()) {
+            Item item = Item.REGISTRY.getObject(new ResourceLocation(placed.getSpec().getId()));
+            if (item != null) {
+                result.add(new ItemStack(item, placed.getCount()));
             }
         }
-        return true;
-    }
-
-    @Override
-    protected NonNullList<ItemStack> getItems() {
-        return items;
-    }
-
-    @Override
-    public String getName() {
-        return hasCustomName() ? customName : "container." + Reference.MOD_ID + "." + type.getName();
-    }
-
-    @Override
-    public int getInventoryStackLimit() {
-        return 64;
-    }
-
-    @Override
-    public String getGuiID() {
-        return "minecraft:chest";
-    }
-
-    @Override
-    public Container createContainer(InventoryPlayer playerInventory, EntityPlayer player) {
-        fillWithLoot(player);
-        return new ContainerChest(playerInventory, this, player);
+        return result;
     }
 
     // --- Сохранение ---
@@ -127,8 +127,23 @@ public class TileEntityLootContainer extends TileEntityLockableLoot {
         }
         setType(loaded);
         nextRefillTick = compound.hasKey("NextRefill") ? compound.getLong("NextRefill") : RespawnClock.NEVER_FILLED;
-        if (!checkLootAndRead(compound)) {
-            ItemStackHelper.loadAllItems(compound, items);
+        if (compound.hasKey("Grid")) {
+            try {
+                grid = GridCodec.decode(compound.getByteArray("Grid"), type.getGridWidth(), type.getGridHeight(), ModItemCatalog.get());
+            } catch (IllegalArgumentException e) {
+                nextRefillTick = RespawnClock.NEVER_FILLED; // повреждённое содержимое: при открытии лут бросится заново
+            }
+        } else if (compound.hasKey("Items")) {
+            // сохранение до перехода на сетку: обычные стопки Minecraft кладём в сетку
+            NonNullList<ItemStack> legacy = NonNullList.withSize(64, ItemStack.EMPTY);
+            ItemStackHelper.loadAllItems(compound, legacy);
+            for (ItemStack stack : legacy) {
+                if (!stack.isEmpty() && stack.getItem().getRegistryName() != null) {
+                    grid.add(ModItemCatalog.get().get(stack.getItem().getRegistryName().toString()), stack.getCount());
+                }
+            }
+        } else if (compound.hasKey("LootTable")) {
+            nextRefillTick = RespawnClock.NEVER_FILLED; // ящик ещё не открывали: лут бросится при первом открытии
         }
     }
 
@@ -137,9 +152,7 @@ public class TileEntityLootContainer extends TileEntityLockableLoot {
         super.writeToNBT(compound);
         compound.setString("DcType", type.getName());
         compound.setLong("NextRefill", nextRefillTick);
-        if (!checkLootAndWrite(compound)) {
-            ItemStackHelper.saveAllItems(compound, items);
-        }
+        compound.setByteArray("Grid", GridCodec.encode(grid));
         return compound;
     }
 }

@@ -16,7 +16,7 @@
 5. Чтобы он выпадал, добавьте его в нужную таблицу лута (ниже).
 
 ## Новый контейнер
-1. `core/ContainerType.java`: новая строка (имя, размер кратно 9, секунды респавна, редкость).
+1. `core/ContainerType.java`: новая строка (имя, число строк сетки 1..8 при ширине 9, секунды респавна, редкость).
 2. `mc/init/ModBlocks.java`: поле блока + добавить в массив `ALL`.
 3. Файлы: `blockstates/<имя>.json`, `models/block/<имя>.json`, `models/item/<имя>.json`,
    `textures/blocks/<имя>_top.png`, `<имя>_side.png`, `<имя>_front.png` (по образцу `wooden_crate`; в blockstate скопируйте

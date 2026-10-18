@@ -10,9 +10,11 @@ import org.junit.Test;
 public class ContainerTypeTest {
 
     @Test
-    public void sizeIsMultipleOfNineAndPositive() {
+    public void gridIsNineWideWithAtLeastOneRowAndFitsOnScreen() {
         for (ContainerType type : ContainerType.values()) {
-            assertTrue(type.getName(), type.getSize() > 0 && type.getSize() % 9 == 0);
+            assertEquals(type.getName(), 9, type.getGridWidth());
+            assertTrue(type.getName(), type.getGridHeight() >= 1 && type.getGridHeight() <= 8); // на экране видно 8 строк
+            assertEquals(type.getGridWidth() * type.getGridHeight(), type.getSize());
         }
     }
 
