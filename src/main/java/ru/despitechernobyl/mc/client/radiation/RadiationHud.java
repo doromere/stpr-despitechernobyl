@@ -49,6 +49,9 @@ public final class RadiationHud {
     private static final int C_SEG_OFF = 0xFF363636;
 
     private static final SlidePanel PANEL = new SlidePanel(0.45, 4.0);
+    /** Маленький квадрат со значком: остаётся, пока игрок заражён, но вне зоны. */
+    private static final SlidePanel SQUARE = new SlidePanel(0.35, 0.0);
+    private static final int SQUARE_SIZE = 130;
     private static long lastNanos = -1L;
     // последние показания, чтобы при выезде и уезжании панель не «прыгала» нулями
     private static RadiationReadout lastReadout;
@@ -68,25 +71,32 @@ public final class RadiationHud {
         lastNanos = now;
         if (player == null || mc.world == null || !ModConfig.ui.showRadiationHud) {
             PANEL.reset();
+            SQUARE.reset();
             lastReadout = null;
             return;
         }
         RadiationZones.Environment env = RadiationZones.environmentAt(mc.world, player.posX, player.posY, player.posZ, PlayerRadiation.SETTINGS);
-        PANEL.update(dt, env != null);
-        if (env != null || lastReadout == null) {
-            PlayerInventory inv = ClientInventoryState.get();
-            lastReadout = RadiationReadout.compute(PlayerRadiation.SETTINGS, env == null ? 0 : env.level, env == null ? 0.0 : env.falloff,
-                    ClientRadiationState.getDose(), inv.protectionRating(HazardType.RADIATION));
-        } else {
-            // вне зоны, но панель ещё уезжает: показываем нулевое излучение с актуальной дозой
-            PlayerInventory inv = ClientInventoryState.get();
-            lastReadout = RadiationReadout.compute(PlayerRadiation.SETTINGS, 0, 0.0, ClientRadiationState.getDose(),
-                    inv.protectionRating(HazardType.RADIATION));
-        }
-        if (!PANEL.isVisible() || mc.gameSettings.hideGUI) {
+        double dose = ClientRadiationState.getDose();
+        PlayerInventory inv = ClientInventoryState.get();
+        double rating = inv.protectionRating(HazardType.RADIATION);
+        boolean inZone = env != null;
+        boolean contaminated = PlayerRadiation.SETTINGS.isContaminated(dose);
+
+        PANEL.update(dt, inZone);
+        // квадрат выезжает, когда главное окно уже уезжает: вне зоны, заражён, окно почти спрятано
+        SQUARE.update(dt, !inZone && contaminated && PANEL.getProgress() < 0.25);
+
+        // в зоне показания считаются по месту игрока; вне зоны (окно ещё уезжает или квадрат) излучение 0, доза актуальная
+        lastReadout = RadiationReadout.compute(PlayerRadiation.SETTINGS, inZone ? env.level : 0, inZone ? env.falloff : 0.0, dose, rating);
+        if (mc.gameSettings.hideGUI) {
             return;
         }
-        draw(mc, lastReadout, PANEL.eased());
+        if (PANEL.isVisible()) {
+            draw(mc, lastReadout, PANEL.eased());
+        }
+        if (SQUARE.isVisible()) {
+            drawSquare(mc, lastReadout, SQUARE.eased());
+        }
     }
 
     private static int withAlpha(int argb, double alpha) {
@@ -178,6 +188,11 @@ public final class RadiationHud {
 
     private static void drawIcon(RadiationReadout r, double alpha) {
         box(35, 35, 190, 190, 0xFF262626, 0xFF3C3C3C, alpha);
+        drawTrefoil(r, 57, 57, 112, alpha);
+    }
+
+    /** Значок радиации: цвет по дозе (зелёный, жёлтый, красный), яркость мигает с частотой по дозе. */
+    private static void drawTrefoil(RadiationReadout r, int x, int y, int size, double alpha) {
         double t = System.nanoTime() / 1.0e9;
         double brightness = r.flashBrightness(t);
         float cr;
@@ -206,7 +221,36 @@ public final class RadiationHud {
         GlStateManager.enableTexture2D();
         GlStateManager.enableBlend();
         GlStateManager.color(cr, cg, cb, (float) (brightness * alpha));
-        Gui.drawModalRectWithCustomSizedTexture(57, 57, 0, 0, 112, 112, 112, 112);
+        Gui.drawModalRectWithCustomSizedTexture(x, y, 0, 0, size, size, size, size);
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Маленький квадрат с мигающим значком, того же стиля, что окно. Цвет и частота мигания по дозе. */
+    private static void drawSquare(Minecraft mc, RadiationReadout r, double slide) {
+        ScaledResolution sr = new ScaledResolution(mc);
+        int sf = sr.getScaleFactor();
+        double cs = Math.min(mc.displayWidth / CANVAS_W, mc.displayHeight / CANVAS_H) / sf;
+        double offX = (sr.getScaledWidth_double() - CANVAS_W * cs) / 2.0;
+        double offY = (sr.getScaledHeight_double() - CANVAS_H * cs) / 2.0;
+        double scale = ModConfig.ui.radiationHudScale;
+        double shownX = CANVAS_W - SQUARE_SIZE * scale - MARGIN;
+        double x = CANVAS_W + 10 - (CANVAS_W + 10 - shownX) * slide;
+        double fade = Math.min(1.0, slide * 1.6);
+
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) offX, (float) offY, 0.0F);
+        GlStateManager.scale((float) cs, (float) cs, 1.0F);
+        GlStateManager.translate((float) x, (float) TOP, 0.0F);
+        GlStateManager.scale((float) scale, (float) scale, 1.0F);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.disableLighting();
+        box(0, 0, SQUARE_SIZE, SQUARE_SIZE, C_BG, C_EDGE, fade);
+        brackets(SQUARE_SIZE, SQUARE_SIZE, fade);
+        drawTrefoil(r, 23, 23, 84, fade);
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        GlStateManager.popMatrix();
     }
 }

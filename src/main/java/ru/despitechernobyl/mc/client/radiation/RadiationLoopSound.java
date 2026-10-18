@@ -13,13 +13,13 @@ import ru.despitechernobyl.mc.config.ModConfig;
 @SideOnly(Side.CLIENT)
 public class RadiationLoopSound extends MovingSound {
 
-    private static final double RISE_SECONDS = 0.6;
-    private static final double FALL_SECONDS = 1.2;
     private static final double TICK_SECONDS = 0.05;
 
     private double level; // «логическая» громкость 0..1 до умножения на общую настройку
     private double target;
     private boolean stopping;
+    private double riseSeconds = 0.6;
+    private double fallSeconds = 1.2;
 
     public RadiationLoopSound(SoundEvent event, double startTarget) {
         super(event, SoundCategory.PLAYERS);
@@ -28,6 +28,12 @@ public class RadiationLoopSound extends MovingSound {
         this.attenuationType = ISound.AttenuationType.NONE;
         this.target = startTarget;
         this.volume = 0.01F; // не ноль: Minecraft не запускает звук с нулевой громкостью
+    }
+
+    /** Скорость нарастания и затихания: в зоне плавно, на всплесках напоминания быстро. */
+    public void setFade(double rise, double fall) {
+        this.riseSeconds = rise;
+        this.fallSeconds = fall;
     }
 
     public void setTarget(double newTarget) {
@@ -46,7 +52,7 @@ public class RadiationLoopSound extends MovingSound {
 
     @Override
     public void update() {
-        level = RadiationAmbience.fade(level, target, TICK_SECONDS, RISE_SECONDS, FALL_SECONDS);
+        level = RadiationAmbience.fade(level, target, TICK_SECONDS, riseSeconds, fallSeconds);
         this.volume = (float) Math.max(0.0001, level * ModConfig.ui.soundVolume); // не ноль, иначе игра перестаёт обновлять звук
         if (stopping && level <= 0.0) {
             this.donePlaying = true;

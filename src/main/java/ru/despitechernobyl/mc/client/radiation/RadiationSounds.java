@@ -27,9 +27,11 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 public final class RadiationSounds {
 
+    private static final double TICK_SECONDS = 0.05;
     private static RadiationLoopSound active;
     private static int activeClip;
     private static RadiationLevel lastLevel = RadiationLevel.NONE;
+    private static int reminderTicks;
 
     private RadiationSounds() {
     }
@@ -78,19 +80,41 @@ public final class RadiationSounds {
         }
         lastLevel = level;
 
-        RadiationZones.Environment env = ModConfig.ui.geigerSound
-                ? RadiationZones.environmentAt(mc.world, player.posX, player.posY, player.posZ, PlayerRadiation.SETTINGS) : null;
-        if (env == null) {
-            if (active != null) {
-                active.fadeOutAndStop();
-                active = null;
-            }
+        if (!ModConfig.ui.geigerSound) {
+            stopNow();
             return;
         }
+        RadiationZones.Environment env =
+                RadiationZones.environmentAt(mc.world, player.posX, player.posY, player.posZ, PlayerRadiation.SETTINGS);
         PlayerInventory inv = ClientInventoryState.get();
-        RadiationReadout r = RadiationReadout.compute(PlayerRadiation.SETTINGS, env.level, env.falloff, dose, inv.protectionRating(HazardType.RADIATION));
-        int clip = RadiationAmbience.clipFor(r.getTone());
-        double target = RadiationAmbience.targetVolume(r.getGaugeSegments());
+        double rating = inv.protectionRating(HazardType.RADIATION);
+        boolean contaminated = PlayerRadiation.SETTINGS.isContaminated(dose);
+
+        int clip;
+        double target;
+        double rise;
+        double fall;
+        if (env != null) {
+            // в зоне: непрерывный фон, громкость по глубине
+            RadiationReadout r = RadiationReadout.compute(PlayerRadiation.SETTINGS, env.level, env.falloff, dose, rating);
+            clip = RadiationAmbience.clipFor(r.getTone());
+            target = RadiationAmbience.targetVolume(r.getGaugeSegments());
+            rise = 0.6;
+            fall = 1.2;
+            reminderTicks = 0;
+        } else if (contaminated) {
+            // вне зоны, но заражён: тот же треск, но тише и отдельными всплесками
+            RadiationReadout r = RadiationReadout.compute(PlayerRadiation.SETTINGS, 0, 0.0, dose, rating);
+            clip = RadiationAmbience.clipFor(r.getTone());
+            target = RadiationAmbience.reminderVolume(r.getTone(), reminderTicks * TICK_SECONDS);
+            rise = 0.12;
+            fall = 0.45;
+            reminderTicks++;
+        } else {
+            stopNow();
+            return;
+        }
+
         if (active != null && activeClip != clip) {
             active.fadeOutAndStop(); // запись сменилась: старая затихает, новая нарастает
             active = null;
@@ -99,9 +123,9 @@ public final class RadiationSounds {
             active = new RadiationLoopSound(eventFor(clip), target);
             activeClip = clip;
             mc.getSoundHandler().playSound(active);
-        } else {
-            active.setTarget(target);
         }
+        active.setFade(rise, fall);
+        active.setTarget(target);
     }
 
     private static void stopNow() {

@@ -35,6 +35,45 @@ public final class RadiationAmbience {
         return MIN_VOLUME + (1.0 - MIN_VOLUME) * share;
     }
 
+    /** Длительность одного всплеска напоминания, секунды. */
+    public static final double BURST_SECONDS = 1.6;
+
+    /** Как часто счётчик напоминает о заражении вне зоны (период между началами всплесков, секунды): чем выше доза, тем чаще. */
+    public static double reminderPeriod(RadiationReadout.Tone tone) {
+        switch (tone) {
+            case GREEN:
+                return 8.0;
+            case YELLOW:
+                return 5.5;
+            default:
+                return 3.5;
+        }
+    }
+
+    /** Громкость всплеска вне зоны (не полная): чем выше доза, тем громче. */
+    public static double reminderBurstVolume(RadiationReadout.Tone tone) {
+        switch (tone) {
+            case GREEN:
+                return 0.30;
+            case YELLOW:
+                return 0.40;
+            default:
+                return 0.55;
+        }
+    }
+
+    /**
+     * Желаемая громкость вне зоны в момент {@code secondsSinceExit} после выхода: всплеск в начале каждого периода,
+     * между всплесками тишина. Сразу после выхода идёт первый всплеск.
+     */
+    public static double reminderVolume(RadiationReadout.Tone tone, double secondsSinceExit) {
+        if (!(secondsSinceExit >= 0.0)) {
+            return 0.0;
+        }
+        double phase = secondsSinceExit % reminderPeriod(tone);
+        return phase < BURST_SECONDS ? reminderBurstVolume(tone) : 0.0;
+    }
+
     /**
      * Один шаг плавного изменения громкости. Нарастает не быстрее {@code riseSeconds} от нуля до единицы,
      * затихает не быстрее {@code fallSeconds}; {@code dt} секунд прошло.

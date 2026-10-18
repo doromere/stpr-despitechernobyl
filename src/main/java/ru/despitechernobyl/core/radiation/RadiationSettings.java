@@ -73,6 +73,14 @@ public final class RadiationSettings {
         return ratesPerLevel[ratesPerLevel.length - 1];
     }
 
+    /** С какой доли предела игрок считается заражённым (0.5%): мелкие дозы от касания края зоны не в счёт. */
+    public static final double CONTAMINATION_SHARE = 0.005;
+
+    /** Заражён ли игрок: доза выше порога (индикатор и напоминание счётчика держатся, пока доза не выведется). */
+    public boolean isContaminated(double dose) {
+        return dose >= CONTAMINATION_SHARE * maxDose;
+    }
+
     public double getMaxDose() {
         return maxDose;
     }

@@ -161,6 +161,14 @@ public class RadiationTest {
         assertEquals(9.8, state.getDose(), 1e-9);
     }
 
+    @Test
+    public void contaminationThreshold() {
+        assertEquals(false, S.isContaminated(0.0));
+        assertEquals(false, S.isContaminated(0.49));
+        assertEquals(true, S.isContaminated(0.5));
+        assertEquals(true, S.isContaminated(80.0));
+    }
+
     // --- лечение
 
     @Test

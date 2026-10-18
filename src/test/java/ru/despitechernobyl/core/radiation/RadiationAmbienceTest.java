@@ -45,4 +45,41 @@ public class RadiationAmbienceTest {
         assertEquals(0.3, RadiationAmbience.fade(0.3, 1.0, -1.0, 0.5, 1.0), 1e-12);
         assertEquals(0.3, RadiationAmbience.fade(0.3, 1.0, Double.NaN, 0.5, 1.0), 1e-12);
     }
+
+    @Test
+    public void reminderBurstsAreIntermittentAndNotFullVolume() {
+        for (RadiationReadout.Tone tone : RadiationReadout.Tone.values()) {
+            double period = RadiationAmbience.reminderPeriod(tone);
+            assertTrue(RadiationAmbience.BURST_SECONDS < period); // между всплесками есть тишина
+            assertTrue(RadiationAmbience.reminderBurstVolume(tone) < 1.0);
+            assertEquals(RadiationAmbience.reminderBurstVolume(tone), RadiationAmbience.reminderVolume(tone, 0.0), 1e-12); // сразу после выхода всплеск
+            assertEquals(RadiationAmbience.reminderBurstVolume(tone), RadiationAmbience.reminderVolume(tone, 1.0), 1e-12);
+            assertEquals(0.0, RadiationAmbience.reminderVolume(tone, RadiationAmbience.BURST_SECONDS + 0.1), 1e-12);
+            assertEquals(0.0, RadiationAmbience.reminderVolume(tone, period - 0.01), 1e-12);
+            assertEquals(RadiationAmbience.reminderBurstVolume(tone), RadiationAmbience.reminderVolume(tone, period + 0.5), 1e-12); // следующий всплеск
+        }
+    }
+
+    @Test
+    public void higherDoseRemindsMoreOftenAndLouder() {
+        assertTrue(RadiationAmbience.reminderPeriod(RadiationReadout.Tone.GREEN) > RadiationAmbience.reminderPeriod(RadiationReadout.Tone.YELLOW));
+        assertTrue(RadiationAmbience.reminderPeriod(RadiationReadout.Tone.YELLOW) > RadiationAmbience.reminderPeriod(RadiationReadout.Tone.RED));
+        assertTrue(RadiationAmbience.reminderBurstVolume(RadiationReadout.Tone.GREEN) < RadiationAmbience.reminderBurstVolume(RadiationReadout.Tone.YELLOW));
+        assertTrue(RadiationAmbience.reminderBurstVolume(RadiationReadout.Tone.YELLOW) < RadiationAmbience.reminderBurstVolume(RadiationReadout.Tone.RED));
+    }
+
+    @Test
+    public void reminderIsQuieterThanBeingInsideAZone() {
+        double quietestInZone = RadiationAmbience.targetVolume(1);
+        for (RadiationReadout.Tone tone : RadiationReadout.Tone.values()) {
+            assertTrue(RadiationAmbience.reminderBurstVolume(tone) <= 0.55);
+        }
+        assertTrue(quietestInZone >= RadiationAmbience.MIN_VOLUME);
+    }
+
+    @Test
+    public void badTimeGivesSilence() {
+        assertEquals(0.0, RadiationAmbience.reminderVolume(RadiationReadout.Tone.RED, -1.0), 1e-12);
+        assertEquals(0.0, RadiationAmbience.reminderVolume(RadiationReadout.Tone.RED, Double.NaN), 1e-12);
+    }
 }
