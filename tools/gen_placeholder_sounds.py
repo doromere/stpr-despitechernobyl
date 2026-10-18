@@ -95,6 +95,8 @@ def main():
         assert event in EVENTS, event
         peak = max(1e-6, float(np.max(np.abs(data))))
         data = (data / peak * 0.8).astype("float32")
+        f = int(SR * 0.035)  # плавное затухание в конце: звук не обрывается щелчком
+        data[-f:] *= (0.5 * (1.0 + np.cos(np.pi * np.arange(f) / f))).astype("float32")
         if channels == 2:
             data = np.stack([data, data], axis=1)
         sf.write(os.path.join(DST, name + ".ogg"), data, SR, format="OGG", subtype="VORBIS")

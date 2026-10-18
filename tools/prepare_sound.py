@@ -58,6 +58,30 @@ def audio_filter(event, src):
     return ",".join(parts)
 
 
+def convert_one_shot(src, out, mono, event):
+    """Короткий звук: громкость и обрезка тишины в начале (audio_filter), потом плавное затухание в самом конце,
+    чтобы звук не обрывался щелчком. Обычная запись получает 20 мс; если конец записи громкий (звук оборван), затухание длиннее."""
+    import numpy as np
+    import soundfile as sf
+    tmp = out + ".tmp.wav"
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vn", "-af", audio_filter(event, src), "-ar", "44100"]
+    if mono:
+        cmd += ["-ac", "1"]  # звуки в мире только моно; остальные оставляем как записаны
+    subprocess.run(cmd + [tmp], check=True)
+    x, sr = sf.read(tmp, always_2d=True)
+    os.remove(tmp)
+    peak = float(np.max(np.abs(x))) + 1e-9
+    k = max(1, int(sr * 0.05))
+    tail = np.sqrt(np.mean(x[-k:] ** 2)) + 1e-9
+    abrupt = 20.0 * np.log10(tail / peak) > -35.0  # последние 50 мс всего на 35 дБ тише пика: звук оборван
+    fade = min(0.25, 0.35 * len(x) / sr) if abrupt else 0.02
+    f = max(2, int(fade * sr))
+    ramp = 0.5 * (1.0 + np.cos(np.pi * np.arange(f) / f))  # половина косинуса: от 1 к 0
+    x[-f:] *= ramp[:, None]
+    sf.write(out, x.astype("float32"), sr, format="OGG", subtype="VORBIS")
+    return f / float(sr)
+
+
 def make_loop(src, out, mono, fade_seconds=0.15, tail_floor_db=-50.0):
     """Делает бесшовную петлю: срезает тишину и затухание в конце, потом плавно сводит конец с началом.
     Подходит для треска и шума (щелчки случайные, поэтому шов не слышен). Нужны numpy и soundfile."""
@@ -121,13 +145,8 @@ def convert():
             print("OK %s -> %s (петля, %s)" % (name, out, "моно" if mono else "стерео"))
             done.append(stem)
             continue
-        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vn",
-               "-af", audio_filter(event, src),
-               "-ar", "44100", "-c:a", "libvorbis", "-q:a", "5", out]
-        if mono:
-            cmd[cmd.index("-ar"):cmd.index("-ar")] = ["-ac", "1"]  # звуки в мире только моно; остальные оставляем как записаны
-        subprocess.run(cmd, check=True)
-        print("OK %s -> %s (%s)" % (name, out, "моно" if mono else "как записано"))
+        fade = convert_one_shot(src, out, mono, event)
+        print("OK %s -> %s (%s, затухание в конце %d мс)" % (name, out, "моно" if mono else "как записано", round(fade * 1000)))
         done.append(stem)
     return done
 
