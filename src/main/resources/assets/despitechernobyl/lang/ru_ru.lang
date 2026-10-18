@@ -103,3 +103,5 @@ ui.despitechernobyl.rad.unit=мЗв/ч
 ui.despitechernobyl.rad.dose=Доза
 ui.despitechernobyl.rad.protection=Защита
 ui.despitechernobyl.hud.ammo_type=ПАТР
+ui.despitechernobyl.container.weight=Вес
+ui.despitechernobyl.container.take_all=Взять всё

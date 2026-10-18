@@ -1,0 +1,348 @@
+package ru.despitechernobyl.mc.client.ui;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
+import org.lwjgl.opengl.GL11;
+import java.util.ArrayList;
+import java.util.List;
+import ru.despitechernobyl.core.inventory.Encumbrance;
+import ru.despitechernobyl.core.inventory.ItemSpec;
+import ru.despitechernobyl.core.inventory.PlayerInventory;
+import ru.despitechernobyl.core.radiation.HazardType;
+import ru.despitechernobyl.mc.config.ModConfig;
+
+/**
+ * Общая основа наших экранов на «виртуальном холсте» 1920×1080 (инвентарь, контейнеры): пересчёт координат макета в окно,
+ * цвета, текст нашим шрифтом, рамки, иконки предметов и обрезка по области. Все координаты в наследниках это пиксели макета.
+ */
+@SideOnly(Side.CLIENT)
+public abstract class GuiCanvasScreen extends GuiScreen {
+
+    // --- виртуальный холст
+    protected static final double CANVAS_W = 1920.0;
+    protected static final double CANVAS_H = 1080.0;
+
+
+    // --- цвета
+    protected static final int C_BG = 0xE60D0D0D;
+    protected static final int C_PANEL = 0xFF1B1B1B;
+    protected static final int C_PANEL_EDGE = 0xFF2B2B2B;
+    protected static final int C_CELL = 0xFF191919;
+    protected static final int C_CELL_EDGE = 0xFF2A2A2A;
+    protected static final int C_CARD = 0xFF222222;
+    protected static final int C_CARD_EDGE = 0xFF343434;
+    protected static final int C_LABEL = 0xFF7A7A7A;
+    protected static final int C_TEXT = 0xFFE4E4E4;
+    protected static final int C_DIM = 0xFF555555;
+    protected static final int C_RED = 0xFFB04A44;
+    protected static final int C_GOOD = 0x6600FF00;
+    protected static final int C_BAD = 0x66FF0000;
+
+
+    // --- масштаб холста (в единицах GUI) и прокрутка
+    protected double cs = 1.0;
+    protected double offX;
+    protected double offY;
+    protected int sf = 1;
+    protected int scroll;
+
+
+    protected void updateCanvas() {
+        sf = new ScaledResolution(mc).getScaleFactor();
+        cs = Math.min(mc.displayWidth / CANVAS_W, mc.displayHeight / CANVAS_H) / sf;
+        offX = (width - CANVAS_W * cs) / 2.0;
+        offY = (height - CANVAS_H * cs) / 2.0;
+    }
+
+    protected double toDesignX(int guiX) {
+        return (guiX - offX) / cs;
+    }
+
+    protected double toDesignY(int guiY) {
+        return (guiY - offY) / cs;
+    }
+
+
+    // --- вспомогательные рисовалки в координатах макета
+
+    protected void box(int x0, int y0, int x1, int y1, int fill, int edge) {
+        drawRect(x0, y0, x1, y1, edge);
+        drawRect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill);
+    }
+
+    protected void brackets(int x0, int y0, int x1, int y1, int color) {
+        int n = 8;
+        drawRect(x0, y0, x0 + n, y0 + 1, color);
+        drawRect(x0, y0, x0 + 1, y0 + n, color);
+        drawRect(x1 - n, y1 - 1, x1, y1, color);
+        drawRect(x1 - 1, y1 - n, x1, y1, color);
+    }
+
+    /** Множитель размера текста из настроек (ui.textScale). */
+    protected float ts() {
+        return (float) ModConfig.ui.textScale;
+    }
+
+    protected float textWidth(String text, float size, float spacing, boolean bold) {
+        UiFont f = bold ? UiFont.bold() : UiFont.regular();
+        return f.width(text, size * ts(), spacing);
+    }
+
+    /** Рисует текст; если не помещается в {@code maxWidth}, уменьшает размер (но не меньше 60%). Возвращает ширину. */
+    protected float text(String text, float x, float y, float size, int color, float spacing, boolean bold, float maxWidth) {
+        UiFont f = bold ? UiFont.bold() : UiFont.regular();
+        float sz = size * ts();
+        float w = f.width(text, sz, spacing);
+        if (maxWidth > 0 && w > maxWidth) {
+            sz = Math.max(size * ts() * 0.6F, sz * maxWidth / w);
+            w = f.width(text, sz, spacing);
+        }
+        f.draw(text, x, y, sz, color, spacing);
+        return w;
+    }
+
+    protected void text(String text, float x, float y, float size, int color) {
+        text(text, x, y, size, color, 0.0F, false, 0.0F);
+    }
+
+    protected void textRight(String text, float xRight, float y, float size, int color, float spacing, boolean bold) {
+        float w = textWidth(text, size, spacing, bold);
+        text(text, xRight - w, y, size, color, spacing, bold, 0.0F);
+    }
+
+    protected void textCentered(String text, float xCenter, float y, float size, int color, float spacing, boolean bold, float maxWidth) {
+        float w = Math.min(textWidth(text, size, spacing, bold), maxWidth > 0 ? maxWidth : Float.MAX_VALUE);
+        text(text, xCenter - w / 2.0F, y, size, color, spacing, bold, maxWidth);
+    }
+
+    protected String up(String key) {
+        return I18n.format(key).toUpperCase(Locale.ROOT);
+    }
+
+    protected void heading(int[] panel, String title, String right) {
+        drawRect(panel[0] + 32, 183, panel[0] + 37, 188, C_TEXT);
+        text(title, panel[0] + 46, 175, 17, C_TEXT, 2.0F, true, 0.0F);
+        if (right != null) {
+            textRight(right, panel[2] - 30, 177, 14, C_LABEL, 1.0F, false);
+        }
+    }
+
+
+    protected void outline(int x0, int y0, int x1, int y1, int color) {
+        drawRect(x0, y0, x1, y0 + 1, color);
+        drawRect(x0, y1 - 1, x1, y1, color);
+        drawRect(x0, y0, x0 + 1, y1, color);
+        drawRect(x1 - 1, y0, x1, y1, color);
+    }
+
+
+    // --- предметы
+
+    protected ItemStack stackFor(ItemSpec spec, int count) {
+        Item item = Item.REGISTRY.getObject(new ResourceLocation(spec.getId()));
+        if (item == null) {
+            item = Item.getItemFromBlock(Blocks.BARRIER);
+        }
+        return new ItemStack(item, Math.max(1, count));
+    }
+
+    protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim) {
+        drawItem(spec, count, x, y, w, h, dim, 110);
+    }
+
+    /** Иконка занимает около 60% меньшей стороны области, но не больше {@code maxPx} пикселей макета (как в макете: иконка не заполняет клетку). */
+    protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, int maxPx) {
+        float px = Math.max(28.0F, Math.min(maxPx, 0.62F * Math.min(w, h)));
+        ResourceLocation icon = iconFor(spec);
+        if (icon != null) {
+            drawIconTexture(icon, x + (w - px) / 2.0F, y + (h - px) / 2.0F, px, dim ? 0.35F : 1.0F);
+        } else {
+            drawItemModel(spec, count, x, y, w, h, dim, px);
+        }
+        if (count > 1) {
+            String text = String.valueOf(count);
+            textRight(text, x + w - 6, y + h - 17, 13, C_LABEL, 0.0F, false);
+        }
+    }
+
+    protected static final Map<String, ResourceLocation> ICONS = new HashMap<>();
+
+    /** Своя гладкая иконка из textures/gui/icons/<имя>.png, если файл есть (иначе null). */
+    protected ResourceLocation iconFor(ItemSpec spec) {
+        String id = spec.getId();
+        if (ICONS.containsKey(id)) {
+            return ICONS.get(id);
+        }
+        ResourceLocation item = new ResourceLocation(id);
+        ResourceLocation loc = new ResourceLocation(item.getResourceDomain(), "textures/gui/icons/" + item.getResourcePath() + ".png");
+        ResourceLocation found = null;
+        try {
+            mc.getResourceManager().getResource(loc).close();
+            found = loc;
+        } catch (IOException e) {
+            // файла нет: используем обычную модель предмета
+        }
+        ICONS.put(id, found);
+        return found;
+    }
+
+    protected static final java.util.Set<ResourceLocation> SMOOTHED = new java.util.HashSet<>();
+
+    protected void drawIconTexture(ResourceLocation loc, float x, float y, float size, float alpha) {
+        mc.getTextureManager().bindTexture(loc);
+        if (SMOOTHED.add(loc)) {
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        }
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.disableLighting();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, alpha);
+        drawModalRectWithCustomSizedTexture((int) Math.round(x), (int) Math.round(y), 0, 0, Math.round(size), Math.round(size), size, size);
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Запасной вариант: обычная модель предмета Minecraft (для предметов без своей иконки). */
+    protected void drawItemModel(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, float px) {
+        ItemStack stack = stackFor(spec, count);
+        float s = px / 16.0F;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x + (w - 16 * s) / 2.0F, y + (h - 16 * s) / 2.0F, 0);
+        GlStateManager.scale(s, s, 1.0F);
+        if (dim) {
+            GlStateManager.color(1.0F, 1.0F, 1.0F, 0.35F);
+        }
+        RenderHelper.enableGUIStandardItemLighting();
+        itemRender.renderItemAndEffectIntoGUI(stack, 0, 0);
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.popMatrix();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    // --- обрезка по области (для прокрутки): координаты макета переводим в пиксели окна
+
+    protected void scissor(int x0, int y0, int x1, int y1) {
+        double px0 = (offX + x0 * cs) * sf;
+        double px1 = (offX + x1 * cs) * sf;
+        double py0 = mc.displayHeight - (offY + y1 * cs) * sf;
+        double py1 = mc.displayHeight - (offY + y0 * cs) * sf;
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor((int) Math.floor(px0), (int) Math.floor(py0), (int) Math.ceil(px1 - px0), (int) Math.ceil(py1 - py0));
+    }
+
+    protected void endScissor() {
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+    }
+
+    /**
+     * Шкала нагрузки игрока: вес, предел без перегруза (красная отметка) и деления. {@code labelY} это строка подписи «Нагрузка»,
+     * {@code scaleY} строка цифр под шкалой; сама шкала на высоте 803.
+     */
+    protected void drawLoadMeter(PlayerInventory inv, int x0, int x1, int labelY, int scaleY) {
+        double weight = inv.totalWeight();
+        double capacity = inv.carryProfile().getCapacity();
+        double hard = inv.hardLimit();
+        double scaleMax = Math.ceil(hard / 10.0) * 10.0;
+        double perKg = (x1 - x0) / scaleMax;
+        Encumbrance state = inv.encumbrance();
+
+        text(up("ui.despitechernobyl.load"), x0, labelY, 13, C_LABEL, 2.0F, false, 0.0F);
+        String cap = " / " + String.format(Locale.ROOT, "%.1f", capacity) + " " + up("ui.despitechernobyl.kg");
+        float capW = textWidth(cap, 14, 0.0F, false);
+        text(cap, x1 - capW, labelY + 2, 14, C_LABEL, 0.0F, false, 0.0F);
+        String value = String.format(Locale.ROOT, "%.1f", weight);
+        int valueColor = state.getLevel() == Encumbrance.Level.NORMAL ? C_TEXT : C_RED;
+        float valueW = textWidth(value, 19, 0.0F, true);
+        text(value, x1 - capW - valueW - 4, labelY - 2, 19, valueColor, 0.0F, true, 0.0F);
+
+        int barY = 803;
+        drawRect(x0, barY, x1, barY + 3, 0xFF2A2A2A);
+        int capX = x0 + (int) Math.round(capacity * perKg);
+        drawRect(capX, barY, x1, barY + 3, 0xFF5A2A28); // красная зона перегруза
+        int fill = x0 + (int) Math.round(Math.min(weight, scaleMax) * perKg);
+        drawRect(x0, barY, Math.min(fill, capX), barY + 3, C_TEXT);
+        if (fill > capX) {
+            drawRect(capX, barY, fill, barY + 3, C_RED);
+        }
+        drawRect(fill - 1, barY - 7, fill + 1, barY + 10, C_TEXT);
+        drawRect(capX, barY - 4, capX + 1, barY + 7, C_RED);
+        for (double kg = 0; kg <= scaleMax + 0.001; kg += 10.0) {
+            String label = String.valueOf((int) kg);
+            int lx = x0 + (int) Math.round(kg * perKg);
+            boolean mark = Math.abs(kg - capacity) < 5.0;
+            float lw = textWidth(label, 12, 0.0F, false);
+            float lxText = kg == 0 ? lx : (kg >= scaleMax - 0.001 ? lx - lw : lx - lw / 2.0F);
+            text(label, lxText, scaleY, 12, mark ? C_RED : C_DIM, 0.0F, false, 0.0F);
+        }
+    }
+
+    /** Строки подсказки для предмета: название, количество, размер, вес, защита и свойства. */
+    protected List<String> itemTooltipLines(ItemSpec spec, int count) {
+        List<String> lines = new ArrayList<>();
+        lines.add(stackFor(spec, 1).getDisplayName());
+        if (count > 1) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.count", count));
+        }
+        lines.add(I18n.format("gui.despitechernobyl.inventory.tip.size", spec.getWidth(), spec.getHeight()));
+        lines.add(I18n.format("gui.despitechernobyl.inventory.tip.weight", String.format(Locale.ROOT, "%.2f", spec.getWeight() * count)));
+        for (HazardType t : HazardType.values()) {
+            if (spec.getProtection(t) > 0.0) {
+                lines.add(I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + (int) spec.getProtection(t));
+            }
+        }
+        if (spec.isUsable()) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.cure", (int) spec.getRadiationCure()));
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.use"));
+        }
+        if (spec.getCapacityBonus() > 0.0) {
+            lines.add(I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()));
+        }
+        if (spec.getStaminaBonus() > 0.0) {
+            lines.add(I18n.format("ui.despitechernobyl.pack.stamina", (int) spec.getStaminaBonus()));
+        }
+        return lines;
+    }
+
+    /** Рисует подсказку рядом с курсором (координаты макета); первая строка заголовок. */
+    protected void drawTooltipLines(List<String> lines, double dmx, double dmy) {
+        if (lines.isEmpty()) {
+            return;
+        }
+        float w = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            w = Math.max(w, textWidth(lines.get(i), i == 0 ? 16 : 14, 0.0F, i == 0));
+        }
+        float lineH = 22 * ts();
+        float h = lines.size() * lineH + 14;
+        float bw = w + 24;
+        float x = (float) dmx + 24;
+        float y = (float) dmy + 8;
+        if (x + bw > CANVAS_W - 10) {
+            x = (float) dmx - bw - 12;
+        }
+        if (y + h > CANVAS_H - 10) {
+            y = (float) CANVAS_H - 10 - h;
+        }
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, 0, 400);
+        box((int) x, (int) y, (int) (x + bw), (int) (y + h), 0xFF141414, 0xFF4A4A4A);
+        for (int i = 0; i < lines.size(); i++) {
+            text(lines.get(i), x + 12, y + 8 + i * lineH, i == 0 ? 16 : 14, i == 0 ? C_TEXT : C_LABEL, 0.0F, i == 0, 0.0F);
+        }
+        GlStateManager.popMatrix();
+    }
+}

@@ -24,6 +24,11 @@ public final class ModNetwork {
         CHANNEL.registerMessage(PacketRadiationDose.Handler.class, PacketRadiationDose.class, 3, Side.CLIENT);
         CHANNEL.registerMessage(PacketItemUse.Handler.class, PacketItemUse.class, 4, Side.CLIENT);
         CHANNEL.registerMessage(PacketStamina.Handler.class, PacketStamina.class, 5, Side.CLIENT);
+        CHANNEL.registerMessage(PacketContainerOpen.Handler.class, PacketContainerOpen.class, 6, Side.CLIENT);
+        CHANNEL.registerMessage(PacketContainerSync.Handler.class, PacketContainerSync.class, 7, Side.CLIENT);
+        CHANNEL.registerMessage(PacketContainerAction.Handler.class, PacketContainerAction.class, 8, Side.SERVER);
+        CHANNEL.registerMessage(PacketContainerClose.Handler.class, PacketContainerClose.class, 9, Side.SERVER);
+        CHANNEL.registerMessage(PacketContainerClosed.Handler.class, PacketContainerClosed.class, 10, Side.CLIENT);
     }
 
     /** Отправляет игроку актуальное состояние его инвентаря. */

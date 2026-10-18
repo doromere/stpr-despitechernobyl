@@ -1,0 +1,77 @@
+package ru.despitechernobyl.core.inventory;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+
+/**
+ * Запись одной сетки (содержимое контейнера) в байты и обратно: в сохранение блока и в пакет для экрана.
+ * Хранятся id предметов, количество и положение; размеры и вес берутся из {@link ItemCatalog} при чтении.
+ */
+public final class GridCodec {
+
+    private static final int VERSION = 1;
+    private static final int MAX_STACKS = 4096;
+
+    private GridCodec() {
+    }
+
+    public static byte[] encode(InventoryGrid grid) {
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            DataOutputStream out = new DataOutputStream(bytes);
+            out.writeByte(VERSION);
+            java.util.List<PlacedItem> items = grid.items();
+            out.writeShort(items.size());
+            for (PlacedItem item : items) {
+                out.writeUTF(item.getSpec().getId());
+                out.writeShort(item.getCount());
+                out.writeByte(item.getX());
+                out.writeByte(item.getY());
+                out.writeBoolean(item.isRotated());
+            }
+            out.flush();
+            return bytes.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e); // запись в память не может упасть
+        }
+    }
+
+    /**
+     * Читает сетку заданного размера. Предметы на прежнее место, а если не помещаются, то в первое свободное;
+     * то, чему места нет совсем, пропадает. Мусорные данные: IllegalArgumentException.
+     */
+    public static InventoryGrid decode(byte[] data, int width, int height, ItemCatalog catalog) {
+        try {
+            DataInputStream in = new DataInputStream(new ByteArrayInputStream(data));
+            int version = in.readUnsignedByte();
+            if (version != VERSION) {
+                throw new IllegalArgumentException("unknown grid version: " + version);
+            }
+            InventoryGrid grid = new InventoryGrid(width, height, false);
+            int stacks = in.readUnsignedShort();
+            if (stacks > MAX_STACKS) {
+                throw new IllegalArgumentException("too many stacks: " + stacks);
+            }
+            for (int i = 0; i < stacks; i++) {
+                String id = in.readUTF();
+                int count = in.readUnsignedShort();
+                int x = in.readUnsignedByte();
+                int y = in.readUnsignedByte();
+                boolean rotated = in.readBoolean();
+                if (count < 1) {
+                    continue;
+                }
+                ItemSpec spec = catalog.get(id);
+                if (!(count <= spec.getMaxStack() && grid.place(spec, count, x, y, rotated))) {
+                    grid.add(spec, count);
+                }
+            }
+            return grid;
+        } catch (IOException e) {
+            throw new IllegalArgumentException("bad grid data", e);
+        }
+    }
+}
