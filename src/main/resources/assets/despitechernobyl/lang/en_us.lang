@@ -101,3 +101,4 @@ ui.despitechernobyl.rad.zone=Contaminated zone
 ui.despitechernobyl.rad.unit=mSv/h
 ui.despitechernobyl.rad.dose=Dose
 ui.despitechernobyl.rad.protection=Protection
+ui.despitechernobyl.hud.ammo_type=AMMO

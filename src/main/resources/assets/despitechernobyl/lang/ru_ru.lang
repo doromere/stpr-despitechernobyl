@@ -101,3 +101,4 @@ ui.despitechernobyl.rad.zone=Зона заражения
 ui.despitechernobyl.rad.unit=мЗв/ч
 ui.despitechernobyl.rad.dose=Доза
 ui.despitechernobyl.rad.protection=Защита
+ui.despitechernobyl.hud.ammo_type=ПАТР
