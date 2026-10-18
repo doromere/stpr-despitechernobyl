@@ -17,6 +17,7 @@ import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.inventory.ItemCatalog;
 import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.inventory.SlotKind;
+import ru.despitechernobyl.core.radiation.HazardType;
 
 /**
  * Читает assets/despitechernobyl/items.json (размер, вес, слот предметов) в {@link ItemCatalog}.
@@ -64,6 +65,11 @@ public final class ModItemCatalog {
                             false, slot)
                             .withBonuses(o.has("capacityBonus") ? o.get("capacityBonus").getAsDouble() : 0.0,
                                     o.has("staminaBonus") ? o.get("staminaBonus").getAsDouble() : 0.0);
+                    if (o.has("protection")) {
+                        for (java.util.Map.Entry<String, JsonElement> prot : o.getAsJsonObject("protection").entrySet()) {
+                            spec = spec.withProtection(HazardType.valueOf(prot.getKey().toUpperCase()), prot.getValue().getAsDouble());
+                        }
+                    }
                     result.add(spec);
                 } catch (RuntimeException e) {
                     LOG.warn("items.json: bad entry skipped: {} ({})", element, e.toString());

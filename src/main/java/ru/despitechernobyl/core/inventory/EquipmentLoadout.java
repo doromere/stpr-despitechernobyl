@@ -88,6 +88,32 @@ public final class EquipmentLoadout {
         return old;
     }
 
+    /** Суммарная прибавка к вместимости (рюкзак, модули вроде титановой сетки). */
+    public double totalCapacityBonus() {
+        double sum = 0.0;
+        for (ItemSpec[] arr : slots.values()) {
+            for (ItemSpec spec : arr) {
+                if (spec != null) {
+                    sum += spec.getCapacityBonus();
+                }
+            }
+        }
+        return sum;
+    }
+
+    /** Суммарная прибавка к выносливости. */
+    public double totalStaminaBonus() {
+        double sum = 0.0;
+        for (ItemSpec[] arr : slots.values()) {
+            for (ItemSpec spec : arr) {
+                if (spec != null) {
+                    sum += spec.getStaminaBonus();
+                }
+            }
+        }
+        return sum;
+    }
+
     /** Суммарный рейтинг защиты от опасности со всех надетых предметов (костюм плюс модули). */
     public double totalProtection(HazardType type) {
         double sum = 0.0;

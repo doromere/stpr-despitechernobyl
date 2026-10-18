@@ -30,8 +30,21 @@ public final class ModItems {
     // --- Эпические ---
     public static final Item CLASSIFIED_DOCUMENTS = new ItemBase("classified_documents", Rarity.EPIC);
 
+    // --- Экипировка (пока заглушки для проверки инвентаря; свойства в items.json) ---
+    public static final Item SUIT_STALKER = new ItemBase("suit_stalker", Rarity.UNCOMMON);
+    public static final Item SUIT_HAZMAT = new ItemBase("suit_hazmat", Rarity.EPIC);
+    public static final Item BACKPACK_SMALL = new ItemBase("backpack_small", Rarity.COMMON);
+    public static final Item BACKPACK_LARGE = new ItemBase("backpack_large", Rarity.RARE);
+    public static final Item ARTIFACT_CONTAINER = new ItemBase("artifact_container", Rarity.RARE);
+    public static final Item NVG_PN14 = new ItemBase("nvg_pn14", Rarity.UNCOMMON);
+    public static final Item DETECTOR_ECHO = new ItemBase("detector_echo", Rarity.UNCOMMON);
+    public static final Item MODULE_RAD_PLATE = new ItemBase("module_rad_plate", Rarity.RARE);
+    public static final Item MODULE_TITANIUM_MESH = new ItemBase("module_titanium_mesh", Rarity.RARE);
+
     private static final Item[] ALL = {
-            BANDAGE, CANNED_FOOD, SCRAP_METAL, MEDKIT, GAS_MASK_FILTER, MICROCHIP, CLASSIFIED_DOCUMENTS
+            BANDAGE, CANNED_FOOD, SCRAP_METAL, MEDKIT, GAS_MASK_FILTER, MICROCHIP, CLASSIFIED_DOCUMENTS,
+            SUIT_STALKER, SUIT_HAZMAT, BACKPACK_SMALL, BACKPACK_LARGE, ARTIFACT_CONTAINER, NVG_PN14, DETECTOR_ECHO,
+            MODULE_RAD_PLATE, MODULE_TITANIUM_MESH
     };
 
     @SubscribeEvent

@@ -78,12 +78,10 @@ public final class PlayerInventory {
         return grid.add(spec, 1) == 0;
     }
 
-    /** Вместимость и выносливость: тело плюс надетый рюкзак (контейнер артефактов бонусов не даёт). */
+    /** Вместимость и выносливость: тело плюс бонусы всей надетой экипировки (рюкзак, модули). */
     public CarryProfile carryProfile() {
-        ItemSpec pack = loadout.get(SlotKind.BACKPACK, 0);
-        boolean isBackpack = pack != null && pack.getSlotKind() == SlotKind.BACKPACK;
         return CarryProfile.of(InventoryDefaults.BASE_CAPACITY, InventoryDefaults.BASE_STAMINA,
-                isBackpack ? pack.getCapacityBonus() : 0.0, isBackpack ? pack.getStaminaBonus() : 0.0);
+                loadout.totalCapacityBonus(), loadout.totalStaminaBonus());
     }
 
     /** Вес сетки и надетого. */

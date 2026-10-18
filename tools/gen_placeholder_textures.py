@@ -352,6 +352,91 @@ def icon_classified_documents():
     return outline(img)
 
 
+def icon_suit(base_top, base_bottom, accent):
+    img = icon()
+    d = ImageDraw.Draw(img)
+    d.polygon([(8, 4), (12, 4), (16, 8), (20, 4), (24, 4), (27, 9), (27, 28), (5, 28), (5, 9)], fill=base_top)
+    grad_rect(img, (6, 10, 26, 27), base_top[:3], base_bottom)
+    d.rectangle([6, 10, 26, 27], outline=(30, 32, 30, 255))
+    d.line([(16, 8), (16, 27)], fill=(30, 32, 30, 255))
+    for y in (15, 20, 25):
+        d.line([(7, y), (25, y)], fill=accent)
+    d.rectangle([8, 4, 11, 8], fill=(60, 64, 58, 255))
+    d.rectangle([21, 4, 24, 8], fill=(60, 64, 58, 255))
+    return outline(img)
+
+
+def icon_backpack(top, bottom):
+    img = icon()
+    d = ImageDraw.Draw(img)
+    d.rectangle([12, 3, 19, 7], outline=(40, 38, 34, 255), width=1)
+    grad_rect(img, (7, 7, 24, 28), top, bottom)
+    d.rectangle([7, 7, 24, 28], outline=(34, 32, 28, 255))
+    d.rectangle([10, 17, 21, 25], outline=(34, 32, 28, 255), fill=tuple(clamp(c - 14) for c in bottom) + (255,))
+    d.line([(7, 13), (24, 13)], fill=(34, 32, 28, 255))
+    d.rectangle([14, 19, 17, 22], fill=(190, 170, 90, 255))
+    return outline(img)
+
+
+def icon_artifact_container():
+    img = icon()
+    d = ImageDraw.Draw(img)
+    grad_rect(img, (6, 9, 25, 27), (120, 124, 130), (70, 74, 80))
+    d.rectangle([6, 9, 25, 27], outline=(26, 28, 32, 255))
+    d.rectangle([9, 5, 22, 9], fill=(90, 94, 100, 255), outline=(26, 28, 32, 255))
+    d.ellipse([12, 14, 19, 21], fill=(40, 200, 120, 255), outline=(16, 80, 50, 255))
+    d.point([14, 16], fill=(210, 255, 230, 255))
+    d.rectangle([8, 24, 23, 26], fill=(54, 58, 62, 255))
+    return outline(img)
+
+
+def icon_nvg():
+    img = icon()
+    d = ImageDraw.Draw(img)
+    grad_rect(img, (4, 12, 27, 24), (74, 80, 72), (40, 44, 40))
+    d.rectangle([4, 12, 27, 24], outline=(20, 22, 20, 255))
+    for cx in (10, 21):
+        d.ellipse([cx - 5, 9, cx + 5, 21], fill=(30, 34, 30, 255), outline=(14, 16, 14, 255))
+        d.ellipse([cx - 3, 11, cx + 3, 17], fill=(60, 200, 90, 255))
+        d.point([cx - 1, 12], fill=(220, 255, 230, 255))
+    d.rectangle([14, 11, 17, 14], fill=(54, 58, 52, 255))
+    return outline(img)
+
+
+def icon_detector():
+    img = icon()
+    d = ImageDraw.Draw(img)
+    grad_rect(img, (9, 6, 22, 27), (92, 96, 96), (56, 60, 60))
+    d.rectangle([9, 6, 22, 27], outline=(22, 24, 24, 255))
+    d.rectangle([11, 8, 20, 15], fill=(30, 70, 50, 255), outline=(10, 30, 20, 255))
+    d.line([(12, 12), (15, 10), (17, 13), (19, 9)], fill=(110, 240, 160, 255))
+    d.ellipse([12, 18, 15, 21], fill=(200, 60, 50, 255))
+    d.ellipse([17, 18, 20, 21], fill=(210, 190, 60, 255))
+    d.line([(16, 6), (16, 2)], fill=(150, 154, 158, 255), width=2)
+    return outline(img)
+
+
+def icon_module_plate():
+    img = icon()
+    d = ImageDraw.Draw(img)
+    d.polygon([(16, 3), (26, 8), (26, 18), (16, 29), (6, 18), (6, 8)], fill=(110, 116, 122, 255), outline=(26, 28, 32, 255))
+    d.polygon([(16, 7), (22, 10), (22, 17), (16, 24), (10, 17), (10, 10)], fill=(150, 158, 166, 255))
+    d.ellipse([13, 11, 19, 17], fill=(230, 200, 60, 255), outline=(110, 90, 20, 255))
+    return outline(img)
+
+
+def icon_titanium_mesh():
+    img = icon()
+    d = ImageDraw.Draw(img)
+    grad_rect(img, (5, 5, 26, 26), (176, 182, 190), (120, 126, 134))
+    d.rectangle([5, 5, 26, 26], outline=(40, 44, 50, 255))
+    for i in range(7, 26, 4):
+        d.line([(i, 5), (5, i)], fill=(70, 76, 84, 255))
+        d.line([(i, 26), (26, i)], fill=(70, 76, 84, 255))
+        d.line([(5, 31 - i), (31 - i, 5)], fill=(210, 216, 224, 255))
+    return outline(img)
+
+
 def main():
     save(wood_side(1), "blocks", "wooden_crate_side")
     save(wood_side(2, front=True), "blocks", "wooden_crate_front")
@@ -369,6 +454,15 @@ def main():
     save(icon_gas_mask_filter(), "items", "gas_mask_filter")
     save(icon_microchip(), "items", "microchip")
     save(icon_classified_documents(), "items", "classified_documents")
+    save(icon_suit((92, 108, 78, 255), (60, 72, 50), (140, 156, 110, 255)), "items", "suit_stalker")
+    save(icon_suit((200, 190, 60, 255), (150, 140, 40), (60, 60, 40, 255)), "items", "suit_hazmat")
+    save(icon_backpack((104, 112, 84), (70, 78, 56)), "items", "backpack_small")
+    save(icon_backpack((86, 88, 96), (54, 56, 64)), "items", "backpack_large")
+    save(icon_artifact_container(), "items", "artifact_container")
+    save(icon_nvg(), "items", "nvg_pn14")
+    save(icon_detector(), "items", "detector_echo")
+    save(icon_module_plate(), "items", "module_rad_plate")
+    save(icon_titanium_mesh(), "items", "module_titanium_mesh")
     print("OK: текстуры записаны в", OUT)
 
 

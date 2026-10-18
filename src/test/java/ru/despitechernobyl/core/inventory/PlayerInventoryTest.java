@@ -12,7 +12,7 @@ public class PlayerInventoryTest {
 
     private static final ItemSpec ARMOR = new ItemSpec("armor", 3, 3, 1, 6.0, false, SlotKind.ARMOR);
     private static final ItemSpec PACK = new ItemSpec("pack", 3, 3, 1, 2.0, false, SlotKind.BACKPACK).withBonuses(15.0, 20.0);
-    private static final ItemSpec ART_BOX = new ItemSpec("artbox", 2, 2, 1, 1.0, false, SlotKind.ARTIFACT_CONTAINER).withBonuses(99.0, 99.0);
+    private static final ItemSpec ART_BOX = new ItemSpec("artbox", 2, 2, 1, 1.0, false, SlotKind.ARTIFACT_CONTAINER);
     private static final ItemSpec MEDKIT = new ItemSpec("medkit", 1, 1, 5, 0.5, false);
 
     @Test
@@ -65,7 +65,7 @@ public class PlayerInventoryTest {
     }
 
     @Test
-    public void backpackRaisesCapacityButArtifactContainerDoesNot() {
+    public void backpackAndModulesRaiseCapacityButPlainContainerDoesNot() {
         PlayerInventory inv = new PlayerInventory();
         assertEquals(60.0, inv.carryProfile().getCapacity(), 1e-9);
         inv.getLoadout().equip(PACK, SlotKind.BACKPACK, 0);
@@ -130,5 +130,15 @@ public class PlayerInventoryTest {
         assertEquals(0.0, inv.protectionRating(ru.despitechernobyl.core.radiation.HazardType.RADIATION), 1e-9);
         inv.getLoadout().equip(suit, SlotKind.ARMOR, 0);
         assertEquals(200.0, inv.protectionRating(ru.despitechernobyl.core.radiation.HazardType.RADIATION), 1e-9);
+    }
+
+    @Test
+    public void moduleBonusAddsToCapacity() {
+        PlayerInventory inv = new PlayerInventory();
+        ItemSpec mesh = new ItemSpec("mesh", 2, 2, 1, 1.0, false, SlotKind.DEVICE).withBonuses(10.0, 0.0);
+        inv.getLoadout().equip(PACK, SlotKind.BACKPACK, 0);
+        inv.getLoadout().equipFirstFree(mesh);
+        assertEquals(85.0, inv.carryProfile().getCapacity(), 1e-9); // 60 + 15 + 10
+        assertEquals(120.0, inv.carryProfile().getMaxStamina(), 1e-9);
     }
 }

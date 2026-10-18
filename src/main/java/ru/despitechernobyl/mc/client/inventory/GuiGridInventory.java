@@ -3,7 +3,9 @@ package ru.despitechernobyl.mc.client.inventory;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.resources.I18n;
@@ -13,7 +15,10 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
+import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
 import ru.despitechernobyl.core.inventory.Encumbrance;
+import ru.despitechernobyl.core.inventory.EquipmentLoadout;
 import ru.despitechernobyl.core.inventory.InventoryAction;
 import ru.despitechernobyl.core.inventory.InventoryCodec;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
@@ -22,42 +27,110 @@ import ru.despitechernobyl.core.inventory.MoveResult;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.inventory.SlotKind;
+import ru.despitechernobyl.core.radiation.HazardType;
 import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 import ru.despitechernobyl.mc.network.ModNetwork;
 import ru.despitechernobyl.mc.network.PacketInventoryAction;
 
 /**
- * Экран инвентаря-сетки: слева экипировка, справа сетка. Управление: клик по предмету берёт его, клик по месту кладёт,
- * правая кнопка отменяет, клик вне окна выбрасывает. Экран ничего не меняет сам: он шлёт серверу запросы
- * и показывает то, что сервер прислал (ClientInventoryState).
+ * Экран инвентаря по макету автора (art/ui/inventory-mockup-v1.png). Рисуется на «виртуальном холсте» 1920×1080:
+ * все координаты ниже это пиксели макета, а экран сам масштабирует холст под окно.
+ *
+ * Управление: клик по предмету берёт его, клик по месту кладёт, правая кнопка отменяет, клик вне панелей выбрасывает стопку,
+ * колесо мыши прокручивает сетку. Экран ничего не меняет сам: он шлёт серверу запросы и показывает то, что сервер прислал.
  */
 @SideOnly(Side.CLIENT)
 public class GuiGridInventory extends GuiScreen {
 
-    static final int CELL = 20;
-    private static final int SLOT = 34;
-    private static final int GAP = 4;
-    private static final int PAD = 8;
-    private static final int TITLE_H = 12;
-    private static final int BAR_H = 8;
+    // --- виртуальный холст
+    private static final double CANVAS_W = 1920.0;
+    private static final double CANVAS_H = 1080.0;
 
-    /** Слоты экипировки на экране: вид, номер, колонка, строка. */
-    private static final Object[][] SLOT_LAYOUT = {
-            {SlotKind.DETECTOR, 0, 0, 0}, {SlotKind.NIGHT_VISION, 0, 1, 0}, {SlotKind.KNIFE, 0, 2, 0},
-            {SlotKind.PRIMARY_WEAPON, 0, 0, 1}, {SlotKind.SIDEARM, 0, 1, 1}, {SlotKind.GRENADE, 0, 2, 1},
-            {SlotKind.ARMOR, 0, 0, 2}, {SlotKind.BACKPACK, 0, 1, 2},
-            {SlotKind.DEVICE, 0, 0, 3}, {SlotKind.DEVICE, 1, 1, 3}, {SlotKind.DEVICE, 2, 2, 3},
-    };
+    // --- сетка (макет: клетка 58, шаг 64, 9 колонок, 8 видимых строк)
+    private static final int GRID_X = 1005;
+    private static final int GRID_Y = 236;
+    private static final int STEP = 64;
+    private static final int CELL = 58;
+    private static final int VISIBLE_ROWS = 8;
 
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
-    private int eqX;
-    private int gridX;
-    private int bodyY;
+    // --- панели
+    private static final int[] PANEL_MODULES = {353, 189, 466, 682};
+    private static final int[] PANEL_EQUIP = {466, 152, 930, 966};
+    private static final int[] PANEL_PACK = {960, 152, 1619, 912};
 
-    // что игрок «держит» в руке (предмет остаётся на месте до ответа сервера)
+    // --- цвета
+    private static final int C_BG = 0xE60D0D0D;
+    private static final int C_PANEL = 0xFF1B1B1B;
+    private static final int C_PANEL_EDGE = 0xFF2B2B2B;
+    private static final int C_CELL = 0xFF191919;
+    private static final int C_CELL_EDGE = 0xFF2A2A2A;
+    private static final int C_CARD = 0xFF222222;
+    private static final int C_CARD_EDGE = 0xFF343434;
+    private static final int C_LABEL = 0xFF7A7A7A;
+    private static final int C_TEXT = 0xFFE4E4E4;
+    private static final int C_DIM = 0xFF555555;
+    private static final int C_RED = 0xFFB04A44;
+    private static final int C_GOOD = 0x6600FF00;
+    private static final int C_BAD = 0x66FF0000;
+
+    /** Слот экипировки на экране. */
+    private static final class SlotView {
+        final SlotKind kind;
+        final int index;
+        final int x0;
+        final int y0;
+        final int x1;
+        final int y1;
+        final boolean round;
+        final String badge;
+
+        SlotView(SlotKind kind, int index, int x0, int y0, int x1, int y1, boolean round, String badge) {
+            this.kind = kind;
+            this.index = index;
+            this.x0 = x0;
+            this.y0 = y0;
+            this.x1 = x1;
+            this.y1 = y1;
+            this.round = round;
+            this.badge = badge;
+        }
+
+        boolean contains(double dx, double dy) {
+            if (round) {
+                double cx = (x0 + x1) / 2.0;
+                double cy = (y0 + y1) / 2.0;
+                double r = (x1 - x0) / 2.0;
+                return (dx - cx) * (dx - cx) + (dy - cy) * (dy - cy) <= r * r;
+            }
+            return dx >= x0 && dx < x1 && dy >= y0 && dy < y1;
+        }
+    }
+
+    private static final List<SlotView> SLOTS = new ArrayList<>();
+
+    static {
+        SLOTS.add(new SlotView(SlotKind.NIGHT_VISION, 0, 495, 216, 638, 356, false, null));
+        SLOTS.add(new SlotView(SlotKind.BACKPACK, 0, 495, 376, 638, 566, false, null));
+        SLOTS.add(new SlotView(SlotKind.ARMOR, 0, 666, 216, 888, 566, false, null));
+        SLOTS.add(new SlotView(SlotKind.DETECTOR, 0, 495, 594, 638, 684, false, null));
+        SLOTS.add(new SlotView(SlotKind.SIDEARM, 0, 666, 594, 888, 684, false, "1"));
+        SLOTS.add(new SlotView(SlotKind.KNIFE, 0, 495, 698, 638, 768, false, null));
+        SLOTS.add(new SlotView(SlotKind.GRENADE, 0, 666, 698, 888, 768, false, null));
+        SLOTS.add(new SlotView(SlotKind.PRIMARY_WEAPON, 0, 495, 782, 888, 940, false, "2"));
+        for (int i = 0; i < 5; i++) {
+            int cy = 254 + 87 * i;
+            SLOTS.add(new SlotView(SlotKind.DEVICE, i, 371, cy - 36, 443, cy + 36, true, null));
+        }
+    }
+
+    // --- масштаб холста (в единицах GUI) и прокрутка
+    private double cs = 1.0;
+    private double offX;
+    private double offY;
+    private int sf = 1;
+    private int scroll;
+
+    // --- что игрок «держит» в руке (предмет остаётся на месте до ответа сервера)
     private boolean holding;
     private boolean heldFromGrid;
     private int heldX;
@@ -69,6 +142,16 @@ public class GuiGridInventory extends GuiScreen {
     private ItemSpec heldSpec;
     private int heldCount;
 
+    // --- результат попадания мыши
+    private static final int HIT_NONE = 0;
+    private static final int HIT_PANEL = 1;
+    private static final int HIT_GRID = 2;
+    private static final int HIT_SLOT = 3;
+    private int hitType;
+    private int hitX;
+    private int hitY;
+    private SlotView hitSlot;
+
     private PlayerInventory scratchSource;
     private int scratchTx = Integer.MIN_VALUE;
     private int scratchTy;
@@ -76,18 +159,7 @@ public class GuiGridInventory extends GuiScreen {
 
     @Override
     public void initGui() {
-        int eqW = 3 * SLOT + 2 * GAP;
-        int gridW = ClientInventoryState.get().getGrid().getWidth() * CELL;
-        int gridH = ClientInventoryState.get().getGrid().getHeight() * CELL;
-        int eqH = 4 * SLOT + 3 * GAP;
-        panelW = PAD + eqW + 14 + gridW + PAD;
-        int bodyH = Math.max(eqH, gridH);
-        panelH = PAD + TITLE_H + bodyH + PAD + BAR_H + 12 + PAD;
-        panelX = (width - panelW) / 2;
-        panelY = (height - panelH) / 2;
-        eqX = panelX + PAD;
-        gridX = eqX + eqW + 14;
-        bodyY = panelY + PAD + TITLE_H;
+        updateCanvas();
     }
 
     @Override
@@ -95,49 +167,50 @@ public class GuiGridInventory extends GuiScreen {
         return false;
     }
 
-    // ---------------------------------------------------------------- раскладка и попадание
-
-    private int slotX(int col) {
-        return eqX + col * (SLOT + GAP);
+    private void updateCanvas() {
+        sf = new ScaledResolution(mc).getScaleFactor();
+        cs = Math.min(mc.displayWidth / CANVAS_W, mc.displayHeight / CANVAS_H) / sf;
+        offX = (width - CANVAS_W * cs) / 2.0;
+        offY = (height - CANVAS_H * cs) / 2.0;
     }
 
-    private int slotY(int row) {
-        return bodyY + row * (SLOT + GAP);
+    private double toDesignX(int guiX) {
+        return (guiX - offX) / cs;
     }
 
-    private static final int HIT_NONE = 0;
-    private static final int HIT_PANEL = 1;
-    private static final int HIT_GRID = 2;
-    private static final int HIT_SLOT = 3;
+    private double toDesignY(int guiY) {
+        return (guiY - offY) / cs;
+    }
 
-    private int hitType;
-    private int hitX;
-    private int hitY;
-    private SlotKind hitKind;
-    private int hitIndex;
+    private int maxScroll() {
+        return Math.max(0, ClientInventoryState.get().getGrid().getHeight() - VISIBLE_ROWS);
+    }
 
-    private void updateHit(int mx, int my) {
+    // ---------------------------------------------------------------- попадание
+
+    private static boolean in(double x, double y, int[] r) {
+        return x >= r[0] && y >= r[1] && x < r[2] && y < r[3];
+    }
+
+    private void updateHit(double dx, double dy) {
         hitType = HIT_NONE;
+        hitSlot = null;
         InventoryGrid grid = ClientInventoryState.get().getGrid();
-        int gw = grid.getWidth() * CELL;
-        int gh = grid.getHeight() * CELL;
-        if (mx >= gridX && my >= bodyY && mx < gridX + gw && my < bodyY + gh) {
+        int viewW = grid.getWidth() * STEP;
+        if (dx >= GRID_X && dy >= GRID_Y && dx < GRID_X + viewW && dy < GRID_Y + VISIBLE_ROWS * STEP) {
             hitType = HIT_GRID;
-            hitX = (mx - gridX) / CELL;
-            hitY = (my - bodyY) / CELL;
+            hitX = (int) ((dx - GRID_X) / STEP);
+            hitY = (int) ((dy - GRID_Y) / STEP) + scroll;
             return;
         }
-        for (Object[] s : SLOT_LAYOUT) {
-            int sx = slotX((Integer) s[2]);
-            int sy = slotY((Integer) s[3]);
-            if (mx >= sx && my >= sy && mx < sx + SLOT && my < sy + SLOT) {
+        for (SlotView s : SLOTS) {
+            if (s.contains(dx, dy)) {
                 hitType = HIT_SLOT;
-                hitKind = (SlotKind) s[0];
-                hitIndex = (Integer) s[1];
+                hitSlot = s;
                 return;
             }
         }
-        if (mx >= panelX && my >= panelY && mx < panelX + panelW && my < panelY + panelH) {
+        if (in(dx, dy, PANEL_MODULES) || in(dx, dy, PANEL_EQUIP) || in(dx, dy, PANEL_PACK)) {
             hitType = HIT_PANEL;
         }
     }
@@ -146,6 +219,7 @@ public class GuiGridInventory extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+        updateCanvas();
         if (mouseButton == 1) {
             holding = false;
             return;
@@ -154,11 +228,25 @@ public class GuiGridInventory extends GuiScreen {
             super.mouseClicked(mouseX, mouseY, mouseButton);
             return;
         }
-        updateHit(mouseX, mouseY);
+        clickDesign(toDesignX(mouseX), toDesignY(mouseY));
+    }
+
+    /** Клик левой кнопкой в координатах макета (1920×1080). Отдельный метод, чтобы его можно было проверить без мыши. */
+    public void clickDesign(double dx, double dy) {
+        updateHit(dx, dy);
         if (!holding) {
             pickUp();
         } else {
             putDown();
+        }
+    }
+
+    @Override
+    public void handleMouseInput() throws IOException {
+        super.handleMouseInput();
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0) {
+            scroll = Math.max(0, Math.min(maxScroll(), scroll + (wheel > 0 ? -1 : 1)));
         }
     }
 
@@ -177,12 +265,12 @@ public class GuiGridInventory extends GuiScreen {
                 heldCount = item.getCount();
             }
         } else if (hitType == HIT_SLOT) {
-            ItemSpec spec = inv.getLoadout().get(hitKind, hitIndex);
+            ItemSpec spec = inv.getLoadout().get(hitSlot.kind, hitSlot.index);
             if (spec != null) {
                 holding = true;
                 heldFromGrid = false;
-                heldKind = hitKind;
-                heldIndex = hitIndex;
+                heldKind = hitSlot.kind;
+                heldIndex = hitSlot.index;
                 heldOffX = 0;
                 heldOffY = 0;
                 heldSpec = spec;
@@ -205,12 +293,12 @@ public class GuiGridInventory extends GuiScreen {
             }
         } else if (hitType == HIT_SLOT) {
             if (heldFromGrid) {
-                action = InventoryAction.equip(heldX, heldY, hitKind, hitIndex);
+                action = InventoryAction.equip(heldX, heldY, hitSlot.kind, hitSlot.index);
             }
         } else if (hitType == HIT_NONE && heldFromGrid) {
             action = InventoryAction.drop(heldX, heldY);
         } else if (hitType == HIT_PANEL) {
-            return; // клик по рамке окна: ничего не делаем, предмет остаётся в руке
+            return; // клик по рамке или заголовку: предмет остаётся в руке
         }
         holding = false;
         if (action != null) {
@@ -231,68 +319,306 @@ public class GuiGridInventory extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        drawDefaultBackground();
-        updateHit(mouseX, mouseY);
+        updateCanvas();
         PlayerInventory inv = ClientInventoryState.get();
+        scroll = Math.max(0, Math.min(maxScroll(), scroll));
+        double dmx = toDesignX(mouseX);
+        double dmy = toDesignY(mouseY);
+        updateHit(dmx, dmy);
         if (holding && heldFromGrid && inv.getGrid().itemAt(heldX, heldY) == null) {
-            holding = false; // сервер уже убрал предмет (например, подобран другим действием)
+            holding = false; // сервер уже убрал предмет
         }
 
-        drawRect(panelX - 1, panelY - 1, panelX + panelW + 1, panelY + panelH + 1, 0xFF000000);
-        drawRect(panelX, panelY, panelX + panelW, panelY + panelH, 0xF0222222);
+        drawRect(0, 0, width, height, C_BG);
 
-        fontRenderer.drawString(I18n.format("gui.despitechernobyl.inventory.equipment"), eqX, panelY + PAD, 0xCCCCCC);
-        fontRenderer.drawString(I18n.format("gui.despitechernobyl.inventory.grid"), gridX, panelY + PAD, 0xCCCCCC);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) offX, (float) offY, 0.0F);
+        GlStateManager.scale((float) cs, (float) cs, 1.0F);
 
-        drawEquipment(inv);
-        drawGrid(inv);
+        drawModulesPanel(inv);
+        drawEquipPanel(inv);
+        drawPackPanel(inv);
         drawPreview(inv);
-        drawWeight(inv);
+        drawHeld(dmx, dmy);
+
+        GlStateManager.popMatrix();
         drawTooltip(inv, mouseX, mouseY);
-        drawHeld(mouseX, mouseY);
     }
 
-    private void drawEquipment(PlayerInventory inv) {
-        for (Object[] s : SLOT_LAYOUT) {
-            SlotKind kind = (SlotKind) s[0];
-            int index = (Integer) s[1];
-            int sx = slotX((Integer) s[2]);
-            int sy = slotY((Integer) s[3]);
-            drawRect(sx, sy, sx + SLOT, sy + SLOT, 0xFF555555);
-            drawRect(sx + 1, sy + 1, sx + SLOT - 1, sy + SLOT - 1, 0xFF2E2E2E);
-            ItemSpec spec = inv.getLoadout().get(kind, index);
-            if (spec != null) {
-                boolean dim = holding && !heldFromGrid && heldKind == kind && heldIndex == index;
-                drawItem(spec, 1, sx + 1, sy + 1, SLOT - 2, SLOT - 2, dim);
-            } else {
-                String label = I18n.format("slot.despitechernobyl." + kind.name());
-                fontRenderer.drawString(label, sx + (SLOT - fontRenderer.getStringWidth(label)) / 2, sy + (SLOT - 8) / 2, 0x777777);
+    // --- вспомогательные рисовалки в координатах макета
+
+    private void box(int x0, int y0, int x1, int y1, int fill, int edge) {
+        drawRect(x0, y0, x1, y1, edge);
+        drawRect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill);
+    }
+
+    private void brackets(int x0, int y0, int x1, int y1, int color) {
+        int n = 8;
+        drawRect(x0, y0, x0 + n, y0 + 1, color);
+        drawRect(x0, y0, x0 + 1, y0 + n, color);
+        drawRect(x1 - n, y1 - 1, x1, y1, color);
+        drawRect(x1 - 1, y1 - n, x1, y1, color);
+    }
+
+    private int spacedWidth(String text, int gap) {
+        int w = 0;
+        for (int i = 0; i < text.length(); i++) {
+            w += fontRenderer.getCharWidth(text.charAt(i)) + (i + 1 < text.length() ? gap : 0);
+        }
+        return w;
+    }
+
+    /** Текст с разрядкой, как в макете. */
+    private void spaced(String text, int x, int y, int color, int gap) {
+        int cx = x;
+        for (int i = 0; i < text.length(); i++) {
+            String ch = String.valueOf(text.charAt(i));
+            fontRenderer.drawString(ch, cx, y, color);
+            cx += fontRenderer.getCharWidth(text.charAt(i)) + gap;
+        }
+    }
+
+    private void spacedRight(String text, int xRight, int y, int color, int gap) {
+        spaced(text, xRight - spacedWidth(text, gap), y, color, gap);
+    }
+
+    private void spacedCentered(String text, int xCenter, int y, int color, int gap) {
+        spaced(text, xCenter - spacedWidth(text, gap) / 2, y, color, gap);
+    }
+
+    private String up(String key) {
+        return I18n.format(key).toUpperCase(Locale.ROOT);
+    }
+
+    private void heading(int[] panel, String title, String right) {
+        drawRect(panel[0] + 32, 183, panel[0] + 37, 188, C_TEXT);
+        spaced("§l" + title, panel[0] + 46, 181, C_TEXT, 2);
+        if (right != null) {
+            spacedRight(right, panel[2] - 30, 182, C_LABEL, 1);
+        }
+    }
+
+    // --- панель модулей
+
+    private void drawModulesPanel(PlayerInventory inv) {
+        box(PANEL_MODULES[0], PANEL_MODULES[1], PANEL_MODULES[2], PANEL_MODULES[3], C_PANEL, C_PANEL_EDGE);
+        spacedCentered(up("ui.despitechernobyl.modules"), 410, 199, C_LABEL, 2);
+        for (SlotView s : SLOTS) {
+            if (s.kind == SlotKind.DEVICE) {
+                drawCircleSlot(inv, s);
             }
         }
     }
 
-    private void drawGrid(PlayerInventory inv) {
+    private void drawCircleSlot(PlayerInventory inv, SlotView s) {
+        int cx = (s.x0 + s.x1) / 2;
+        int cy = (s.y0 + s.y1) / 2;
+        fillCircle(cx, cy, 36, 0xFF343434);
+        fillCircle(cx, cy, 35, 0xFF222222);
+        ItemSpec spec = inv.getLoadout().get(s.kind, s.index);
+        if (spec != null) {
+            boolean dim = holding && !heldFromGrid && heldKind == s.kind && heldIndex == s.index;
+            drawItem(spec, 1, cx - 28, cy - 28, 56, 56, dim);
+        }
+    }
+
+    private void fillCircle(int cx, int cy, int r, int color) {
+        for (int y = -r; y <= r; y++) {
+            int half = (int) Math.round(Math.sqrt((double) r * r - (double) y * y));
+            drawRect(cx - half, cy + y, cx + half, cy + y + 1, color);
+        }
+    }
+
+    // --- панель снаряжения
+
+    private void drawEquipPanel(PlayerInventory inv) {
+        int[] p = PANEL_EQUIP;
+        box(p[0], p[1], p[2], p[3], C_PANEL, C_PANEL_EDGE);
+        heading(p, up("ui.despitechernobyl.equipment"), up("ui.despitechernobyl.protection") + " " + overallProtection(inv) + "%");
+        for (SlotView s : SLOTS) {
+            if (s.kind != SlotKind.DEVICE) {
+                drawCard(inv, s);
+            }
+        }
+    }
+
+    /** Общая защита: средний рейтинг по четырём опасностям от максимального (уровень 5 = 500). */
+    private int overallProtection(PlayerInventory inv) {
+        double sum = 0.0;
+        for (HazardType t : HazardType.values()) {
+            sum += Math.min(500.0, inv.protectionRating(t)) / 500.0;
+        }
+        return (int) Math.round(sum / HazardType.values().length * 100.0);
+    }
+
+    private String slotLabel(PlayerInventory inv, SlotKind kind) {
+        if (kind == SlotKind.BACKPACK) {
+            ItemSpec spec = inv.getLoadout().get(SlotKind.BACKPACK, 0);
+            if (spec != null && spec.getSlotKind() == SlotKind.ARTIFACT_CONTAINER) {
+                return up("slot.despitechernobyl.label.ARTIFACT_CONTAINER");
+            }
+            if (spec != null) {
+                return up("slot.despitechernobyl.label.BACKPACK");
+            }
+            return up("slot.despitechernobyl.label.BACKPACK_EMPTY");
+        }
+        return up("slot.despitechernobyl.label." + kind.name());
+    }
+
+    private void drawCard(PlayerInventory inv, SlotView s) {
+        box(s.x0, s.y0, s.x1, s.y1, C_CARD, C_CARD_EDGE);
+        brackets(s.x0, s.y0, s.x1, s.y1, 0xFF6A6A6A);
+        spaced(slotLabel(inv, s.kind), s.x0 + 10, s.y0 + 10, C_LABEL, 1);
+        if (s.badge != null) {
+            drawRect(s.x1 - 28, s.y0 + 8, s.x1 - 10, s.y0 + 26, C_CARD_EDGE);
+            drawRect(s.x1 - 27, s.y0 + 9, s.x1 - 11, s.y0 + 25, C_CARD);
+            fontRenderer.drawString(s.badge, s.x1 - 19 - fontRenderer.getStringWidth(s.badge) / 2, s.y0 + 13, C_TEXT);
+        }
+        ItemSpec spec = inv.getLoadout().get(s.kind, s.index);
+        if (spec == null) {
+            return;
+        }
+        boolean dim = holding && !heldFromGrid && heldKind == s.kind && heldIndex == s.index;
+        int pad = 24;
+        drawItem(spec, 1, s.x0 + 8, s.y0 + pad, s.x1 - s.x0 - 16, s.y1 - s.y0 - pad - 24, dim);
+        String name = stackFor(spec, 1).getDisplayName().toUpperCase(Locale.ROOT);
+        if (s.kind == SlotKind.ARMOR) {
+            int y = s.y1 - 16;
+            int x = s.x0 + 10;
+            String[] keys = {"RADIATION", "CHEMICAL", "PSIONIC", "THERMAL"};
+            for (String key : keys) {
+                String label = I18n.format("ui.despitechernobyl.hazard." + key);
+                String value = String.valueOf((int) inv.protectionRating(HazardType.valueOf(key)));
+                fontRenderer.drawString(label, x, y, C_LABEL);
+                x += fontRenderer.getStringWidth(label) + 4;
+                fontRenderer.drawString(value, x, y, C_TEXT);
+                x += fontRenderer.getStringWidth(value) + 10;
+            }
+        } else if (s.kind == SlotKind.BACKPACK && spec.getSlotKind() == SlotKind.BACKPACK) {
+            fontRenderer.drawString(I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()), s.x0 + 10, s.y1 - 16, C_TEXT);
+        } else if (s.kind == SlotKind.BACKPACK) {
+            fontRenderer.drawString(I18n.format("ui.despitechernobyl.cells"), s.x0 + 10, s.y1 - 16, C_LABEL);
+            fontRenderer.drawString("0 / -", s.x1 - 10 - fontRenderer.getStringWidth("0 / -"), s.y1 - 16, C_TEXT);
+        } else {
+            fontRenderer.drawString(name.length() > 22 ? name.substring(0, 22) : name, s.x0 + 10, s.y1 - 16, C_LABEL);
+        }
+    }
+
+    // --- панель рюкзака (сетка и нагрузка)
+
+    private void drawPackPanel(PlayerInventory inv) {
+        int[] p = PANEL_PACK;
         InventoryGrid grid = inv.getGrid();
+        int total = grid.getWidth() * grid.getHeight();
+        int used = total - grid.freeCells();
+        box(p[0], p[1], p[2], p[3], C_PANEL, C_PANEL_EDGE);
+        heading(p, up("ui.despitechernobyl.pack"), used + " / " + total);
+
+        int viewW = grid.getWidth() * STEP - (STEP - CELL);
+        int viewH = VISIBLE_ROWS * STEP - (STEP - CELL);
+        scissor(GRID_X, GRID_Y, GRID_X + viewW, GRID_Y + viewH);
         for (int cx = 0; cx < grid.getWidth(); cx++) {
-            for (int cy = 0; cy < grid.getHeight(); cy++) {
-                int x = gridX + cx * CELL;
-                int y = bodyY + cy * CELL;
-                drawRect(x, y, x + CELL, y + CELL, 0xFF555555);
-                drawRect(x + 1, y + 1, x + CELL - 1, y + CELL - 1, 0xFF2E2E2E);
+            for (int row = 0; row < VISIBLE_ROWS; row++) {
+                int x = GRID_X + cx * STEP;
+                int y = GRID_Y + row * STEP;
+                box(x, y, x + CELL, y + CELL, C_CELL, C_CELL_EDGE);
             }
         }
         for (PlacedItem item : grid.items()) {
-            int x = gridX + item.getX() * CELL;
-            int y = bodyY + item.getY() * CELL;
-            int w = item.getWidth() * CELL;
-            int h = item.getHeight() * CELL;
-            drawRect(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF3C3C3C);
+            int vy = item.getY() - scroll;
+            if (vy + item.getHeight() <= 0 || vy >= VISIBLE_ROWS) {
+                continue;
+            }
+            int x = GRID_X + item.getX() * STEP;
+            int y = GRID_Y + vy * STEP;
+            int w = item.getWidth() * STEP - (STEP - CELL);
+            int h = item.getHeight() * STEP - (STEP - CELL);
+            box(x, y, x + w, y + h, 0xFF222222, C_CELL_EDGE);
             boolean dim = holding && heldFromGrid && item.getX() == heldX && item.getY() == heldY;
             drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
+            boolean hovered = hitType == HIT_GRID && !holding && grid.itemAt(hitX, hitY) == item;
+            if (hovered) {
+                outline(x, y, x + w, y + h, C_TEXT);
+            }
+        }
+        endScissor();
+        drawScrollbar(grid);
+        drawLoad(inv);
+    }
+
+    private void outline(int x0, int y0, int x1, int y1, int color) {
+        drawRect(x0, y0, x1, y0 + 1, color);
+        drawRect(x0, y1 - 1, x1, y1, color);
+        drawRect(x0, y0, x0 + 1, y1, color);
+        drawRect(x1 - 1, y0, x1, y1, color);
+    }
+
+    private void drawScrollbar(InventoryGrid grid) {
+        int max = maxScroll();
+        if (max == 0) {
+            return;
+        }
+        int x = 1593;
+        int top = GRID_Y;
+        int length = VISIBLE_ROWS * STEP - (STEP - CELL);
+        drawRect(x, top, x + 4, top + length, 0xFF222222);
+        int thumb = Math.max(24, length * VISIBLE_ROWS / grid.getHeight());
+        int thumbY = top + (length - thumb) * scroll / max;
+        drawRect(x, thumbY, x + 4, thumbY + thumb, 0xFF8A8A8A);
+    }
+
+    private void drawLoad(PlayerInventory inv) {
+        double weight = inv.totalWeight();
+        double capacity = inv.carryProfile().getCapacity();
+        double hard = inv.hardLimit();
+        double scaleMax = Math.ceil(hard / 10.0) * 10.0;
+        int x0 = 1005;
+        int x1 = 1575;
+        double perKg = (x1 - x0) / scaleMax;
+        Encumbrance state = inv.encumbrance();
+
+        spaced(up("ui.despitechernobyl.load"), x0, 778, C_LABEL, 2);
+        String cap = " / " + String.format(Locale.ROOT, "%.1f", capacity) + " " + up("ui.despitechernobyl.kg");
+        int capW = fontRenderer.getStringWidth(cap);
+        fontRenderer.drawString(cap, x1 - capW, 782, C_LABEL);
+        String value = String.format(Locale.ROOT, "%.1f", weight);
+        int valueColor = state.getLevel() == Encumbrance.Level.NORMAL ? C_TEXT : C_RED;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x1 - capW - fontRenderer.getStringWidth(value) * 1.6F, 774, 0);
+        GlStateManager.scale(1.6F, 1.6F, 1.0F);
+        fontRenderer.drawString(value, 0, 0, valueColor);
+        GlStateManager.popMatrix();
+
+        int barY = 803;
+        drawRect(x0, barY, x1, barY + 3, 0xFF2A2A2A);
+        int capX = x0 + (int) Math.round(capacity * perKg);
+        drawRect(capX, barY, x1, barY + 3, 0xFF5A2A28); // красная зона перегруза
+        int fill = x0 + (int) Math.round(Math.min(weight, scaleMax) * perKg);
+        drawRect(x0, barY, Math.min(fill, capX), barY + 3, C_TEXT);
+        if (fill > capX) {
+            drawRect(capX, barY, fill, barY + 3, C_RED);
+        }
+        drawRect(fill - 1, barY - 7, fill + 1, barY + 10, C_TEXT);
+        drawRect(capX, barY - 4, capX + 1, barY + 7, C_RED);
+        for (double kg = 0; kg <= scaleMax + 0.001; kg += 10.0) {
+            String label = String.valueOf((int) kg);
+            int lx = x0 + (int) Math.round(kg * perKg);
+            boolean mark = Math.abs(kg - capacity) < 5.0;
+            fontRenderer.drawString(label, kg == 0 ? lx : lx - fontRenderer.getStringWidth(label) / 2, 819, mark ? C_RED : C_DIM);
+        }
+
+        ItemSpec pack = inv.getLoadout().get(SlotKind.BACKPACK, 0);
+        if (pack != null && pack.getSlotKind() == SlotKind.BACKPACK) {
+            double stamina = inv.carryProfile().getMaxStamina();
+            spaced(up("ui.despitechernobyl.stamina"), x0, 856, C_LABEL, 2);
+            String st = String.format(Locale.ROOT, "%.0f / %.0f", stamina, stamina);
+            fontRenderer.drawString(st, x1 - fontRenderer.getStringWidth(st), 856, C_TEXT);
+            drawRect(x0, 872, x1, 875, C_TEXT);
         }
     }
 
-    /** Подсветка места, куда ляжет предмет из руки: зелёная, если сервер разрешит, красная, если нет. */
+    // --- подсветка места и предмет в руке
+
     private void drawPreview(PlayerInventory inv) {
         if (!holding) {
             return;
@@ -300,32 +626,28 @@ public class GuiGridInventory extends GuiScreen {
         if (hitType == HIT_GRID) {
             int tx = hitX - heldOffX;
             int ty = hitY - heldOffY;
-            boolean ok;
-            int w = heldSpec.getWidth();
-            int h = heldSpec.getHeight();
-            if (heldFromGrid) {
-                ok = previewMove(inv, tx, ty);
-            } else {
-                ok = inv.getGrid().canPlace(heldSpec, tx, ty, false);
-            }
-            int x = gridX + tx * CELL;
-            int y = bodyY + ty * CELL;
-            int color = ok ? 0x6600FF00 : 0x66FF0000;
-            drawRect(Math.max(x, gridX), Math.max(y, bodyY), Math.min(x + w * CELL, gridX + inv.getGrid().getWidth() * CELL),
-                    Math.min(y + h * CELL, bodyY + inv.getGrid().getHeight() * CELL), color);
+            boolean ok = heldFromGrid ? previewMove(inv, tx, ty) : inv.getGrid().canPlace(heldSpec, tx, ty, false);
+            int vy = ty - scroll;
+            int x = GRID_X + tx * STEP;
+            int y = GRID_Y + vy * STEP;
+            int w = heldSpec.getWidth() * STEP - (STEP - CELL);
+            int h = heldSpec.getHeight() * STEP - (STEP - CELL);
+            int viewW = inv.getGrid().getWidth() * STEP - (STEP - CELL);
+            int viewH = VISIBLE_ROWS * STEP - (STEP - CELL);
+            scissor(GRID_X, GRID_Y, GRID_X + viewW, GRID_Y + viewH);
+            drawRect(x, y, x + w, y + h, ok ? C_GOOD : C_BAD);
+            endScissor();
         } else if (hitType == HIT_SLOT) {
-            boolean ok = heldFromGrid && heldCount == 1 && inv.getLoadout().canEquip(heldSpec, hitKind, hitIndex);
-            for (Object[] s : SLOT_LAYOUT) {
-                if (s[0] == hitKind && (Integer) s[1] == hitIndex) {
-                    int sx = slotX((Integer) s[2]);
-                    int sy = slotY((Integer) s[3]);
-                    drawRect(sx, sy, sx + SLOT, sy + SLOT, ok ? 0x6600FF00 : 0x66FF0000);
-                }
+            boolean ok = heldFromGrid && heldCount == 1 && inv.getLoadout().canEquip(heldSpec, hitSlot.kind, hitSlot.index);
+            if (hitSlot.round) {
+                fillCircle((hitSlot.x0 + hitSlot.x1) / 2, (hitSlot.y0 + hitSlot.y1) / 2, 36, ok ? C_GOOD : C_BAD);
+            } else {
+                drawRect(hitSlot.x0, hitSlot.y0, hitSlot.x1, hitSlot.y1, ok ? C_GOOD : C_BAD);
             }
         }
     }
 
-    /** Проверка «разрешит ли сервер перенос» на временной копии сетки (с учётом того, что предмет освобождает свои клетки). */
+    /** Проверка «разрешит ли сервер перенос» на временной копии (предмет освобождает свои клетки). */
     private boolean previewMove(PlayerInventory inv, int tx, int ty) {
         if (scratchSource != inv || scratchTx != tx || scratchTy != ty) {
             scratchSource = inv;
@@ -338,48 +660,60 @@ public class GuiGridInventory extends GuiScreen {
         return scratchValid;
     }
 
-    private void drawWeight(PlayerInventory inv) {
-        double weight = inv.totalWeight();
-        double capacity = inv.carryProfile().getCapacity();
-        Encumbrance state = inv.encumbrance();
-        int barX = eqX;
-        int barW = panelW - 2 * PAD;
-        int barY = panelY + panelH - PAD - BAR_H - 12;
-        drawRect(barX - 1, barY - 1, barX + barW + 1, barY + BAR_H + 1, 0xFF000000);
-        drawRect(barX, barY, barX + barW, barY + BAR_H, 0xFF333333);
-        double shown = 1.25; // шкала до предела перегруза
-        int fill = (int) Math.round(Math.min(1.0, weight / (capacity * shown)) * barW);
-        int color = state.getLevel() == Encumbrance.Level.NORMAL ? 0xFF4CAF50
-                : state.getLevel() == Encumbrance.Level.HEAVY ? 0xFFE0A030 : 0xFFD04040;
-        drawRect(barX, barY, barX + fill, barY + BAR_H, color);
-        int mark = barX + (int) Math.round(barW / shown);
-        drawRect(mark, barY - 2, mark + 1, barY + BAR_H + 2, 0xFFFFFFFF);
-        String text = I18n.format("gui.despitechernobyl.inventory.weight", String.format("%.1f", weight), String.format("%.0f", capacity))
-                + "  " + I18n.format("gui.despitechernobyl.inventory.state." + state.getLevel().name());
-        fontRenderer.drawString(text, barX, barY + BAR_H + 3, 0xCCCCCC);
+    private void drawHeld(double dmx, double dmy) {
+        if (!holding) {
+            return;
+        }
+        int w = heldSpec.getWidth() * STEP - (STEP - CELL);
+        int h = heldSpec.getHeight() * STEP - (STEP - CELL);
+        if (!heldFromGrid) {
+            w = 80;
+            h = 80;
+        }
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, 0, 300);
+        drawItem(heldSpec, heldCount, (int) dmx - heldOffX * STEP - CELL / 2, (int) dmy - heldOffY * STEP - CELL / 2, w, h, false);
+        GlStateManager.popMatrix();
     }
 
+    // --- подсказка (рисуется вне холста, в обычных координатах GUI)
+
     private void drawTooltip(PlayerInventory inv, int mouseX, int mouseY) {
-        if (holding) {
+        if (holding || hitType == HIT_NONE || hitType == HIT_PANEL) {
             return;
         }
         List<String> lines = new ArrayList<>();
+        ItemSpec spec = null;
+        int count = 1;
         if (hitType == HIT_GRID) {
             PlacedItem item = inv.getGrid().itemAt(hitX, hitY);
             if (item != null) {
-                lines.add(stackFor(item.getSpec(), 1).getDisplayName());
-                lines.add("§7" + I18n.format("gui.despitechernobyl.inventory.tip.count", item.getCount()));
-                lines.add("§7" + I18n.format("gui.despitechernobyl.inventory.tip.size", item.getSpec().getWidth(), item.getSpec().getHeight()));
-                lines.add("§7" + I18n.format("gui.despitechernobyl.inventory.tip.weight",
-                        String.format("%.2f", item.getSpec().getWeight() * item.getCount())));
+                spec = item.getSpec();
+                count = item.getCount();
             }
-        } else if (hitType == HIT_SLOT) {
-            ItemSpec spec = inv.getLoadout().get(hitKind, hitIndex);
-            if (spec != null) {
-                lines.add(stackFor(spec, 1).getDisplayName());
-                lines.add("§7" + I18n.format("gui.despitechernobyl.inventory.tip.weight", String.format("%.2f", spec.getWeight())));
-            } else {
-                lines.add(I18n.format("slot.despitechernobyl.full." + hitKind.name()));
+        } else {
+            spec = inv.getLoadout().get(hitSlot.kind, hitSlot.index);
+            if (spec == null) {
+                lines.add(I18n.format("slot.despitechernobyl.full." + hitSlot.kind.name()));
+            }
+        }
+        if (spec != null) {
+            lines.add(stackFor(spec, 1).getDisplayName());
+            if (count > 1) {
+                lines.add("§7" + I18n.format("gui.despitechernobyl.inventory.tip.count", count));
+            }
+            lines.add("§7" + I18n.format("gui.despitechernobyl.inventory.tip.size", spec.getWidth(), spec.getHeight()));
+            lines.add("§7" + I18n.format("gui.despitechernobyl.inventory.tip.weight", String.format(Locale.ROOT, "%.2f", spec.getWeight() * count)));
+            for (HazardType t : HazardType.values()) {
+                if (spec.getProtection(t) > 0.0) {
+                    lines.add("§7" + I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + (int) spec.getProtection(t));
+                }
+            }
+            if (spec.getCapacityBonus() > 0.0) {
+                lines.add("§7" + I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()));
+            }
+            if (spec.getStaminaBonus() > 0.0) {
+                lines.add("§7" + I18n.format("ui.despitechernobyl.pack.stamina", (int) spec.getStaminaBonus()));
             }
         }
         if (!lines.isEmpty()) {
@@ -388,21 +722,7 @@ public class GuiGridInventory extends GuiScreen {
         }
     }
 
-    private void drawHeld(int mouseX, int mouseY) {
-        if (!holding) {
-            return;
-        }
-        int w = heldSpec.getWidth() * CELL;
-        int h = heldSpec.getHeight() * CELL;
-        if (!heldFromGrid) {
-            w = SLOT;
-            h = SLOT;
-        }
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(0, 0, 300);
-        drawItem(heldSpec, heldCount, mouseX - heldOffX * CELL - CELL / 2, mouseY - heldOffY * CELL - CELL / 2, w, h, false);
-        GlStateManager.popMatrix();
-    }
+    // --- предметы
 
     private ItemStack stackFor(ItemSpec spec, int count) {
         Item item = Item.REGISTRY.getObject(new ResourceLocation(spec.getId()));
@@ -414,7 +734,7 @@ public class GuiGridInventory extends GuiScreen {
 
     private void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim) {
         ItemStack stack = stackFor(spec, count);
-        float s = (Math.min(w, h) - 4) / 16.0F;
+        float s = Math.max(0.5F, (Math.min(w, h) - 12) / 16.0F);
         GlStateManager.pushMatrix();
         GlStateManager.translate(x + (w - 16 * s) / 2.0F, y + (h - 16 * s) / 2.0F, 0);
         GlStateManager.scale(s, s, 1.0F);
@@ -430,8 +750,23 @@ public class GuiGridInventory extends GuiScreen {
             String text = String.valueOf(count);
             GlStateManager.disableLighting();
             GlStateManager.disableDepth();
-            fontRenderer.drawStringWithShadow(text, x + w - 2 - fontRenderer.getStringWidth(text), y + h - 9, 0xFFFFFF);
+            fontRenderer.drawString(text, x + w - 6 - fontRenderer.getStringWidth(text), y + h - 12, C_LABEL);
             GlStateManager.enableDepth();
         }
+    }
+
+    // --- обрезка по области (для прокрутки): координаты макета переводим в пиксели окна
+
+    private void scissor(int x0, int y0, int x1, int y1) {
+        double px0 = (offX + x0 * cs) * sf;
+        double px1 = (offX + x1 * cs) * sf;
+        double py0 = mc.displayHeight - (offY + y1 * cs) * sf;
+        double py1 = mc.displayHeight - (offY + y0 * cs) * sf;
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor((int) Math.floor(px0), (int) Math.floor(py0), (int) Math.ceil(px1 - px0), (int) Math.ceil(py1 - py0));
+    }
+
+    private void endScissor() {
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
     }
 }
