@@ -58,6 +58,20 @@ public final class PlayerInventory {
         return item;
     }
 
+    /**
+     * Забирает из стопки в клетке (x, y) {@code count} штук (меньше 1 или больше, чем есть: всю стопку).
+     * Возвращает забранное (положение в сетке в результате прежнее) или null, если клетка пуста.
+     */
+    public PlacedItem takeStack(int x, int y, int count) {
+        PlacedItem item = grid.itemAt(x, y);
+        if (item == null) {
+            return null;
+        }
+        int n = count < 1 || count >= item.getCount() ? item.getCount() : count;
+        grid.remove(x, y, n);
+        return new PlacedItem(item.getSpec(), n, item.getX(), item.getY(), item.isRotated());
+    }
+
     /** Расходует одну штуку предмета {@code id} из первой найденной стопки. false, если такого предмета в сетке нет. */
     public boolean consumeOne(String id) {
         for (PlacedItem item : grid.items()) {

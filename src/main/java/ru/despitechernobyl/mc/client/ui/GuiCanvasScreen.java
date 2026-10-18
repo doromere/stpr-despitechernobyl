@@ -23,6 +23,7 @@ import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.radiation.HazardType;
 import ru.despitechernobyl.mc.config.ModConfig;
+import ru.despitechernobyl.mc.inventory.ItemNames;
 
 /**
  * Общая основа наших экранов на «виртуальном холсте» 1920×1080 (инвентарь, контейнеры): пересчёт координат макета в окно,
@@ -310,6 +311,10 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     protected List<String> itemTooltipLines(ItemSpec spec, int count) {
         List<String> lines = new ArrayList<>();
         lines.add(stackFor(spec, 1).getDisplayName());
+        String description = ItemNames.description(spec.getId(), mc.gameSettings.language);
+        if (description != null) {
+            lines.addAll(wrapDescription(description, 360));
+        }
         if (count > 1) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.count", count));
         }
@@ -342,13 +347,39 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     }
 
     /** Рисует подсказку рядом с курсором (координаты макета); первая строка заголовок. */
+    /** Метка в начале строки подсказки: так рисуется описание предмета (ярче, чем строки с числами). */
+    protected static final char DESCRIPTION_MARK = '\u0001';
+
+    /** Режет описание на строки по словам, чтобы подсказка не получалась шире {@code maxWidth} (в точках холста). */
+    protected List<String> wrapDescription(String text, float maxWidth) {
+        List<String> out = new ArrayList<>();
+        for (String paragraph : text.split("\n")) {
+            StringBuilder line = new StringBuilder();
+            for (String word : paragraph.split(" ")) {
+                String candidate = line.length() == 0 ? word : line + " " + word;
+                if (line.length() > 0 && textWidth(candidate, 14, 0.0F, false) > maxWidth) {
+                    out.add(DESCRIPTION_MARK + line.toString());
+                    line = new StringBuilder(word);
+                } else {
+                    line = new StringBuilder(candidate);
+                }
+            }
+            out.add(DESCRIPTION_MARK + line.toString());
+        }
+        return out;
+    }
+
+    private static String plain(String line) {
+        return !line.isEmpty() && line.charAt(0) == DESCRIPTION_MARK ? line.substring(1) : line;
+    }
+
     protected void drawTooltipLines(List<String> lines, double dmx, double dmy) {
         if (lines.isEmpty()) {
             return;
         }
         float w = 0;
         for (int i = 0; i < lines.size(); i++) {
-            w = Math.max(w, textWidth(lines.get(i), i == 0 ? 16 : 14, 0.0F, i == 0));
+            w = Math.max(w, textWidth(plain(lines.get(i)), i == 0 ? 16 : 14, 0.0F, i == 0));
         }
         float lineH = 22 * ts();
         float h = lines.size() * lineH + 14;
@@ -365,7 +396,9 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         GlStateManager.translate(0, 0, 400);
         box((int) x, (int) y, (int) (x + bw), (int) (y + h), 0xFF141414, 0xFF4A4A4A);
         for (int i = 0; i < lines.size(); i++) {
-            text(lines.get(i), x + 12, y + 8 + i * lineH, i == 0 ? 16 : 14, i == 0 ? C_TEXT : C_LABEL, 0.0F, i == 0, 0.0F);
+            String line = lines.get(i);
+            boolean description = !line.isEmpty() && line.charAt(0) == DESCRIPTION_MARK;
+            text(plain(line), x + 12, y + 8 + i * lineH, i == 0 ? 16 : 14, i == 0 || description ? C_TEXT : C_LABEL, 0.0F, i == 0, 0.0F);
         }
         GlStateManager.popMatrix();
     }

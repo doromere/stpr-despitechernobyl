@@ -50,6 +50,8 @@ def parse_args():
     p.add_argument("id", help="имя предмета: маленькие латинские буквы, цифры и _, например battery")
     p.add_argument("--ru", required=True, help="название по-русски, например \"Батарейка\"")
     p.add_argument("--en", required=True, help="название по-английски, например \"Battery\"")
+    p.add_argument("--desc-ru", default="", help="описание в подсказке по-русски (по желанию)")
+    p.add_argument("--desc-en", default="", help="описание в подсказке по-английски (по желанию)")
     p.add_argument("--size", default="1x1", help="сколько клеток занимает в инвентаре: ширинаxвысота, например 2x1 (по умолчанию 1x1)")
     p.add_argument("--weight", type=float, default=0.0, help="вес одной штуки в кг (по умолчанию 0)")
     p.add_argument("--stack", type=int, default=1, help="сколько штук помещается в одну клетку-стопку (по умолчанию 1)")
@@ -129,6 +131,10 @@ def plan(args):
         raise Problem("Предмет %s уже есть в items.json" % full_id)
     w, h = (int(x) for x in args.size.lower().split("x"))
     entry = {"id": full_id, "nameRu": args.ru, "nameEn": args.en, "width": w, "height": h, "maxStack": args.stack, "weight": args.weight}
+    if args.desc_ru:
+        entry["descRu"] = args.desc_ru
+    if args.desc_en:
+        entry["descEn"] = args.desc_en
     if args.slot:
         entry["slot"] = args.slot
     if args.protection:

@@ -14,14 +14,16 @@ import org.apache.logging.log4j.Logger;
 import ru.despitechernobyl.Reference;
 
 /**
- * Названия предметов, записанные прямо в items.json (поля {@code nameRu} и {@code nameEn}). Благодаря им для нового предмета
- * не нужно править файлы lang. Если у предмета нет своего названия, берётся обычная строка из lang.
+ * Названия и описания предметов, записанные прямо в items.json (поля {@code nameRu}, {@code nameEn}, {@code descRu}, {@code descEn}).
+ * Благодаря им для нового предмета не нужно править файлы lang. Если у предмета нет своего названия, берётся обычная строка из lang;
+ * без описания подсказка просто не показывает описание.
  * Класс не зависит от Minecraft (только чтение json), поэтому его можно проверять обычным тестом.
  */
 public final class ItemNames {
 
     private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
     private static Map<String, String[]> names;
+    private static Map<String, String[]> descriptions;
 
     private ItemNames() {
     }
@@ -41,16 +43,35 @@ public final class ItemNames {
         return names;
     }
 
+    private static synchronized Map<String, String[]> allDescriptions() {
+        if (descriptions == null) {
+            descriptions = new HashMap<>();
+            try (InputStream in = ItemNames.class.getResourceAsStream("/assets/" + Reference.MOD_ID + "/items.json")) {
+                if (in != null) {
+                    descriptions = parse(new InputStreamReader(in, StandardCharsets.UTF_8), "descRu", "descEn");
+                }
+            } catch (Exception e) {
+                LOG.error("items.json could not be read for descriptions", e);
+            }
+        }
+        return descriptions;
+    }
+
     /** Читает названия из текста items.json. Ошибки в записях пропускаются. */
     public static Map<String, String[]> parse(java.io.Reader reader) {
+        return parse(reader, "nameRu", "nameEn");
+    }
+
+    /** Читает пары {русский, английский} из двух полей items.json (названия или описания). */
+    public static Map<String, String[]> parse(java.io.Reader reader, String ruField, String enField) {
         Map<String, String[]> result = new HashMap<>();
         JsonObject root = new JsonParser().parse(reader).getAsJsonObject();
         JsonArray array = root.has("items") ? root.getAsJsonArray("items") : new JsonArray();
         for (JsonElement element : array) {
             try {
                 JsonObject o = element.getAsJsonObject();
-                String ru = o.has("nameRu") ? o.get("nameRu").getAsString() : "";
-                String en = o.has("nameEn") ? o.get("nameEn").getAsString() : "";
+                String ru = o.has(ruField) ? o.get(ruField).getAsString() : "";
+                String en = o.has(enField) ? o.get(enField).getAsString() : "";
                 if (!ru.isEmpty() || !en.isEmpty()) {
                     result.put(o.get("id").getAsString(), new String[] {ru, en});
                 }
@@ -67,6 +88,11 @@ public final class ItemNames {
      */
     public static String lookup(String id, String language) {
         return pick(all().get(id), language);
+    }
+
+    /** Описание предмета для языка (как {@link #lookup}) или null, если в items.json его нет. */
+    public static String description(String id, String language) {
+        return pick(allDescriptions().get(id), language);
     }
 
     static String pick(String[] entry, String language) {

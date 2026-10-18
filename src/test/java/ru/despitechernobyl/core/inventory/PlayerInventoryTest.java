@@ -141,4 +141,28 @@ public class PlayerInventoryTest {
         assertEquals(85.0, inv.carryProfile().getCapacity(), 1e-9); // 60 + 15 + 10
         assertEquals(120.0, inv.carryProfile().getMaxStamina(), 1e-9);
     }
+
+    @Test
+    public void takeStackWithCountTakesPartAndClampsToWhatThereIs() {
+        PlayerInventory inv = new PlayerInventory();
+        ItemSpec can = new ItemSpec("can", 1, 1, 4, 0.4, false);
+        inv.getGrid().place(can, 4, 0, 0, false);
+        assertEquals(1, inv.takeStack(0, 0, 1).getCount());
+        assertEquals(3, inv.getGrid().totalCount("can"));
+        assertEquals(3, inv.takeStack(0, 0, 0).getCount()); // 0: вся стопка
+        assertEquals(0, inv.getGrid().totalCount("can"));
+        assertNull(inv.takeStack(0, 0, 1));
+        inv.getGrid().place(can, 2, 0, 0, false);
+        assertEquals(2, inv.takeStack(0, 0, 99).getCount()); // больше, чем есть: всё
+    }
+
+    @Test
+    public void dropActionCarriesCount() throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        InventoryAction.drop(3, 2, 1).write(new java.io.DataOutputStream(bytes));
+        InventoryAction read = InventoryAction.read(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())));
+        assertEquals(1, read.getDropCount());
+        assertEquals(3, read.getCellX());
+        assertEquals(0, InventoryAction.drop(0, 0).getDropCount());
+    }
 }

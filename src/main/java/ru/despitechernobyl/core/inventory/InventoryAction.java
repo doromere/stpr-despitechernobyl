@@ -48,6 +48,16 @@ public final class InventoryAction {
         return new InventoryAction(Type.DROP, cellX, cellY, 0, 0, null);
     }
 
+    /** Выбросить из клетки (x, y) только {@code count} штук (меньше 1: всю стопку). */
+    public static InventoryAction drop(int cellX, int cellY, int count) {
+        return new InventoryAction(Type.DROP, cellX, cellY, Math.max(0, count), 0, null);
+    }
+
+    /** Для DROP: сколько штук выбросить (0 значит всю стопку). */
+    public int getDropCount() {
+        return c;
+    }
+
     /** Для DROP: клетка стопки. */
     public int getCellX() {
         return a;

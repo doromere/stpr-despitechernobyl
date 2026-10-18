@@ -26,6 +26,20 @@ public class ItemNamesTest {
     }
 
     @Test
+    public void readsDescriptionsFromOwnFields() {
+        Map<String, String[]> d = ItemNames.parse(new StringReader("{\"items\":[{\"id\":\"m:a\",\"nameRu\":\"А\",\"descRu\":\"Описание\",\"descEn\":\"Text\"},{\"id\":\"m:b\",\"nameRu\":\"Б\"}]}"), "descRu", "descEn");
+        assertEquals(1, d.size());
+        assertEquals("Описание", d.get("m:a")[0]);
+        assertEquals("Text", d.get("m:a")[1]);
+    }
+
+    @Test
+    public void realItemsJsonHasDescriptionsForShippedItems() {
+        assertEquals(true, ItemNames.description("despitechernobyl:bandage", "ru_ru").length() > 5);
+        assertNull(ItemNames.description("despitechernobyl:no_such_item", "ru_ru"));
+    }
+
+    @Test
     public void realItemsJsonDoesNotBreakAndUnknownIdHasNoName() {
         assertNull(ItemNames.lookup("despitechernobyl:no_such_item", "ru_ru"));
     }

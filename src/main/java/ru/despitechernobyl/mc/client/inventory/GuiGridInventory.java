@@ -300,7 +300,28 @@ public class GuiGridInventory extends GuiCanvasScreen {
             mc.displayGuiScreen(null);
             return;
         }
+        if (keyCode == mc.gameSettings.keyBindDrop.getKeyCode()) {
+            quickDrop(GuiScreen.isCtrlKeyDown());
+            return;
+        }
         super.keyTyped(typedChar, keyCode);
+    }
+
+    /**
+     * Быстрый выброс предмета под курсором (клавиша выброса, обычно Q): одна штука, с Ctrl вся стопка.
+     * Работает, только если предмет не взят в руку. Отдельный метод, чтобы проверять без клавиатуры.
+     */
+    public void quickDrop(boolean wholeStack) {
+        if (holding || hitType != HIT_GRID) {
+            return;
+        }
+        PlacedItem item = ClientInventoryState.get().getGrid().itemAt(hitX, hitY);
+        if (item == null) {
+            return;
+        }
+        InventoryAction action = InventoryAction.drop(item.getX(), item.getY(), wholeStack ? 0 : 1);
+        UiSounds.play(ModSounds.ITEM_DROP);
+        ModNetwork.CHANNEL.sendToServer(new PacketInventoryAction(action));
     }
 
     // ---------------------------------------------------------------- рисование

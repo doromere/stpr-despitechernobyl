@@ -1,5 +1,5 @@
 {
-  "_comment": "nameRu и nameEn: названия предмета для русского и остальных языков (если не указаны, берётся строка из lang-файла). Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение, heal: сколько здоровья восстанавливает (20 это всё здоровье, 2 одно сердечко), foodHunger и foodSaturation: сытость (всего 20) и насыщение (применяются клавишей C (лечение) и в круговом меню (зажать C)), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости.",
+  "_comment": "descRu и descEn: описание в подсказке (по желанию, можно писать несколько предложений; перенос строки \\n). nameRu и nameEn: названия предмета для русского и остальных языков (если не указаны, берётся строка из lang-файла). Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение, heal: сколько здоровья восстанавливает (20 это всё здоровье, 2 одно сердечко), foodHunger и foodSaturation: сытость (всего 20) и насыщение (применяются клавишей C (лечение) и в круговом меню (зажать C)), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости.",
   "items": [
     {
       "id": "despitechernobyl:bandage",
@@ -8,7 +8,9 @@
       "maxStack": 8,
       "weight": 0.1,
       "heal": 4,
-      "useSeconds": 2.0
+      "useSeconds": 2.0,
+      "descRu": "Стерильный бинт. Останавливает кровь и затягивает мелкие раны.",
+      "descEn": "Sterile bandage. Stops bleeding and closes minor wounds."
     },
     {
       "id": "despitechernobyl:canned_food",
@@ -18,14 +20,18 @@
       "weight": 0.4,
       "foodHunger": 6,
       "foodSaturation": 0.6,
-      "useSeconds": 2.0
+      "useSeconds": 2.0,
+      "descRu": "Консервированное мясо. Сытно и не портится годами.",
+      "descEn": "Canned meat. Filling and keeps for years."
     },
     {
       "id": "despitechernobyl:scrap_metal",
       "width": 1,
       "height": 1,
       "maxStack": 16,
-      "weight": 0.5
+      "weight": 0.5,
+      "descRu": "Куски ржавого металла. Пригодятся технику.",
+      "descEn": "Chunks of rusty metal. A technician can use them."
     },
     {
       "id": "despitechernobyl:anti_rad",
@@ -34,7 +40,9 @@
       "maxStack": 4,
       "weight": 0.2,
       "radiationCure": 30,
-      "useSeconds": 2.0
+      "useSeconds": 2.0,
+      "descRu": "Шприц с радиопротектором. Выводит часть набранной дозы радиации.",
+      "descEn": "Radioprotector syringe. Removes part of the accumulated radiation dose."
     },
     {
       "id": "despitechernobyl:medkit",
@@ -43,21 +51,27 @@
       "maxStack": 4,
       "weight": 0.5,
       "heal": 10,
-      "useSeconds": 4.0
+      "useSeconds": 4.0,
+      "descRu": "Армейская аптечка. Быстро восстанавливает много здоровья.",
+      "descEn": "Army medkit. Quickly restores a lot of health."
     },
     {
       "id": "despitechernobyl:gas_mask_filter",
       "width": 1,
       "height": 2,
       "maxStack": 2,
-      "weight": 0.3
+      "weight": 0.3,
+      "descRu": "Сменный фильтр для противогаза.",
+      "descEn": "Replacement gas mask filter."
     },
     {
       "id": "despitechernobyl:microchip",
       "width": 1,
       "height": 1,
       "maxStack": 8,
-      "weight": 0.05
+      "weight": 0.05,
+      "descRu": "Микросхема из старой электроники. Ценится у скупщиков.",
+      "descEn": "Microchip from old electronics. Buyers pay well for it."
     },
     {
       "id": "despitechernobyl:classified_documents",
@@ -65,7 +79,9 @@
       "height": 1,
       "maxStack": 1,
       "weight": 0.1,
-      "personal": true
+      "personal": true,
+      "descRu": "Папка с грифом «секретно». Личный предмет: остаётся при смерти.",
+      "descEn": "A folder stamped classified. Personal item: stays with you after death."
     },
     {
       "id": "despitechernobyl:suit_stalker",
@@ -76,7 +92,9 @@
       "slot": "ARMOR",
       "protection": {
         "RADIATION": 100
-      }
+      },
+      "descRu": "Лёгкий костюм сталкера. Базовая защита от радиации.",
+      "descEn": "Light stalker suit. Basic radiation protection."
     },
     {
       "id": "despitechernobyl:suit_hazmat",
@@ -89,7 +107,9 @@
         "RADIATION": 300,
         "CHEMICAL": 200,
         "THERMAL": 100
-      }
+      },
+      "descRu": "Герметичный костюм с изолированным дыханием. Тяжёлый, но защищает от радиации, химии и жара.",
+      "descEn": "Sealed suit with isolated breathing. Heavy, but protects from radiation, chemicals and heat."
     },
     {
       "id": "despitechernobyl:backpack_small",
@@ -99,7 +119,9 @@
       "weight": 1.5,
       "slot": "BACKPACK",
       "capacityBonus": 15,
-      "staminaBonus": 20
+      "staminaBonus": 20,
+      "descRu": "Небольшой рюкзак. Немного вместительности и запас сил.",
+      "descEn": "Small backpack. A bit of capacity and stamina."
     },
     {
       "id": "despitechernobyl:backpack_large",
@@ -109,7 +131,9 @@
       "weight": 3.0,
       "slot": "BACKPACK",
       "capacityBonus": 30,
-      "staminaBonus": 10
+      "staminaBonus": 10,
+      "descRu": "Большой рюкзак. Много вместимости, но выносливости прибавляет меньше.",
+      "descEn": "Large backpack. Lots of capacity, but less stamina."
     },
     {
       "id": "despitechernobyl:artifact_container",
@@ -117,7 +141,9 @@
       "height": 2,
       "maxStack": 1,
       "weight": 1.0,
-      "slot": "ARTIFACT_CONTAINER"
+      "slot": "ARTIFACT_CONTAINER",
+      "descRu": "Свинцовый контейнер для артефактов. Занимает слот рюкзака.",
+      "descEn": "Lead container for artifacts. Takes the backpack slot."
     },
     {
       "id": "despitechernobyl:nvg_pn14",
@@ -125,7 +151,9 @@
       "height": 2,
       "maxStack": 1,
       "weight": 0.8,
-      "slot": "NIGHT_VISION"
+      "slot": "NIGHT_VISION",
+      "descRu": "Прибор ночного видения.",
+      "descEn": "Night vision device."
     },
     {
       "id": "despitechernobyl:detector_echo",
@@ -133,7 +161,9 @@
       "height": 2,
       "maxStack": 1,
       "weight": 0.5,
-      "slot": "DETECTOR"
+      "slot": "DETECTOR",
+      "descRu": "Детектор аномалий «Эхо».",
+      "descEn": "Anomaly detector Echo."
     },
     {
       "id": "despitechernobyl:module_rad_plate",
@@ -144,7 +174,9 @@
       "slot": "DEVICE",
       "protection": {
         "RADIATION": 50
-      }
+      },
+      "descRu": "Вставка в костюм: радиационная пластина.",
+      "descEn": "Suit insert: radiation plate."
     },
     {
       "id": "despitechernobyl:module_titanium_mesh",
@@ -153,21 +185,27 @@
       "maxStack": 1,
       "weight": 1.0,
       "slot": "DEVICE",
-      "capacityBonus": 10
+      "capacityBonus": 10,
+      "descRu": "Вставка в костюм: титановая сетка. Увеличивает переносимый вес.",
+      "descEn": "Suit insert: titanium mesh. Increases carry weight."
     },
     {
       "id": "despitechernobyl:ballon",
       "width": 2,
       "height": 2,
       "maxStack": 1,
-      "weight": 6.0
+      "weight": 6.0,
+      "descRu": "Баллон. Пока без описания: впишите своё в items.json (descRu, descEn).",
+      "descEn": "Gas cylinder. No description yet: add your own to items.json (descRu, descEn)."
     },
     {
       "id": "despitechernobyl:nestab_anom_pribor",
       "width": 1,
       "height": 1,
       "maxStack": 5,
-      "weight": 0.3
+      "weight": 0.3,
+      "descRu": "Нестабильный аномальный прибор. Пока без описания: впишите своё в items.json (descRu, descEn).",
+      "descEn": "Unstable anomaly device. No description yet: add your own to items.json (descRu, descEn)."
     }
   ]
 }

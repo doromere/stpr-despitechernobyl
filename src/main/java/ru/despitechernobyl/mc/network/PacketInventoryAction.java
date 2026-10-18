@@ -65,17 +65,14 @@ public class PacketInventoryAction implements IMessage {
             return null;
         }
 
-        /** Выбрасывает стопку в мир перед игроком. Если такого предмета в игре нет, стопка остаётся в сетке. */
+        /** Выбрасывает стопку (или часть: см. {@code getDropCount}) в мир перед игроком. Если такого предмета в игре нет, стопка остаётся в сетке. */
         private static void dropToWorld(EntityPlayerMP player, PlayerInventory inv, InventoryAction action) {
-            PlacedItem taken = inv.takeStack(action.getCellX(), action.getCellY());
-            if (taken == null) {
-                return;
-            }
-            Item item = Item.REGISTRY.getObject(new ResourceLocation(taken.getSpec().getId()));
+            PlacedItem target = inv.getGrid().itemAt(action.getCellX(), action.getCellY());
+            Item item = target == null ? null : Item.REGISTRY.getObject(new ResourceLocation(target.getSpec().getId()));
             if (item == null) {
-                inv.getGrid().place(taken.getSpec(), taken.getCount(), taken.getX(), taken.getY(), taken.isRotated());
-                return;
+                return; // пусто или такого предмета нет в игре: стопка остаётся в сетке
             }
+            PlacedItem taken = inv.takeStack(action.getCellX(), action.getCellY(), action.getDropCount());
             player.dropItem(new ItemStack(item, taken.getCount()), false, true);
         }
     }
