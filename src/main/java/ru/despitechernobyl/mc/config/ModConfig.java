@@ -50,6 +50,9 @@ public class ModConfig {
         @Config.Comment("Панель здоровья и выносливости внизу слева вместо ванильных сердечек и еды.")
         public boolean showStatusHud = true;
 
+        @Config.Comment("С какой стороны экрана панель здоровья и выносливости: right (справа внизу, по умолчанию) или left (слева внизу).")
+        public String statusHudSide = "right";
+
         @Config.Comment("Размер панели здоровья и выносливости. 0.7 по умолчанию (экран 1080p); больше значит крупнее.")
         @Config.RangeDouble(min = 0.3, max = 1.5)
         public double statusHudScale = 0.7;

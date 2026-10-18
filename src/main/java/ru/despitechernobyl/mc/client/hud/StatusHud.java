@@ -21,9 +21,9 @@ import ru.despitechernobyl.mc.client.ui.UiFont;
 import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
- * Панель состояния внизу слева по макету автора (art/ui/hud-status-mockup-v1.png): здоровье, выносливость,
+ * Панель состояния внизу справа (или слева, настройка ui.statusHudSide) по макету автора (art/ui/hud-status-mockup-v1.png): здоровье, выносливость,
  * значки еды, воды и веса, слот калибра и патроны. Координаты в пикселях макета (680 на 232), дальше масштаб из настроек.
- * Вместо неё ванильные сердечки, еда и броня не рисуются (настройка ui.showStatusHud).
+ * Вместо неё ванильные сердечки, еда и броня не рисуются (настройка ui.showStatusHud). Слева чат поднимается над панелью.
  *
  * Что здесь настоящее: здоровье, выносливость (запас и запрет бега, `mc/stamina`), значки потребностей: еда при голоде и вес при перегрузе.
  * Значки потребностей появляются только когда потребность возникла и плавно выезжают слева направо.
@@ -84,6 +84,11 @@ public final class StatusHud {
         return new ResourceLocation(Reference.MOD_ID, DIR + name + ".png");
     }
 
+    /** Панель в правом нижнем углу (по умолчанию) или в левом: настройка ui.statusHudSide. */
+    private static boolean onRight() {
+        return !"left".equalsIgnoreCase(ModConfig.ui.statusHudSide);
+    }
+
     private static boolean enabled(Minecraft mc) {
         return ModConfig.ui.showStatusHud && mc.player != null && mc.world != null && !mc.player.isSpectator();
     }
@@ -103,7 +108,7 @@ public final class StatusHud {
                 event.setCanceled(true);
                 break;
             case CHAT:
-                if (event instanceof RenderGameOverlayEvent.Chat) {
+                if (!onRight() && event instanceof RenderGameOverlayEvent.Chat) { // чат слева, поднимаем его только если панель тоже слева
                     ScaledResolution sr = new ScaledResolution(mc);
                     double cs = canvasScale(mc, sr);
                     double lift = (PANEL_H * ModConfig.ui.statusHudScale + MARGIN) * cs;
@@ -173,7 +178,8 @@ public final class StatusHud {
         GlStateManager.pushMatrix();
         GlStateManager.translate((float) offX, (float) offY, 0.0F);
         GlStateManager.scale((float) cs, (float) cs, 1.0F);
-        GlStateManager.translate((float) MARGIN, (float) (CANVAS_H - MARGIN - PANEL_H * scale), 0.0F);
+        double panelX = onRight() ? CANVAS_W - MARGIN - PANEL_W * scale : MARGIN;
+        GlStateManager.translate((float) panelX, (float) (CANVAS_H - MARGIN - PANEL_H * scale), 0.0F);
         GlStateManager.scale((float) scale, (float) scale, 1.0F);
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
