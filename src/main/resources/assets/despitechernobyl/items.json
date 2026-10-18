@@ -80,11 +80,7 @@
     },
     {
       "id": "despitechernobyl:suit_hazmat",
-<<<<<<< HEAD
       "width": 4,
-=======
-      "width": 3,
->>>>>>> 67dd633b50ad1d2db68f38cb246fc71c8b67a5e5
       "height": 4,
       "maxStack": 1,
       "weight": 8.0,
