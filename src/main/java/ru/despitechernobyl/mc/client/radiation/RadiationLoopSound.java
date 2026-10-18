@@ -27,7 +27,7 @@ public class RadiationLoopSound extends MovingSound {
         this.repeatDelay = 0;
         this.attenuationType = ISound.AttenuationType.NONE;
         this.target = startTarget;
-        this.volume = 0.0F;
+        this.volume = 0.01F; // не ноль: Minecraft не запускает звук с нулевой громкостью
     }
 
     public void setTarget(double newTarget) {
@@ -47,7 +47,7 @@ public class RadiationLoopSound extends MovingSound {
     @Override
     public void update() {
         level = RadiationAmbience.fade(level, target, TICK_SECONDS, RISE_SECONDS, FALL_SECONDS);
-        this.volume = (float) (level * ModConfig.ui.soundVolume);
+        this.volume = (float) Math.max(0.0001, level * ModConfig.ui.soundVolume); // не ноль, иначе игра перестаёт обновлять звук
         if (stopping && level <= 0.0) {
             this.donePlaying = true;
         }
