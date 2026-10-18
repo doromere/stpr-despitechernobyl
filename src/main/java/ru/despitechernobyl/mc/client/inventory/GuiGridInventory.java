@@ -16,6 +16,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.relauncher.Side;
+import ru.despitechernobyl.mc.client.item.ClientItemUse;
 import ru.despitechernobyl.mc.client.sound.UiSounds;
 import ru.despitechernobyl.mc.client.ui.UiFont;
 import ru.despitechernobyl.mc.sound.ModSounds;
@@ -609,6 +610,22 @@ public class GuiGridInventory extends GuiScreen {
         endScissor();
         drawScrollbar(grid);
         drawLoad(inv);
+        drawUseProgress();
+    }
+
+    /** Полоска применения предмета (антирад) под шкалой веса: пока идёт таймер сервера, в окне видно, что клик сработал. */
+    private void drawUseProgress() {
+        if (!ClientItemUse.isActive()) {
+            return;
+        }
+        Item item = Item.REGISTRY.getObject(new ResourceLocation(ClientItemUse.getItemId()));
+        String name = item == null ? "" : item.getItemStackDisplayName(new ItemStack(item));
+        int x0 = 1005;
+        int x1 = 1575;
+        int y = 872;
+        text(up("ui.despitechernobyl.using") + ": " + name, x0, y - 26, 13, C_LABEL, 2.0F, false, 0.0F);
+        drawRect(x0, y, x1, y + 6, 0xFF2A2A2A);
+        drawRect(x0, y, x0 + (int) Math.round((x1 - x0) * ClientItemUse.progress()), y + 6, C_TEXT);
     }
 
     private void outline(int x0, int y0, int x1, int y1, int color) {

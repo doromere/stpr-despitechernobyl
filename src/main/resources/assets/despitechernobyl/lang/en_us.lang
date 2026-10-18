@@ -69,6 +69,7 @@ item.despitechernobyl.module_rad_plate.name=Module: Radiation Plate
 item.despitechernobyl.module_titanium_mesh.name=Module: Titanium Mesh
 ui.despitechernobyl.modules=Modules
 ui.despitechernobyl.equipment=Equipment
+ui.despitechernobyl.using=Using
 ui.despitechernobyl.protection=Protection
 ui.despitechernobyl.pack=Backpack
 ui.despitechernobyl.load=Load
