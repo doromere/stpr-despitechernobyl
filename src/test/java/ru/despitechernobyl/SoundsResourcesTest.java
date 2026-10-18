@@ -44,7 +44,7 @@ public class SoundsResourcesTest {
     @Test
     public void everyEventCodeUsesIsDeclaredInJson() throws Exception {
         // rad_zone_enter намеренно не проверяем: пока без звука (ждём файл автора), игра для него просто молчит
-        String[] events = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "rad_level_up", "ui_open", "ui_close", "item_pickup", "item_move", "item_equip", "item_unequip", "item_drop"};
+        String[] events = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "radiation_pulse", "rad_level_up", "ui_open", "ui_close", "item_pickup", "item_move", "item_equip", "item_unequip", "item_drop"};
         try (InputStream in = SoundsResourcesTest.class.getResourceAsStream(BASE + "sounds.json")) {
             JsonObject root = new JsonParser().parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
             for (String e : events) {

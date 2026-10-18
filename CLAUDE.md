@@ -23,7 +23,7 @@ Despite Chernobyl: мод Minecraft 1.12.2 (Forge 14.23.5.2860, JDK 8) в дух
 анимация ПДА по P (`tools/prepare_glb.py`, камера из Blender, `/dcpda`), текстуры 32×32 (`tools/gen_placeholder_textures.py`).
 Дорожная карта и статус: `docs/02-roadmap.md`. Инвентарь-сетка M1.9 (`docs/14-inventory-ui-design.md`): дизайн утверждён; готовы core (сетка 10×6, экипировка, вес/перегруз),
 хранение и сеть (capability, пакеты, `/dc inv`), экран на клавише I по макету автора (`art/ui/`, холст 1920×1080), подбор, выбрасывание,
-радиация с уровнями опасности 1..5 и рейтингами защиты (`core/radiation/`, `/dc rad`), антирад (правый клик в инвентаре, `core/inventory/ItemUse`, `mc/inventory/ItemUseHandler`; модель и анимация применения позже). Дальше: клавиши оружия 1/2, окна контейнеров на сетке, HUD и показ радиации, правило смерти.
+радиация с уровнями опасности 1..5 и рейтингами защиты (`core/radiation/`, `/dc rad`), эффекты высоких доз (`core/radiation/RadiationEffects`, `FloaterField`, рендер `RadiationEffectsRenderer`), антирад (правый клик в инвентаре, `core/inventory/ItemUse`, `mc/inventory/ItemUseHandler`; модель и анимация применения позже). Дальше: клавиши оружия 1/2, окна контейнеров на сетке, HUD и показ радиации, правило смерти.
 
 ## Как проверять (в облачной среде)
 - Сборка: JDK 8 (в этой среде скачивался Zulu 8), `./gradlew --no-daemon build`, тесты `./gradlew test`.

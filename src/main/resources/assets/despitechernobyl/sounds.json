@@ -23,6 +23,12 @@
       "despitechernobyl:rad_level_up"
     ]
   },
+  "radiation_pulse": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:radiation_pulse__ph1"
+    ]
+  },
   "ui_open": {
     "category": "master",
     "sounds": [

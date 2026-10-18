@@ -33,6 +33,9 @@ public class ModConfig {
         @Config.Comment("Показывать окно радиации справа на экране, когда вы в зоне заражения.")
         public boolean showRadiationHud = true;
 
+        @Config.Comment("Эффекты лучевой болезни на экране: мушки, виньетка, затемнение, покачивание, пульс. Выключите, если от них укачивает.")
+        public boolean radiationEffects = true;
+
         @Config.Comment("Общая громкость звуков интерфейса и радиации (1.0 = как записано, 0 = выключено).")
         @Config.RangeDouble(min = 0.0, max = 2.0)
         public double soundVolume = 1.0;

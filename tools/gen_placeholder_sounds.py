@@ -74,7 +74,18 @@ def pad(x, sec):
     return out
 
 
+def heartbeat():
+    """«Тук-тук»: два низких удара, второй чуть слабее и через 0.24 с (по этому интервалу рисуется пульс на экране)."""
+    out = np.zeros(int(SR * 0.5))
+    for start, vol in ((0.0, 1.0), (0.24, 0.65)):
+        beat = env(np.sin(2 * np.pi * 52 * t(0.2)), 0.004, 20.0) * vol + env(lowpass(rng.randn(int(SR * 0.2)), 0.05) * 0.5, 0.003, 28.0) * vol
+        i = int(SR * start)
+        out[i:i + len(beat)] += beat
+    return out
+
+
 SOUNDS = {
+    "radiation_pulse__ph1": (heartbeat(), 2),
     "rad_level_up__ph1": (np.concatenate([beep(880, 0.12), np.zeros(int(SR * 0.05)), beep(1175, 0.16)]), 2),
     "ui_open__ph1": (sweep(500, 900, 0.12), 2),
     "ui_close__ph1": (sweep(900, 450, 0.12), 2),

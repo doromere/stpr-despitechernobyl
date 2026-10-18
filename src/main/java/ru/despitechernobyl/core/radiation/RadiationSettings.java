@@ -85,6 +85,23 @@ public final class RadiationSettings {
         return maxDose;
     }
 
+    /** Порог лёгкой болезни (доля предела, 0..1). */
+    public double getLowAt() {
+        return lowAt;
+    }
+
+    public double getMediumAt() {
+        return mediumAt;
+    }
+
+    public double getHighAt() {
+        return highAt;
+    }
+
+    public double getLethalAt() {
+        return lethalAt;
+    }
+
     public double getDecayPerSecond() {
         return decayPerSecond;
     }
