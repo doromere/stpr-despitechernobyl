@@ -21,6 +21,7 @@ import java.util.List;
 import ru.despitechernobyl.core.inventory.Encumbrance;
 import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
+import ru.despitechernobyl.core.Rarity;
 import ru.despitechernobyl.core.radiation.HazardType;
 import ru.despitechernobyl.mc.config.ModConfig;
 import ru.despitechernobyl.mc.inventory.ItemNames;
@@ -176,6 +177,21 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         return new ItemStack(item, Math.max(1, count));
     }
 
+    /**
+     * Фон клетки с предметом, подсвеченный цветом редкости: тонкая рамка и мягкое свечение снизу вверх.
+     * Обычные предметы выглядят как раньше (серый фон и рамка).
+     */
+    protected void drawItemCell(ItemSpec spec, int x, int y, int w, int h) {
+        Rarity rarity = RarityColors.of(spec.getId());
+        if (rarity == Rarity.COMMON) {
+            box(x, y, x + w, y + h, 0xFF222222, C_CELL_EDGE);
+            return;
+        }
+        int color = RarityColors.color(rarity);
+        box(x, y, x + w, y + h, 0xFF222222, RarityColors.mix(color, C_CELL_EDGE, 0.75));
+        drawGradientRect(x + 1, y + 1, x + w - 1, y + h - 1, RarityColors.withAlpha(color, 0x10), RarityColors.withAlpha(color, 0x4A));
+    }
+
     protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim) {
         drawItem(spec, count, x, y, w, h, dim, 110);
     }
@@ -310,7 +326,7 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     /** Строки подсказки для предмета: название, количество, размер, вес, защита и свойства. */
     protected List<String> itemTooltipLines(ItemSpec spec, int count) {
         List<String> lines = new ArrayList<>();
-        lines.add(stackFor(spec, 1).getDisplayName());
+        lines.add(RARITY_MARK + String.valueOf(RarityColors.of(spec.getId()).ordinal()) + stackFor(spec, 1).getDisplayName());
         String description = ItemNames.description(spec.getId(), mc.gameSettings.language);
         if (description != null) {
             lines.addAll(wrapDescription(description, 360));
@@ -369,8 +385,28 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         return out;
     }
 
+    /** Метка в начале первой строки подсказки: следом цифра, номер редкости; название рисуется её цветом. */
+    protected static final char RARITY_MARK = '\u0002';
+
     private static String plain(String line) {
-        return !line.isEmpty() && line.charAt(0) == DESCRIPTION_MARK ? line.substring(1) : line;
+        if (line.isEmpty()) {
+            return line;
+        }
+        if (line.charAt(0) == DESCRIPTION_MARK) {
+            return line.substring(1);
+        }
+        return line.charAt(0) == RARITY_MARK && line.length() >= 2 ? line.substring(2) : line;
+    }
+
+    private static int titleColor(String line, int fallback) {
+        if (line.length() >= 2 && line.charAt(0) == RARITY_MARK) {
+            int index = line.charAt(1) - '0';
+            Rarity[] all = Rarity.values();
+            if (index > 0 && index < all.length) {
+                return RarityColors.color(all[index]);
+            }
+        }
+        return fallback;
     }
 
     protected void drawTooltipLines(List<String> lines, double dmx, double dmy) {
@@ -398,7 +434,7 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             boolean description = !line.isEmpty() && line.charAt(0) == DESCRIPTION_MARK;
-            text(plain(line), x + 12, y + 8 + i * lineH, i == 0 ? 16 : 14, i == 0 || description ? C_TEXT : C_LABEL, 0.0F, i == 0, 0.0F);
+            text(plain(line), x + 12, y + 8 + i * lineH, i == 0 ? 16 : 14, i == 0 ? titleColor(line, C_TEXT) : description ? C_TEXT : C_LABEL, 0.0F, i == 0, 0.0F);
         }
         GlStateManager.popMatrix();
     }

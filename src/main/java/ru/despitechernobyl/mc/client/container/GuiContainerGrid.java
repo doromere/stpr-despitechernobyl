@@ -23,6 +23,7 @@ import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
 import ru.despitechernobyl.mc.client.inventory.InventoryScreenHandler;
 import ru.despitechernobyl.mc.client.sound.UiSounds;
 import ru.despitechernobyl.mc.client.ui.GuiCanvasScreen;
+import ru.despitechernobyl.mc.client.ui.SmoothScroll;
 import ru.despitechernobyl.mc.client.ui.UiFont;
 import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 import ru.despitechernobyl.mc.network.ModNetwork;
@@ -59,8 +60,8 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private static final int HIT_PACK = 3;
     private static final int HIT_BUTTON = 4;
 
-    private int scrollChest;
-    private int scrollPack;
+    private final SmoothScroll scrollChest = new SmoothScroll();
+    private final SmoothScroll scrollPack = new SmoothScroll();
 
     // --- что игрок «держит» в руке (предмет остаётся на месте до ответа сервера)
     private boolean holding;
@@ -135,11 +136,11 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         if (dx >= CHEST_X && dy >= GRID_Y && dx < CHEST_X + chest.getWidth() * STEP && dy < GRID_Y + chestVisibleRows() * STEP) {
             hitType = HIT_CHEST;
             hitX = (int) ((dx - CHEST_X) / STEP);
-            hitY = (int) ((dy - GRID_Y) / STEP) + scrollChest;
+            hitY = (int) Math.floor((dy - GRID_Y) / STEP + scrollChest.offset());
         } else if (dx >= PACK_X && dy >= GRID_Y && dx < PACK_X + pack.getWidth() * STEP && dy < GRID_Y + VISIBLE_ROWS * STEP) {
             hitType = HIT_PACK;
             hitX = (int) ((dx - PACK_X) / STEP);
-            hitY = (int) ((dy - GRID_Y) / STEP) + scrollPack;
+            hitY = (int) Math.floor((dy - GRID_Y) / STEP + scrollPack.offset());
         } else if (in(dx, dy, BUTTON)) {
             hitType = HIT_BUTTON;
         } else if (in(dx, dy, PANEL_CHEST) || in(dx, dy, PANEL_PACK)) {
@@ -206,9 +207,9 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             double dx = toDesignX(Mouse.getEventX() * width / mc.displayWidth);
             int delta = wheel > 0 ? -1 : 1;
             if (dx >= PANEL_PACK[0]) {
-                scrollPack = Math.max(0, Math.min(maxScroll(pack()), scrollPack + delta));
+                scrollPack.by(delta, maxScroll(pack()));
             } else {
-                scrollChest = Math.max(0, Math.min(maxScroll(chest()), scrollChest + delta));
+                scrollChest.by(delta, maxScroll(chest()));
             }
         }
     }
@@ -324,8 +325,8 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         updateCanvas();
-        scrollChest = Math.max(0, Math.min(maxScroll(chest()), scrollChest));
-        scrollPack = Math.max(0, Math.min(maxScroll(pack()), scrollPack));
+        scrollChest.tick(maxScroll(chest()));
+        scrollPack.tick(maxScroll(pack()));
         double dmx = toDesignX(mouseX);
         double dmy = toDesignY(mouseY);
         updateHit(dmx, dmy);
@@ -402,27 +403,27 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     }
 
     /** Сетка: клетки, предметы, подсветка предмета под курсором. {@code dimHeld}: предмет в руке из этой сетки рисуется бледным. */
-    private void drawGrid(InventoryGrid grid, int gridX, int scroll, int rows, int hitSide, boolean dimHeld) {
+    private void drawGrid(InventoryGrid grid, int gridX, SmoothScroll scroll, int rows, int hitSide, boolean dimHeld) {
         int viewW = grid.getWidth() * STEP - (STEP - CELL);
         int viewH = rows * STEP - (STEP - CELL);
         scissor(gridX, GRID_Y, gridX + viewW, GRID_Y + viewH);
+        int shift = scroll.pixels(STEP); // на сколько пикселей сетка уже прокручена
         for (int cx = 0; cx < grid.getWidth(); cx++) {
-            for (int row = 0; row < rows; row++) {
+            for (int row = shift / STEP; row <= shift / STEP + rows && row < grid.getHeight(); row++) {
                 int x = gridX + cx * STEP;
-                int y = GRID_Y + row * STEP;
+                int y = GRID_Y + row * STEP - shift;
                 box(x, y, x + CELL, y + CELL, C_CELL, C_CELL_EDGE);
             }
         }
         for (PlacedItem item : grid.items()) {
-            int vy = item.getY() - scroll;
-            if (vy + item.getHeight() <= 0 || vy >= rows) {
+            int y = GRID_Y + item.getY() * STEP - shift;
+            if (y + item.getHeight() * STEP <= GRID_Y || y >= GRID_Y + rows * STEP) {
                 continue;
             }
             int x = gridX + item.getX() * STEP;
-            int y = GRID_Y + vy * STEP;
             int w = item.getWidth() * STEP - (STEP - CELL);
             int h = item.getHeight() * STEP - (STEP - CELL);
-            box(x, y, x + w, y + h, 0xFF222222, C_CELL_EDGE);
+            drawItemCell(item.getSpec(), x, y, w, h);
             boolean dim = holding && dimHeld && item.getX() == heldX && item.getY() == heldY;
             drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
             boolean hovered = hitType == hitSide && !holding && grid.itemAt(hitX, hitY) == item;
@@ -433,7 +434,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         endScissor();
     }
 
-    private void drawScrollbar(InventoryGrid grid, int scroll, int x, int rows) {
+    private void drawScrollbar(InventoryGrid grid, SmoothScroll scroll, int x, int rows) {
         int max = maxScroll(grid);
         if (max == 0) {
             return;
@@ -441,7 +442,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         int length = rows * STEP - (STEP - CELL);
         drawRect(x, GRID_Y, x + 4, GRID_Y + length, 0xFF222222);
         int thumb = Math.max(24, length * rows / grid.getHeight());
-        int thumbY = GRID_Y + (length - thumb) * scroll / max;
+        int thumbY = GRID_Y + (int) Math.round((length - thumb) * scroll.offset() / max);
         drawRect(x, thumbY, x + 4, thumbY + thumb, 0xFF8A8A8A);
     }
 
@@ -464,10 +465,10 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         boolean ok = previewOk(hitType, tx, ty);
         InventoryGrid grid = hitType == HIT_CHEST ? chest() : pack();
         int gridX = hitType == HIT_CHEST ? CHEST_X : PACK_X;
-        int scroll = hitType == HIT_CHEST ? scrollChest : scrollPack;
+        SmoothScroll scroll = hitType == HIT_CHEST ? scrollChest : scrollPack;
         int rows = hitType == HIT_CHEST ? chestVisibleRows() : VISIBLE_ROWS;
         int x = gridX + tx * STEP;
-        int y = GRID_Y + (ty - scroll) * STEP;
+        int y = GRID_Y + ty * STEP - scroll.pixels(STEP);
         int w = heldSpec.getWidth() * STEP - (STEP - CELL);
         int h = heldSpec.getHeight() * STEP - (STEP - CELL);
         scissor(gridX, GRID_Y, gridX + grid.getWidth() * STEP - (STEP - CELL), GRID_Y + rows * STEP - (STEP - CELL));

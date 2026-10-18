@@ -14,6 +14,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import ru.despitechernobyl.mc.client.sound.UiSounds;
 import ru.despitechernobyl.mc.client.stamina.ClientStaminaState;
 import ru.despitechernobyl.mc.client.ui.GuiCanvasScreen;
+import ru.despitechernobyl.mc.client.ui.SmoothScroll;
 import ru.despitechernobyl.mc.client.ui.UiFont;
 import ru.despitechernobyl.mc.sound.ModSounds;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -106,7 +107,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
     }
 
     // --- прокрутка сетки
-    private int scroll;
+    private final SmoothScroll scroll = new SmoothScroll();
 
     // --- что игрок «держит» в руке (предмет остаётся на месте до ответа сервера)
     private boolean holding;
@@ -174,7 +175,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         if (dx >= GRID_X && dy >= GRID_Y && dx < GRID_X + viewW && dy < GRID_Y + VISIBLE_ROWS * STEP) {
             hitType = HIT_GRID;
             hitX = (int) ((dx - GRID_X) / STEP);
-            hitY = (int) ((dy - GRID_Y) / STEP) + scroll;
+            hitY = (int) Math.floor((dy - GRID_Y) / STEP + scroll.offset());
             return;
         }
         for (SlotView s : SLOTS) {
@@ -220,7 +221,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
-            scroll = Math.max(0, Math.min(maxScroll(), scroll + (wheel > 0 ? -1 : 1)));
+            scroll.by(wheel > 0 ? -1 : 1, maxScroll());
         }
     }
 
@@ -330,7 +331,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         updateCanvas();
         PlayerInventory inv = ClientInventoryState.get();
-        scroll = Math.max(0, Math.min(maxScroll(), scroll));
+        scroll.tick(maxScroll());
         double dmx = toDesignX(mouseX);
         double dmy = toDesignY(mouseY);
         updateHit(dmx, dmy);
@@ -480,23 +481,23 @@ public class GuiGridInventory extends GuiCanvasScreen {
         int viewW = grid.getWidth() * STEP - (STEP - CELL);
         int viewH = VISIBLE_ROWS * STEP - (STEP - CELL);
         scissor(GRID_X, GRID_Y, GRID_X + viewW, GRID_Y + viewH);
+        int shift = scroll.pixels(STEP); // на сколько пикселей сетка уже прокручена
         for (int cx = 0; cx < grid.getWidth(); cx++) {
-            for (int row = 0; row < VISIBLE_ROWS; row++) {
+            for (int row = shift / STEP; row <= shift / STEP + VISIBLE_ROWS && row < grid.getHeight(); row++) {
                 int x = GRID_X + cx * STEP;
-                int y = GRID_Y + row * STEP;
+                int y = GRID_Y + row * STEP - shift;
                 box(x, y, x + CELL, y + CELL, C_CELL, C_CELL_EDGE);
             }
         }
         for (PlacedItem item : grid.items()) {
-            int vy = item.getY() - scroll;
-            if (vy + item.getHeight() <= 0 || vy >= VISIBLE_ROWS) {
+            int y = GRID_Y + item.getY() * STEP - shift;
+            if (y + item.getHeight() * STEP <= GRID_Y || y >= GRID_Y + VISIBLE_ROWS * STEP) {
                 continue;
             }
             int x = GRID_X + item.getX() * STEP;
-            int y = GRID_Y + vy * STEP;
             int w = item.getWidth() * STEP - (STEP - CELL);
             int h = item.getHeight() * STEP - (STEP - CELL);
-            box(x, y, x + w, y + h, 0xFF222222, C_CELL_EDGE);
+            drawItemCell(item.getSpec(), x, y, w, h);
             boolean dim = holding && heldFromGrid && item.getX() == heldX && item.getY() == heldY;
             drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
             boolean hovered = hitType == HIT_GRID && !holding && grid.itemAt(hitX, hitY) == item;
@@ -519,7 +520,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         int length = VISIBLE_ROWS * STEP - (STEP - CELL);
         drawRect(x, top, x + 4, top + length, 0xFF222222);
         int thumb = Math.max(24, length * VISIBLE_ROWS / grid.getHeight());
-        int thumbY = top + (length - thumb) * scroll / max;
+        int thumbY = top + (int) Math.round((length - thumb) * scroll.offset() / max);
         drawRect(x, thumbY, x + 4, thumbY + thumb, 0xFF8A8A8A);
     }
 
@@ -548,9 +549,8 @@ public class GuiGridInventory extends GuiCanvasScreen {
             int tx = hitX - heldOffX;
             int ty = hitY - heldOffY;
             boolean ok = heldFromGrid ? previewMove(inv, tx, ty) : inv.getGrid().canPlace(heldSpec, tx, ty, false);
-            int vy = ty - scroll;
             int x = GRID_X + tx * STEP;
-            int y = GRID_Y + vy * STEP;
+            int y = GRID_Y + ty * STEP - scroll.pixels(STEP);
             int w = heldSpec.getWidth() * STEP - (STEP - CELL);
             int h = heldSpec.getHeight() * STEP - (STEP - CELL);
             int viewW = inv.getGrid().getWidth() * STEP - (STEP - CELL);
