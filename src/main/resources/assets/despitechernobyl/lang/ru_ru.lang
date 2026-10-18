@@ -103,10 +103,7 @@ ui.despitechernobyl.rad.unit=мЗв/ч
 ui.despitechernobyl.rad.dose=Доза
 ui.despitechernobyl.rad.protection=Защита
 ui.despitechernobyl.hud.ammo_type=ПАТР
-<<<<<<< HEAD
 item.despitechernobyl.ballon.name=Баллон
 item.despitechernobyl.nestab_anom_pribor.name=Нестабильный аномальный прибор
-=======
 ui.despitechernobyl.container.weight=Вес
 ui.despitechernobyl.container.take_all=Взять всё
->>>>>>> 33d33131964653a9c2202ffda27a75f668edccb4
