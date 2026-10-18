@@ -103,3 +103,5 @@ ui.despitechernobyl.rad.unit=мЗв/ч
 ui.despitechernobyl.rad.dose=Доза
 ui.despitechernobyl.rad.protection=Защита
 ui.despitechernobyl.hud.ammo_type=ПАТР
+item.despitechernobyl.ballon.name=Баллон
+item.despitechernobyl.nestab_anom_pribor.name=Нестабильный аномальный прибор

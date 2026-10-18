@@ -146,6 +146,20 @@
       "weight": 1.0,
       "slot": "DEVICE",
       "capacityBonus": 10
+    },
+    {
+      "id": "despitechernobyl:ballon",
+      "width": 2,
+      "height": 2,
+      "maxStack": 1,
+      "weight": 6.0
+    },
+    {
+      "id": "despitechernobyl:nestab_anom_pribor",
+      "width": 1,
+      "height": 1,
+      "maxStack": 5,
+      "weight": 0.3
     }
   ]
 }

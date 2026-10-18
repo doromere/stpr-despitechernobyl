@@ -103,3 +103,5 @@ ui.despitechernobyl.rad.unit=mSv/h
 ui.despitechernobyl.rad.dose=Dose
 ui.despitechernobyl.rad.protection=Protection
 ui.despitechernobyl.hud.ammo_type=AMMO
+item.despitechernobyl.ballon.name=Ballon
+item.despitechernobyl.nestab_anom_pribor.name=nestab_anompribor

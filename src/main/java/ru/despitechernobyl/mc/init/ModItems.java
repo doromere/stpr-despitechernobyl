@@ -43,12 +43,16 @@ public final class ModItems {
     public static final Item MODULE_TITANIUM_MESH = new ItemBase("module_titanium_mesh", Rarity.RARE);
 
     // --- Ваши предметы: сюда скрипт tools/new_item.py добавляет новые строки (строки-маркеры в квадратных скобках не удалять) ---
+    public static final Item BALLON = new ItemBase("ballon", Rarity.UNCOMMON);
+    public static final Item NESTAB_ANOM_PRIBOR = new ItemBase("nestab_anom_pribor", Rarity.UNCOMMON);
     // [new_item.py:fields]
 
     private static final Item[] ALL = {
             BANDAGE, CANNED_FOOD, SCRAP_METAL, MEDKIT, ANTI_RAD, GAS_MASK_FILTER, MICROCHIP, CLASSIFIED_DOCUMENTS,
             SUIT_STALKER, SUIT_HAZMAT, BACKPACK_SMALL, BACKPACK_LARGE, ARTIFACT_CONTAINER, NVG_PN14, DETECTOR_ECHO,
             MODULE_RAD_PLATE, MODULE_TITANIUM_MESH,
+            BALLON,
+            NESTAB_ANOM_PRIBOR,
             // [new_item.py:all]
     };
 
