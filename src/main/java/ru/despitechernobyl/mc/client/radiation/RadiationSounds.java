@@ -121,7 +121,7 @@ public final class RadiationSounds {
             RadiationReadout r = RadiationReadout.compute(PlayerRadiation.SETTINGS, 0, 0.0, dose, rating);
             clip = RadiationAmbience.clipFor(r.getTone());
             target = RadiationAmbience.reminderVolume(r.getTone(), reminderTicks * TICK_SECONDS);
-            rise = 0.15;
+            rise = 0.22;
             fall = 0.40;
             reminderTicks++;
         } else {
