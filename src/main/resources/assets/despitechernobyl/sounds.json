@@ -20,19 +20,19 @@
   "rad_level_up": {
     "category": "player",
     "sounds": [
-      "despitechernobyl:rad_level_up__ph1"
+      "despitechernobyl:rad_level_up"
     ]
   },
   "ui_open": {
     "category": "master",
     "sounds": [
-      "despitechernobyl:ui_open__ph1"
+      "despitechernobyl:ui_open"
     ]
   },
   "ui_close": {
     "category": "master",
     "sounds": [
-      "despitechernobyl:ui_close__ph1"
+      "despitechernobyl:ui_close"
     ]
   },
   "item_pickup": {
@@ -44,7 +44,7 @@
   "item_move": {
     "category": "master",
     "sounds": [
-      "despitechernobyl:item_move__ph1"
+      "despitechernobyl:item_move"
     ]
   },
   "item_equip": {

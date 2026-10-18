@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from sound_events import EVENTS, LOOPS  # noqa: E402
+from sound_events import EVENTS, LOOPS, GAIN_DB  # noqa: E402
 
 SRC = "art/audio"
 DST = "src/main/resources/assets/despitechernobyl/sounds"
@@ -33,6 +33,15 @@ def event_of(stem):
         return base
     m = re.match(r"^(.*?)(?:_\d+)?$", base)
     return m.group(1)
+
+
+def audio_filter(event):
+    """Обрезка тишины в начале и, если задано в GAIN_DB, усиление с ограничителем (чтобы не было перегруза)."""
+    f = "silenceremove=start_periods=1:start_threshold=-55dB"
+    gain = GAIN_DB.get(event, 0.0)
+    if gain:
+        f += ",volume=%gdB,alimiter=limit=0.97" % gain
+    return f
 
 
 def make_loop(src, out, mono, fade_seconds=0.15, tail_floor_db=-50.0):
@@ -92,10 +101,12 @@ def convert():
             done.append(stem)
             continue
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vn",
-               "-af", "silenceremove=start_periods=1:start_threshold=-55dB",
-               "-ac", "1" if mono else "2", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "5", out]
+               "-af", audio_filter(event),
+               "-ar", "44100", "-c:a", "libvorbis", "-q:a", "5", out]
+        if mono:
+            cmd[cmd.index("-ar"):cmd.index("-ar")] = ["-ac", "1"]  # звуки в мире только моно; остальные оставляем как записаны
         subprocess.run(cmd, check=True)
-        print("OK %s -> %s (%s)" % (name, out, "моно" if mono else "стерео"))
+        print("OK %s -> %s (%s)" % (name, out, "моно" if mono else "как записано"))
         done.append(stem)
     return done
 
