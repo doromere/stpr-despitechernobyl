@@ -43,7 +43,7 @@ public final class PlayerInventory {
                 return equipFromGrid(action.fromX(), action.fromY(), action.kind(), action.slot());
             case UNEQUIP:
                 return unequipToGrid(action.kind(), action.slot());
-            default: // DROP и USE выполняет слой Minecraft (предмет в мире, таймер применения), см. takeStack и consumeOne
+            default: // DROP выполняет слой Minecraft (предмет нужно создать в мире), см. takeStack
                 return false;
         }
     }

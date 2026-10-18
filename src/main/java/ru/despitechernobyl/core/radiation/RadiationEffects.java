@@ -14,7 +14,7 @@ public final class RadiationEffects {
     public static final double FATAL_SHARE = 0.995;
 
     /** Без последствий: доза нулевая. */
-    public static final RadiationEffects NONE = new RadiationEffects(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false);
+    public static final RadiationEffects NONE = new RadiationEffects(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, false, false, false, 0.0);
 
     private final double staminaRegen;
     private final double staminaMax;
@@ -26,9 +26,14 @@ public final class RadiationEffects {
     private final double pulse;
     private final double damagePerSecond;
     private final boolean fatal;
+    private final boolean damageVisible;
+    private final boolean regenBlocked;
+    private final boolean healingBlocked;
+    private final double damageTint;
 
     private RadiationEffects(double staminaRegen, double staminaMax, double sprintSpeed, double noise, double sway,
-                             double vignette, double darkness, double pulse, double damagePerSecond, boolean fatal) {
+                             double vignette, double darkness, double pulse, double damagePerSecond, boolean fatal,
+                             boolean damageVisible, boolean regenBlocked, boolean healingBlocked, double damageTint) {
         this.staminaRegen = staminaRegen;
         this.staminaMax = staminaMax;
         this.sprintSpeed = sprintSpeed;
@@ -39,6 +44,10 @@ public final class RadiationEffects {
         this.pulse = pulse;
         this.damagePerSecond = damagePerSecond;
         this.fatal = fatal;
+        this.damageVisible = damageVisible;
+        this.regenBlocked = regenBlocked;
+        this.healingBlocked = healingBlocked;
+        this.damageTint = damageTint;
     }
 
     /** Эффекты для дозы {@code dose} (в тех же единицах, что и предел в настройках). */
@@ -64,10 +73,30 @@ public final class RadiationEffects {
         double darkness = ramp(share, lethal, 1.0);
         // пульс начинается сразу с 90% и дальше только усиливается
         double pulse = share < lethal ? 0.0 : 0.5 + 0.5 * ramp(share, lethal, 1.0);
-        // смертельная доза (с 90%): здоровье убывает, от 0.25 в секунду на пороге до 1 в секунду у предела; на пределе игрок погибает
-        double damage = share < lethal ? 0.0 : 0.25 + 0.75 * Math.min(1.0, (share - lethal) / (1.0 - lethal));
+        // здоровье убывает с самых малых доз: зелёный уровень едва заметно, жёлтый потихоньку, красный заметно, смертельный быстро.
+        // Узлы: 10% 0.03, 30% 0.10, 60% 0.30, 90% 0.70, 100% 1.20 здоровья в секунду (между ними плавно)
+        double damage = interpolate(share, new double[] {low, medium, high, lethal, 1.0}, new double[] {0.03, 0.10, 0.30, 0.70, 1.20});
         boolean fatal = share >= FATAL_SHARE;
-        return new RadiationEffects(regen, max, sprint, noise, sway, vignette, darkness, pulse, damage, fatal);
+        boolean damageVisible = share >= high; // с красного уровня урон «бьёт» (мигание, звук), ниже здоровье уходит тихо
+        boolean regenBlocked = true; // с первого уровня заражения здоровье само не восстанавливается
+        boolean healingBlocked = share >= lethal; // аптечки и бинты перестают действовать только на смертельной дозе
+        double damageTint = ramp(share, high, 1.0); // красная пульсация экрана на красном уровне
+        return new RadiationEffects(regen, max, sprint, noise, sway, vignette, darkness, pulse, damage, fatal,
+                damageVisible, regenBlocked, healingBlocked, damageTint);
+    }
+
+    /** Значение по ломаной линии через узлы (xs возрастают); за краями берётся крайнее значение. */
+    static double interpolate(double x, double[] xs, double[] ys) {
+        if (x <= xs[0]) {
+            return ys[0];
+        }
+        for (int i = 1; i < xs.length; i++) {
+            if (x <= xs[i]) {
+                double t = (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+                return ys[i - 1] + (ys[i] - ys[i - 1]) * t;
+            }
+        }
+        return ys[ys.length - 1];
     }
 
     /** Плавный переход 0..1 между {@code from} и {@code to} (гладкая ступенька). */
@@ -119,9 +148,17 @@ public final class RadiationEffects {
         return pulse;
     }
 
-    /** Сколько здоровья в секунду отнимает смертельная доза (0, пока доза ниже 90%). Здоровье в единицах Minecraft: 2 единицы это одно сердечко. */
+    /**
+     * Сколько здоровья в секунду отнимает доза (0, пока она ниже 10%). Здоровье в единицах Minecraft: 2 единицы это одно сердечко.
+     * От 0.03 в секунду на зелёном уровне (около 1 единицы за полминуты) до 1.2 у предела.
+     */
     public double getDamagePerSecond() {
         return damagePerSecond;
+    }
+
+    /** Заметен ли урон: с красного уровня он «бьёт» (мигание, звук), ниже здоровье уходит тихо. */
+    public boolean isDamageVisible() {
+        return damageVisible;
     }
 
     /** Доза дошла до предела (от 99.5%, на экране 100%): игрок погибает. */
@@ -129,9 +166,19 @@ public final class RadiationEffects {
         return fatal;
     }
 
-    /** Мешает ли доза естественному восстановлению здоровья: да, с порога смертельной дозы. */
+    /** Мешает ли заражение естественному восстановлению здоровья: да, с первого уровня (10%). */
+    public boolean blocksNaturalRegen() {
+        return regenBlocked;
+    }
+
+    /** Не действуют ли аптечки и бинты: да, на смертельной дозе (с 90%): сначала нужен антирад. */
     public boolean blocksHealing() {
-        return damagePerSecond > 0.0;
+        return healingBlocked;
+    }
+
+    /** Сила красной пульсации экрана, 0..1 (с красного уровня). */
+    public double getDamageTint() {
+        return damageTint;
     }
 
     /** Ударов в минуту: 70 на пороге, до 125 на пределе. */

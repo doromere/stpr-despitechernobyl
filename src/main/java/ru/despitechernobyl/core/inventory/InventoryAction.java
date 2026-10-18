@@ -10,7 +10,7 @@ import java.io.IOException;
  */
 public final class InventoryAction {
 
-    public enum Type { MOVE, EQUIP, UNEQUIP, DROP, USE }
+    public enum Type { MOVE, EQUIP, UNEQUIP, DROP }
 
     private final Type type;
     private final int a;
@@ -48,12 +48,7 @@ public final class InventoryAction {
         return new InventoryAction(Type.DROP, cellX, cellY, 0, 0, null);
     }
 
-    /** Применить предмет из клетки (x, y), например антирад. Саму работу (таймер, эффект) выполняет слой Minecraft. */
-    public static InventoryAction use(int cellX, int cellY) {
-        return new InventoryAction(Type.USE, cellX, cellY, 0, 0, null);
-    }
-
-    /** Для DROP и USE: клетка стопки. */
+    /** Для DROP: клетка стопки. */
     public int getCellX() {
         return a;
     }

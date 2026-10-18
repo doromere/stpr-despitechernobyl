@@ -4,11 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
 import org.junit.Test;
 import ru.despitechernobyl.core.radiation.RadiationSettings;
 import ru.despitechernobyl.core.radiation.RadiationState;
@@ -70,19 +65,5 @@ public class ItemUseTest {
         assertTrue(inv.consumeOne("anti_rad"));
         assertEquals(0, inv.getGrid().totalCount("anti_rad"));
         assertFalse(inv.consumeOne("anti_rad"));
-    }
-
-    @Test
-    public void useActionRoundTripsAndDoesNotChangeInventory() throws IOException {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        InventoryAction.use(3, 4).write(new DataOutputStream(bytes));
-        InventoryAction back = InventoryAction.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
-        assertEquals(InventoryAction.Type.USE, back.getType());
-        assertEquals(3, back.getCellX());
-        assertEquals(4, back.getCellY());
-        PlayerInventory inv = new PlayerInventory();
-        inv.getGrid().place(ANTI_RAD, 1, 3, 4, false);
-        assertFalse(inv.apply(back)); // применение выполняет слой Minecraft с таймером
-        assertEquals(1, inv.getGrid().totalCount("anti_rad"));
     }
 }

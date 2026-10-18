@@ -10,10 +10,10 @@
   1. mc/init/ModItems.java                  строка с предметом и запись в списке (по маркерам [new_item.py:...])
   2. models/item/<имя>.json                 модель предмета (плоская картинка)
   3. textures/items/<имя>.png               текстура: ваш файл (--texture) или временная заглушка
-  4. items.json                             размер в клетках, вес, стопка и прочее
-  5. lang/ru_ru.lang и lang/en_us.lang      названия
+  4. items.json                             названия, размер в клетках, вес, стопка и прочее
+  5. названия (--ru, --en) записываются в items.json: файлы lang править не нужно
   6. loot_tables/containers/<ящик>.json     (по желанию, --loot) чтобы предмет выпадал
-Лечащие предметы (--heal), еда (--food) и антирады (--cure) применяются правым кликом в инвентаре, клавишей C и в круговом меню (зажать C).
+Лечащие предметы (--heal), еда (--food) и антирады (--cure) применяются клавишей C (лечение) и в круговом меню (зажать C).
 
 Потом: gradlew build, в игре /dc inv give <имя>. Свою текстуру можно положить позже на то же место, скрипт повторно запускать не нужно.
 Параметр --dry-run показывает, что будет сделано, и ничего не меняет.
@@ -63,6 +63,7 @@ def parse_args():
     p.add_argument("--cure", type=float, help="если предмет лечит радиацию: на сколько единиц дозы снижает (как антирад)")
     p.add_argument("--heal", type=float, help="если предмет лечит здоровье (бинт, аптечка): сколько восстанавливает (20 это всё здоровье, 2 одно сердечко)")
     p.add_argument("--food", type=float, help="если предмет еда: на сколько единиц сытости (всего 20); насыщение берётся 0.6")
+    p.add_argument("--personal", choices=("yes", "no"), help="остаётся ли при смерти: yes остаётся (квестовые вещи), no теряется; без параметра надеваемое остаётся, остальное теряется")
     p.add_argument("--use-seconds", type=float, default=2.0, help="сколько секунд длится применение (вместе с --cure, --heal или --food), по умолчанию 2")
     p.add_argument("--loot", default="", help="в какие ящики добавить и с каким весом, например wooden_crate=10,metal_locker=5")
     p.add_argument("--dry-run", action="store_true", help="только показать, что будет сделано")
@@ -127,7 +128,7 @@ def plan(args):
     if any(e.get("id") == full_id for e in data["items"]):
         raise Problem("Предмет %s уже есть в items.json" % full_id)
     w, h = (int(x) for x in args.size.lower().split("x"))
-    entry = {"id": full_id, "width": w, "height": h, "maxStack": args.stack, "weight": args.weight}
+    entry = {"id": full_id, "nameRu": args.ru, "nameEn": args.en, "width": w, "height": h, "maxStack": args.stack, "weight": args.weight}
     if args.slot:
         entry["slot"] = args.slot
     if args.protection:
@@ -143,19 +144,14 @@ def plan(args):
     if args.food:
         entry["foodHunger"] = args.food
         entry["foodSaturation"] = 0.6
+    if args.personal:
+        entry["personal"] = args.personal == "yes"
     if args.cure or args.heal or args.food:
         entry["useSeconds"] = args.use_seconds
     data["items"].append(entry)
     files[items_path] = json.dumps(data, indent=2, ensure_ascii=False) + ("\n" if raw.endswith("\n") else "")
 
-    # 5. названия
-    for lang, name in (("ru_ru.lang", args.ru), ("en_us.lang", args.en)):
-        path = os.path.join(ASSETS, "lang", lang)
-        text = read(path)
-        key = "item.despitechernobyl.%s.name" % item_id
-        if key + "=" in text:
-            raise Problem("Название %s уже есть в %s" % (key, lang))
-        files[path] = text.rstrip("\n") + "\n%s=%s\n" % (key, name)
+    # 5. названия: пишем в items.json (nameRu/nameEn), файлы lang для нового предмета не нужны
 
     # 6. лут
     for part in [s for s in args.loot.split(",") if s.strip()]:

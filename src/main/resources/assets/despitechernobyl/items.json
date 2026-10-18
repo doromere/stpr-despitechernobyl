@@ -1,5 +1,5 @@
 {
-  "_comment": "Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение, heal: сколько здоровья восстанавливает (20 это всё здоровье, 2 одно сердечко), foodHunger и foodSaturation: сытость (всего 20) и насыщение (применяются правым кликом по предмету в сетке, клавишей C и в круговом меню), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости.",
+  "_comment": "nameRu и nameEn: названия предмета для русского и остальных языков (если не указаны, берётся строка из lang-файла). Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение, heal: сколько здоровья восстанавливает (20 это всё здоровье, 2 одно сердечко), foodHunger и foodSaturation: сытость (всего 20) и насыщение (применяются клавишей C (лечение) и в круговом меню (зажать C)), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости.",
   "items": [
     {
       "id": "despitechernobyl:bandage",
@@ -64,7 +64,8 @@
       "width": 2,
       "height": 1,
       "maxStack": 1,
-      "weight": 0.1
+      "weight": 0.1,
+      "personal": true
     },
     {
       "id": "despitechernobyl:suit_stalker",
@@ -79,7 +80,11 @@
     },
     {
       "id": "despitechernobyl:suit_hazmat",
+<<<<<<< HEAD
       "width": 4,
+=======
+      "width": 3,
+>>>>>>> 67dd633b50ad1d2db68f38cb246fc71c8b67a5e5
       "height": 4,
       "maxStack": 1,
       "weight": 8.0,

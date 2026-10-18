@@ -110,13 +110,37 @@ public class RadiationEffectsTest {
     }
 
     @Test
-    public void lethalDoseDamagesHealthAndPreventsHealing() {
-        assertEquals(0.0, at(89.0).getDamagePerSecond(), 1e-9);
+    public void healthDrainsFromTheFirstLevelAndGrowsWithTheDose() {
+        assertEquals(0.0, at(9.9).getDamagePerSecond(), 1e-9); // ниже 10% здоровью ничего не мешает
+        assertEquals(0.03, at(10.0).getDamagePerSecond(), 1e-9); // зелёный: едва заметно (единица за полминуты)
+        assertEquals(0.10, at(30.0).getDamagePerSecond(), 1e-9); // жёлтый: потихоньку (единица за 10 секунд)
+        assertEquals(0.30, at(60.0).getDamagePerSecond(), 1e-9); // красный: заметно
+        assertEquals(0.70, at(90.0).getDamagePerSecond(), 1e-9);
+        assertEquals(1.20, at(100.0).getDamagePerSecond(), 1e-9);
+        double prev = 0.0;
+        for (double dose = 0.0; dose <= 100.0; dose += 0.5) {
+            double d = at(dose).getDamagePerSecond();
+            assertTrue("урон не убывает с дозой: " + dose, d >= prev - 1e-12);
+            prev = d;
+        }
+    }
+
+    @Test
+    public void damageIsQuietUntilRedAndRegenStopsFromTheFirstLevel() {
+        assertFalse(at(9.0).blocksNaturalRegen());
+        assertTrue(at(10.0).blocksNaturalRegen());
+        assertFalse(at(25.0).isDamageVisible()); // зелёный: тихо
+        assertFalse(at(45.0).isDamageVisible()); // жёлтый: тихо
+        assertTrue(at(60.0).isDamageVisible()); // красный: бьёт
+        assertEquals(0.0, at(59.0).getDamageTint(), 1e-9);
+        assertTrue(at(75.0).getDamageTint() > 0.0);
+        assertEquals(1.0, at(100.0).getDamageTint(), 1e-9);
+    }
+
+    @Test
+    public void healingItemsStopWorkingOnlyOnTheLethalDose() {
         assertFalse(at(89.0).blocksHealing());
-        assertEquals(0.25, at(90.0).getDamagePerSecond(), 1e-9);
         assertTrue(at(90.0).blocksHealing());
-        assertTrue(at(95.0).getDamagePerSecond() > at(90.0).getDamagePerSecond());
-        assertEquals(1.0, at(100.0).getDamagePerSecond(), 1e-9);
         assertFalse(at(99.0).isFatal());
         assertTrue(at(99.5).isFatal());
         assertTrue(at(100.0).isFatal());

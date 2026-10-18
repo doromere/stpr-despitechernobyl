@@ -128,6 +128,22 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         text(text, xCenter - w / 2.0F, y, size, color, spacing, bold, maxWidth);
     }
 
+    /**
+     * Рисует текст от левого края {@code left} так, чтобы заглавные буквы и цифры были по центру линии {@code yMiddle}
+     * (для подписей рядом с кнопками и шкалами). Возвращает ширину текста.
+     */
+    protected float textMiddleLeft(String text, float left, float yMiddle, float size, int color, float spacing, boolean bold, float maxWidth) {
+        UiFont f = bold ? UiFont.bold() : UiFont.regular();
+        float sz = size * ts();
+        float w = f.width(text, sz, spacing);
+        if (maxWidth > 0 && w > maxWidth) {
+            sz = Math.max(size * ts() * 0.6F, sz * maxWidth / w);
+            w = f.width(text, sz, spacing);
+        }
+        f.drawMiddle(text, left + w / 2.0F, yMiddle, sz, color, spacing);
+        return w;
+    }
+
     protected String up(String key) {
         return I18n.format(key).toUpperCase(Locale.ROOT);
     }

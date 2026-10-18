@@ -1,0 +1,19 @@
+# Единые переводы строк: в репозитории и у всех на диске LF. Тогда Windows и Linux не спорят, а git не выдаёт
+# предупреждения «LF will be replaced by CRLF». IntelliJ с LF работает нормально.
+* text=auto eol=lf
+
+# скрипты Windows должны оставаться с CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# двоичные файлы git не трогает
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ogg binary
+*.mp3 binary
+*.wav binary
+*.glb binary
+*.jar binary
+*.ttf binary
+*.zip binary
