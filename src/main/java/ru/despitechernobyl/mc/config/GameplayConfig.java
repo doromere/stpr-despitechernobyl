@@ -21,6 +21,10 @@ public class GameplayConfig {
     @Config.Comment("Лучевая болезнь: урон от смертельной дозы.")
     public static final Radiation radiation = new Radiation();
 
+    @Config.Name("death")
+    @Config.Comment("Что теряется при смерти: расходуемые предметы из сетки (аптечки, еда, лут). Личные (надетое, броня, оружие, пометка personal в items.json) остаются.")
+    public static final Death death = new Death();
+
     public static class Stamina {
 
         @Config.Comment("Сколько выносливости тратит бег за секунду. При 12 с полного запаса (100) хватает примерно на 8 секунд. Больше число, быстрее устаёшь.")
@@ -52,5 +56,14 @@ public class GameplayConfig {
 
         @Config.Comment("Погибает ли игрок, когда доза дошла до предела (на экране 100%).")
         public boolean deathAtMaxDose = true;
+    }
+
+    public static class Death {
+
+        @Config.Comment("Включено ли правило. false: при смерти остаётся всё (удобно для проверок и отладки). Правило игры keepInventory тоже сохраняет всё.")
+        public boolean lossEnabled = true;
+
+        @Config.Comment("true: потерянные предметы падают на землю там, где умер игрок (можно вернуться и забрать, или это добыча для других). false: пропадают бесследно.")
+        public boolean dropLostItems = true;
     }
 }

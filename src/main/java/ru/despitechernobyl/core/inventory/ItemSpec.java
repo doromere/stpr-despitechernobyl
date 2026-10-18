@@ -21,6 +21,7 @@ public final class ItemSpec {
     private final double capacityBonus; // для рюкзаков: прибавка к переносимому весу
     private final double staminaBonus; // для рюкзаков: прибавка к выносливости
     private final Map<HazardType, Double> protection; // рейтинги защиты (костюм, модули)
+    private final Boolean personal; // null: решает вид предмета (надеваемое личное, остальное расходуется); true/false: задано явно в items.json
     private final UseProfile use; // что делает применение (антирад, бинт, аптечка, еда) и сколько секунд длится (под эту длину потом делается анимация)
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable) {
@@ -28,12 +29,12 @@ public final class ItemSpec {
     }
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind) {
-        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap(), UseProfile.NONE);
+        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap(), UseProfile.NONE, null);
     }
 
     private ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind,
                      double capacityBonus, double staminaBonus, Map<HazardType, Double> protection,
-                     UseProfile use) {
+                     UseProfile use, Boolean personal) {
         if (id == null || id.isEmpty()) {
             throw new IllegalArgumentException("item id must not be empty");
         }
@@ -57,6 +58,7 @@ public final class ItemSpec {
             throw new IllegalArgumentException("bad bonus: " + id);
         }
         this.use = use == null ? UseProfile.NONE : use;
+        this.personal = personal;
         this.slotKind = slotKind;
         this.capacityBonus = capacityBonus;
         this.staminaBonus = staminaBonus;
@@ -73,7 +75,7 @@ public final class ItemSpec {
 
     /** Копия с бонусами рюкзака: прибавка к вместимости (вес) и к выносливости. */
     public ItemSpec withBonuses(double capacityBonus, double staminaBonus) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal);
     }
 
     /** Копия с рейтингом защиты от опасности (100 закрывает уровень 1, 200 уровни 1 и 2 и т.д.). */
@@ -81,7 +83,7 @@ public final class ItemSpec {
         EnumMap<HazardType, Double> next = new EnumMap<>(HazardType.class);
         next.putAll(protection);
         next.put(type, rating);
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next, use);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next, use, personal);
     }
 
     /** Копия, которую можно применить (антирад): одно применение снижает дозу на {@code radiationCure} и длится {@code useSeconds}. */
@@ -91,7 +93,20 @@ public final class ItemSpec {
 
     /** Копия с полным описанием применения (лечение радиации, здоровья, еда и время). */
     public ItemSpec withUse(UseProfile profile) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, profile);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, profile, personal);
+    }
+
+    /** Копия с явной пометкой «личный» (остаётся при смерти) или «расходуемый» (теряется). */
+    public ItemSpec withPersonal(boolean personal) {
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal);
+    }
+
+    /**
+     * Остаётся ли предмет у игрока при смерти. Если в items.json не задано явно: надеваемые вещи (броня, оружие, приборы, рюкзаки)
+     * личные, всё остальное (лечение, еда, лут, патроны) расходуемое.
+     */
+    public boolean isPersonal() {
+        return personal != null ? personal : slotKind != null;
     }
 
     /** Можно ли применять предмет из сетки (правый клик, быстрые слоты). */

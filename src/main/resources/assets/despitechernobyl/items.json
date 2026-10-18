@@ -64,7 +64,8 @@
       "width": 2,
       "height": 1,
       "maxStack": 1,
-      "weight": 0.1
+      "weight": 0.1,
+      "personal": true
     },
     {
       "id": "despitechernobyl:suit_stalker",
@@ -78,7 +79,7 @@
       }
     },
     {
-      "id": "despitechernobyl:PS C:\\Users\\sourskl\\stpr-despitechernobyl> git pull --no-rebase --no-edit origin claude/ecstatic-rubin-vxwvit\nFrom https://github.com/doromere/stpr-despitechernobyl\n * branch            claude/ecstatic-rubin-vxwvit -> FETCH_HEAD\nAuto-merging src/main/resources/assets/despitechernobyl/lang/en_us.lang\nCONFLICT (content): Merge conflict in src/main/resources/assets/despitechernobyl/lang/en_us.lang\nAuto-merging src/main/resources/assets/despitechernobyl/lang/ru_ru.lang\nCONFLICT (content): Merge conflict in src/main/resources/assets/despitechernobyl/lang/ru_ru.lang\nAutomatic merge failed; fix conflicts and then commit the result",
+      "id": "despitechernobyl:suit_hazmat",
       "width": 3,
       "height": 4,
       "maxStack": 1,

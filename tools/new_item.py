@@ -63,6 +63,7 @@ def parse_args():
     p.add_argument("--cure", type=float, help="если предмет лечит радиацию: на сколько единиц дозы снижает (как антирад)")
     p.add_argument("--heal", type=float, help="если предмет лечит здоровье (бинт, аптечка): сколько восстанавливает (20 это всё здоровье, 2 одно сердечко)")
     p.add_argument("--food", type=float, help="если предмет еда: на сколько единиц сытости (всего 20); насыщение берётся 0.6")
+    p.add_argument("--personal", choices=("yes", "no"), help="остаётся ли при смерти: yes остаётся (квестовые вещи), no теряется; без параметра надеваемое остаётся, остальное теряется")
     p.add_argument("--use-seconds", type=float, default=2.0, help="сколько секунд длится применение (вместе с --cure, --heal или --food), по умолчанию 2")
     p.add_argument("--loot", default="", help="в какие ящики добавить и с каким весом, например wooden_crate=10,metal_locker=5")
     p.add_argument("--dry-run", action="store_true", help="только показать, что будет сделано")
@@ -143,6 +144,8 @@ def plan(args):
     if args.food:
         entry["foodHunger"] = args.food
         entry["foodSaturation"] = 0.6
+    if args.personal:
+        entry["personal"] = args.personal == "yes"
     if args.cure or args.heal or args.food:
         entry["useSeconds"] = args.use_seconds
     data["items"].append(entry)
