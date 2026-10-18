@@ -59,7 +59,7 @@ public final class RadiationZoneRenderer {
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
-        GL11.glLineWidth(2.0F);
+        GL11.glLineWidth(3.5F);
         for (TileEntityRadiationZone z : zones) {
             double cx = z.getPos().getX() + 0.5;
             double cy = z.getPos().getY() + 0.5;
@@ -69,8 +69,8 @@ public final class RadiationZoneRenderer {
                 continue;
             }
             float[] c = COLORS[Math.max(0, Math.min(4, z.getLevel() - 1))];
-            sphere(cx, cy, cz, z.getRadius(), c[0], c[1], c[2], 0.85F);
-            sphere(cx, cy, cz, z.getRadius() * 0.5, c[0], c[1], c[2], 0.35F);
+            sphere(cx, cy, cz, z.getRadius(), c[0], c[1], c[2], 1.0F);
+            sphere(cx, cy, cz, z.getRadius() * 0.5, c[0], c[1], c[2], 0.5F);
             box(cx, cy, cz, 0.25, 1.0F, 1.0F, 1.0F, 0.9F);
         }
         GL11.glLineWidth(1.0F);
