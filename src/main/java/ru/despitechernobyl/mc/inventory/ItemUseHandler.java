@@ -33,6 +33,12 @@ public final class ItemUseHandler {
 
     private static final double TICK_SECONDS = 1.0 / 20.0;
     private static final Map<UUID, ItemUse> ACTIVE = new HashMap<>();
+    private static boolean ITEM_HEALING; // сервер однопоточный: пока true, идёт лечение нашим предметом
+
+    /** Идёт ли сейчас лечение нашим предметом (бинт, аптечка), а не естественное восстановление. */
+    public static boolean isItemHealing() {
+        return ITEM_HEALING;
+    }
 
     private ItemUseHandler() {
     }
@@ -99,7 +105,12 @@ public final class ItemUseHandler {
             ItemUse.applyEffect(use.getSpec(), radiation);
         }
         if (profile.getHeal() > 0.0) {
-            player.heal((float) profile.getHeal()); // при смертельной дозе восстановление не работает (RadiationDamageHandler)
+            ITEM_HEALING = true;
+            try {
+                player.heal((float) profile.getHeal()); // при смертельной дозе восстановление не работает (RadiationDamageHandler)
+            } finally {
+                ITEM_HEALING = false;
+            }
         }
         if (profile.getFoodHunger() > 0.0) {
             player.getFoodStats().addStats((int) Math.round(profile.getFoodHunger()), (float) profile.getFoodSaturation());

@@ -29,6 +29,11 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public String language() {
+        return net.minecraft.client.Minecraft.getMinecraft().gameSettings.language;
+    }
+
+    @Override
     public void init(FMLInitializationEvent event) {
         super.init(event);
         // Клавиши регистрируются при загрузке мода, до чтения настроек управления игрока.

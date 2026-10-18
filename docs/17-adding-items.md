@@ -17,7 +17,7 @@
 | Модель | `assets/despitechernobyl/models/item/<имя>.json` | Как предмет выглядит в руке и на земле (плоская картинка из текстуры) |
 | Текстура | `assets/despitechernobyl/textures/items/<имя>.png` | Сама картинка предмета |
 | Иконка (необязательно) | `assets/despitechernobyl/textures/gui/icons/<имя>.png` | Гладкая картинка для экрана инвентаря |
-| Название | `assets/despitechernobyl/lang/ru_ru.lang` и `en_us.lang` | Как предмет называется для игрока |
+| Название | поля `nameRu` и `nameEn` в `items.json` (для старых предметов строки в `lang/ru_ru.lang` и `en_us.lang`) | Как предмет называется для игрока |
 | Лут (необязательно) | `assets/despitechernobyl/loot_tables/containers/<ящик>.json` | В каких ящиках и как часто он встречается |
 
 `<имя>` везде одно и то же: маленькие латинские буквы, цифры и `_`, например `battery` или `gas_mask_filter`. Пробелов и заглавных букв нет. Это «внутреннее имя» предмета, игрок его не видит (он видит название из `.lang`).
@@ -208,11 +208,10 @@ python tools/item_texture.py ballon C:\art\bidon_text.png
    { "parent": "item/generated", "textures": { "layer0": "despitechernobyl:items/battery" } }
    ```
 3. **Текстура** `textures/items/battery.png`.
-4. **Название** в `ru_ru.lang` и `en_us.lang`:
-   `item.despitechernobyl.battery.name=Батарейка`
+4. **Название**: в записи `items.json` поля `"nameRu": "Батарейка"` и `"nameEn": "Battery"` (см. следующий пункт). Если полей нет, игра берёт строку `item.despitechernobyl.battery.name=Батарейка` из `ru_ru.lang` и `en_us.lang` (так сделаны старые предметы).
 5. **items.json**: запись в списке `items`, **запятая между записями, после последней нет**:
    ```json
-   { "id": "despitechernobyl:battery", "width": 1, "height": 1, "maxStack": 8, "weight": 0.3 }
+   { "id": "despitechernobyl:battery", "nameRu": "Батарейка", "nameEn": "Battery", "width": 1, "height": 1, "maxStack": 8, "weight": 0.3 }
    ```
 6. (По желанию) лут из раздела 6.
 
@@ -223,6 +222,7 @@ python tools/item_texture.py ballon C:\art\bidon_text.png
 | Поле | Значение |
 |---|---|
 | `id` | `despitechernobyl:<имя>` |
+| `nameRu`, `nameEn` | название предмета для русского и остальных языков |
 | `width`, `height` | размер в клетках (минимум 1) |
 | `maxStack` | штук в одной стопке |
 | `weight` | вес одной штуки, кг |
@@ -247,7 +247,7 @@ python tools/item_texture.py ballon C:\art\bidon_text.png
 | Что видите | Причина | Что делать |
 |---|---|---|
 | Фиолетово-чёрная клетка | Нет текстуры или её имя не совпадает с моделью | Проверьте, что файл лежит в `textures/items/<имя>.png` и имя без ошибок |
-| Вместо названия строка `item.despitechernobyl.battery.name` | Нет строки в `ru_ru.lang`/`en_us.lang` | Добавьте строку (см. раздел 7). Игра берёт язык из настроек, поэтому проверьте оба файла |
+| Вместо названия строка `item.despitechernobyl.battery.name` | У предмета нет `nameRu`/`nameEn` в `items.json` и нет строки в `lang` | Добавьте поля `nameRu` и `nameEn` в запись предмета |
 | Предмет есть, но 1×1 и вес 0 | Нет записи в `items.json` или в ней опечатка | Откройте `run\logs\latest.log` и найдите `items.json: bad entry skipped` |
 | Вся игра грузится с размером 1×1 у всех предметов | В `items.json` синтаксическая ошибка (лишняя или пропущенная запятая, скобка) | Проверьте файл: `python -m json.tool src/main/resources/assets/despitechernobyl/items.json` покажет строку ошибки |
 | `Нет такого предмета` при `/dc inv give` | Предмет не зарегистрирован или игра не перезапущена после изменения кода | Выполните `gradlew build` и перезапустите игру |

@@ -368,11 +368,12 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         drawScrollbar(grid, scrollChest, 904, chestVisibleRows());
 
         // вес содержимого
+        // подпись, число и единица стоят на одной линии с центром кнопки справа (y = 788), размеры как на макете
         float x = CHEST_X;
-        x += text(up("ui.despitechernobyl.container.weight"), x, 783, 12, C_LABEL, 2.0F, false, 0.0F) + 12;
+        x += textMiddleLeft(up("ui.despitechernobyl.container.weight"), x, 788, 10, C_LABEL, 2.0F, false, 0.0F) + 10;
         String value = String.format(Locale.ROOT, "%.1f", grid.totalWeight());
-        x += text(value, x, 779, 18, C_TEXT, 0.0F, false, 0.0F) + 8;
-        text(up("ui.despitechernobyl.kg"), x, 783, 12, C_LABEL, 2.0F, false, 0.0F);
+        x += textMiddleLeft(value, x, 788, 14, C_TEXT, 0.0F, false, 0.0F) + 8;
+        textMiddleLeft(up("ui.despitechernobyl.kg"), x, 788, 10, C_LABEL, 2.0F, false, 0.0F);
 
         drawButton();
     }
@@ -380,9 +381,13 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private void drawButton() {
         boolean hover = hitType == HIT_BUTTON;
         box(BUTTON[0], BUTTON[1], BUTTON[2], BUTTON[3], hover ? 0xFF262626 : 0xFF1E1E1E, hover ? 0xFF8A8A8A : 0xFF4A4A4A);
-        text(up("ui.despitechernobyl.container.take_all"), BUTTON[0] + 19, 778, 13, hover ? C_TEXT : 0xFFB8B8B8, 3.0F, false, 88.0F);
-        box(BUTTON[2] - 37, 779, BUTTON[2] - 19, 797, 0xFF1E1E1E, 0xFF5A5A5A);
-        UiFont.bold().drawMiddle("R", BUTTON[2] - 28, 788, 12 * ts(), C_TEXT, 0.0F);
+        // надпись слева по центру кнопки, справа маленькая «клавиша» R (как на макете: тонкая рамка, серая буква)
+        int midY = (BUTTON[1] + BUTTON[3]) / 2;
+        textMiddleLeft(up("ui.despitechernobyl.container.take_all"), BUTTON[0] + 19, midY, 10.5F, hover ? C_TEXT : 0xFFB8B8B8, 3.0F, false, BUTTON[2] - 19 - 18 - 10 - (BUTTON[0] + 19));
+        int badge = 18;
+        int bx = BUTTON[2] - 19 - badge;
+        box(bx, midY - badge / 2, bx + badge, midY + badge / 2, 0xFF1E1E1E, 0xFF4A4A4A);
+        UiFont.regular().drawMiddle("R", bx + badge / 2.0F, midY, 10 * ts(), 0xFF8A8A8A, 0.0F);
     }
 
     private void drawPackPanel() {

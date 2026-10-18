@@ -26,7 +26,7 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 
 /**
  * Лучевая болезнь на экране: серый анимированный «белый шум» как у телевизора (с 10%, чем больше доза, тем он плотнее),
- * покачивание картинки (с 30%), виньетка (с 60%), затемнение и пульс (с 90%).
+ * покачивание картинки (с 30%), виньетка и красная пульсация экрана (с 60%), затемнение и пульс (с 90%).
  * Что и когда включается решает ядро ({@link RadiationEffects}); здесь только рисование, покачивание камеры и звук пульса.
  * Шум это одна бесшовная серая плитка (textures/gui/radiation_fx/noise.png): 20 раз в секунду её случайно сдвигают и переворачивают,
  * поэтому зерно «бежит», а не стоит на месте. Зерно мельче пикселя Minecraft, на пиксельный экран не похоже.
@@ -155,7 +155,7 @@ public final class RadiationEffectsRenderer {
             return;
         }
         RadiationEffects e = effects;
-        if (e.getVignette() <= 0.0 && e.getDarkness() <= 0.0 && e.getNoise() <= 0.0) {
+        if (e.getVignette() <= 0.0 && e.getDarkness() <= 0.0 && e.getNoise() <= 0.0 && e.getDamageTint() <= 0.0) {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
@@ -170,6 +170,17 @@ public final class RadiationEffectsRenderer {
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
 
+        // красный уровень: экран слабо пульсирует красным, чем выше доза, тем сильнее и чаще («персонаж умирает»)
+        double tint = e.getDamageTint();
+        if (tint > 0.0) {
+            double wave = 0.5 + 0.5 * Math.sin(clock * Math.PI * 2.0 * (0.5 + 1.2 * tint));
+            int alphaByte = (int) Math.round(Math.min(1.0, tint * 0.22 * (0.35 + 0.65 * wave)) * 255.0);
+            if (alphaByte > 0) {
+                Gui.drawRect(0, 0, w, h, (alphaByte << 24) | 0xB01010);
+                GlStateManager.enableBlend();
+                GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+            }
+        }
         double dark = e.getDarkness() * (0.55 + 0.14 * beat);
         if (dark > 0.002) {
             Gui.drawRect(0, 0, w, h, ((int) Math.round(Math.min(1.0, dark) * 255.0) << 24));
