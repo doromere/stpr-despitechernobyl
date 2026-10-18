@@ -18,6 +18,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.relauncher.Side;
 import ru.despitechernobyl.mc.client.item.ClientItemUse;
 import ru.despitechernobyl.mc.client.sound.UiSounds;
+import ru.despitechernobyl.mc.client.stamina.ClientStaminaState;
 import ru.despitechernobyl.mc.client.ui.UiFont;
 import ru.despitechernobyl.mc.sound.ModSounds;
 import ru.despitechernobyl.mc.config.ModConfig;
@@ -622,7 +623,7 @@ public class GuiGridInventory extends GuiScreen {
         String name = item == null ? "" : item.getItemStackDisplayName(new ItemStack(item));
         int x0 = 1005;
         int x1 = 1575;
-        int y = 872;
+        int y = 902;
         text(up("ui.despitechernobyl.using") + ": " + name, x0, y - 26, 13, C_LABEL, 2.0F, false, 0.0F);
         drawRect(x0, y, x1, y + 6, 0xFF2A2A2A);
         drawRect(x0, y, x0 + (int) Math.round((x1 - x0) * ClientItemUse.progress()), y + 6, C_TEXT);
@@ -690,11 +691,13 @@ public class GuiGridInventory extends GuiScreen {
 
         ItemSpec pack = inv.getLoadout().get(SlotKind.BACKPACK, 0);
         if (pack != null && pack.getSlotKind() == SlotKind.BACKPACK) {
-            double stamina = inv.carryProfile().getMaxStamina();
+            double staminaCap = inv.carryProfile().getMaxStamina();
+            double stamina = ClientStaminaState.isKnown() ? Math.min(staminaCap, ClientStaminaState.getValue()) : staminaCap;
             text(up("ui.despitechernobyl.stamina"), x0, 846, 13, C_LABEL, 2.0F, false, 0.0F);
-            String st = String.format(Locale.ROOT, "%.0f / %.0f", stamina, stamina);
+            String st = String.format(Locale.ROOT, "%.0f / %.0f", stamina, staminaCap);
             textRight(st, x1, 845, 14, C_TEXT, 0.0F, false);
-            drawRect(x0, 872, x1, 875, C_TEXT);
+            drawRect(x0, 872, x1, 875, 0xFF2A2A2A);
+            drawRect(x0, 872, x0 + (int) Math.round((x1 - x0) * Math.max(0.0, Math.min(1.0, stamina / staminaCap))), 875, C_TEXT);
         }
     }
 
