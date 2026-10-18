@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from sound_events import EVENTS, LOOPS, GAIN_DB  # noqa: E402
+from sound_events import EVENTS, LOOPS, GAIN_DB, PEAK_TARGET_DB  # noqa: E402
 
 SRC = "art/audio"
 DST = "src/main/resources/assets/despitechernobyl/sounds"
@@ -36,13 +36,26 @@ def event_of(stem):
     return m.group(1)
 
 
-def audio_filter(event):
-    """Обрезка тишины в начале и, если задано в GAIN_DB, усиление с ограничителем (чтобы не было перегруза)."""
-    f = "silenceremove=start_periods=1:start_threshold=-55dB"
+def measure_peak_db(src):
+    """Самый громкий момент записи в дБ (через ffmpeg volumedetect)."""
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", src, "-af", "volumedetect", "-f", "null", "-"],
+                         stderr=subprocess.PIPE, universal_newlines=True).stderr
+    m = re.search(r"max_volume:\s*(-?[\d.]+) dB", out)
+    return float(m.group(1)) if m else 0.0
+
+
+def audio_filter(event, src):
+    """Сначала громкость (ручное усиление GAIN_DB или выравнивание пика PEAK_TARGET_DB, с ограничителем от перегруза),
+    потом обрезка тишины в начале. Порядок важен: тихое нарастание в начале не должно считаться тишиной."""
     gain = GAIN_DB.get(event, 0.0)
+    if event in PEAK_TARGET_DB:
+        gain = PEAK_TARGET_DB[event] - measure_peak_db(src)
+    parts = []
     if gain:
-        f += ",volume=%gdB,alimiter=limit=0.97" % gain
-    return f
+        parts.append("volume=%.2fdB" % gain)
+        parts.append("alimiter=limit=0.97")
+    parts.append("silenceremove=start_periods=1:start_threshold=-55dB")
+    return ",".join(parts)
 
 
 def make_loop(src, out, mono, fade_seconds=0.15, tail_floor_db=-50.0):
@@ -109,7 +122,7 @@ def convert():
             done.append(stem)
             continue
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vn",
-               "-af", audio_filter(event),
+               "-af", audio_filter(event, src),
                "-ar", "44100", "-c:a", "libvorbis", "-q:a", "5", out]
         if mono:
             cmd[cmd.index("-ar"):cmd.index("-ar")] = ["-ac", "1"]  # звуки в мире только моно; остальные оставляем как записаны

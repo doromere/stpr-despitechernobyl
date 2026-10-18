@@ -56,13 +56,13 @@
   "item_equip": {
     "category": "master",
     "sounds": [
-      "despitechernobyl:item_equip__ph1"
+      "despitechernobyl:item_equip"
     ]
   },
   "item_unequip": {
     "category": "master",
     "sounds": [
-      "despitechernobyl:item_unequip__ph1"
+      "despitechernobyl:item_unequip"
     ]
   },
   "item_drop": {
