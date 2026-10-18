@@ -50,14 +50,6 @@ public final class ItemUseHandler {
                 player.getFoodStats().getFoodLevel());
     }
 
-    /** Запрос клиента «применить предмет из клетки». Тихо игнорируется, если применять нечего или уже идёт другое применение. */
-    public static void start(EntityPlayerMP player, PlayerInventory inv, int cellX, int cellY) {
-        PlacedItem placed = inv.getGrid().itemAt(cellX, cellY);
-        if (placed != null) {
-            startFor(player, placed.getSpec());
-        }
-    }
-
     /** Начать применение предмета {@code spec} (он должен лежать в рюкзаке). Тихо игнорируется, если нечего лечить или уже идёт другое применение. */
     public static boolean startFor(EntityPlayerMP player, ItemSpec spec) {
         if (ACTIVE.containsKey(player.getUniqueID()) || player.isDead || player.getHealth() <= 0.0F) {

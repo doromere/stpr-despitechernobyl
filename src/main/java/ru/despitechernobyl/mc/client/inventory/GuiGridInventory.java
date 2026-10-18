@@ -11,7 +11,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.relauncher.Side;
-import ru.despitechernobyl.mc.client.item.ClientItemUse;
 import ru.despitechernobyl.mc.client.sound.UiSounds;
 import ru.despitechernobyl.mc.client.stamina.ClientStaminaState;
 import ru.despitechernobyl.mc.client.ui.GuiCanvasScreen;
@@ -196,11 +195,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
         updateCanvas();
         if (mouseButton == 1) {
-            if (holding) {
-                holding = false;
-            } else {
-                useDesign(toDesignX(mouseX), toDesignY(mouseY));
-            }
+            holding = false; // правая кнопка отменяет перенос
             return;
         }
         if (mouseButton != 0) {
@@ -217,18 +212,6 @@ public class GuiGridInventory extends GuiCanvasScreen {
             pickUp();
         } else {
             putDown();
-        }
-    }
-
-    /** Правый клик в координатах макета: применить предмет под курсором (антирад). Сервер сам проверит, можно ли. */
-    public void useDesign(double dx, double dy) {
-        updateHit(dx, dy);
-        if (hitType != HIT_GRID) {
-            return;
-        }
-        PlacedItem item = ClientInventoryState.get().getGrid().itemAt(hitX, hitY);
-        if (item != null && item.getSpec().isUsable()) {
-            ModNetwork.CHANNEL.sendToServer(new PacketInventoryAction(InventoryAction.use(item.getX(), item.getY())));
         }
     }
 
@@ -503,22 +486,6 @@ public class GuiGridInventory extends GuiCanvasScreen {
         endScissor();
         drawScrollbar(grid);
         drawLoad(inv);
-        drawUseProgress();
-    }
-
-    /** Полоска применения предмета (антирад) под шкалой веса: пока идёт таймер сервера, в окне видно, что клик сработал. */
-    private void drawUseProgress() {
-        if (!ClientItemUse.isActive()) {
-            return;
-        }
-        Item item = Item.REGISTRY.getObject(new ResourceLocation(ClientItemUse.getItemId()));
-        String name = item == null ? "" : item.getItemStackDisplayName(new ItemStack(item));
-        int x0 = 1005;
-        int x1 = 1575;
-        // под блоком выносливости (он до y = 875): подпись 882..898 и тонкая полоска 904..908, ниже рамки панели (912)
-        text(up("ui.despitechernobyl.using") + ": " + name, x0, 882, 12, C_LABEL, 2.0F, false, x1 - x0);
-        drawRect(x0, 904, x1, 908, 0xFF2A2A2A);
-        drawRect(x0, 904, x0 + (int) Math.round((x1 - x0) * ClientItemUse.progress()), 908, C_TEXT);
     }
 
     private void drawScrollbar(InventoryGrid grid) {
