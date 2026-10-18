@@ -24,6 +24,7 @@ public final class ModItems {
     public static final Item SCRAP_METAL = new ItemBase("scrap_metal", Rarity.COMMON);
     // --- Необычные ---
     public static final Item MEDKIT = new ItemBase("medkit", Rarity.UNCOMMON);
+    public static final Item ANTI_RAD = new ItemBase("anti_rad", Rarity.UNCOMMON);
     public static final Item GAS_MASK_FILTER = new ItemBase("gas_mask_filter", Rarity.UNCOMMON);
     // --- Редкие ---
     public static final Item MICROCHIP = new ItemBase("microchip", Rarity.RARE);
@@ -42,7 +43,7 @@ public final class ModItems {
     public static final Item MODULE_TITANIUM_MESH = new ItemBase("module_titanium_mesh", Rarity.RARE);
 
     private static final Item[] ALL = {
-            BANDAGE, CANNED_FOOD, SCRAP_METAL, MEDKIT, GAS_MASK_FILTER, MICROCHIP, CLASSIFIED_DOCUMENTS,
+            BANDAGE, CANNED_FOOD, SCRAP_METAL, MEDKIT, ANTI_RAD, GAS_MASK_FILTER, MICROCHIP, CLASSIFIED_DOCUMENTS,
             SUIT_STALKER, SUIT_HAZMAT, BACKPACK_SMALL, BACKPACK_LARGE, ARTIFACT_CONTAINER, NVG_PN14, DETECTOR_ECHO,
             MODULE_RAD_PLATE, MODULE_TITANIUM_MESH
     };

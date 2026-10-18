@@ -306,6 +306,22 @@ def icon_medkit():
     return outline(img)
 
 
+def icon_anti_rad():
+    """Автоинъектор с зелёным раствором."""
+    img = icon()
+    d = ImageDraw.Draw(img)
+    d.rectangle([14, 3, 17, 7], fill=(170, 174, 178, 255), outline=(60, 62, 66, 255))  # поршень
+    d.rectangle([10, 7, 21, 9], fill=(70, 74, 80, 255), outline=(30, 30, 34, 255))
+    grad_rect(img, (11, 10, 20, 24), (200, 232, 210), (120, 190, 140))  # корпус с раствором
+    d.rectangle([11, 10, 20, 24], outline=(50, 70, 56, 255))
+    d.rectangle([12, 16, 19, 23], fill=(70, 214, 96, 255))  # раствор
+    d.line([(13, 11), (13, 22)], fill=(235, 255, 240, 255))  # блик
+    d.rectangle([9, 24, 22, 25], fill=(70, 74, 80, 255), outline=(30, 30, 34, 255))
+    d.line([(15, 26), (15, 29)], fill=(200, 204, 208, 255))  # игла
+    d.line([(16, 26), (16, 29)], fill=(150, 154, 158, 255))
+    return outline(img)
+
+
 def icon_gas_mask_filter():
     img = icon()
     d = ImageDraw.Draw(img)
@@ -463,6 +479,7 @@ def main():
     save(icon_canned_food(), "items", "canned_food")
     save(icon_scrap_metal(), "items", "scrap_metal")
     save(icon_medkit(), "items", "medkit")
+    save(icon_anti_rad(), "items", "anti_rad")
     save(icon_gas_mask_filter(), "items", "gas_mask_filter")
     save(icon_microchip(), "items", "microchip")
     save(icon_classified_documents(), "items", "classified_documents")
@@ -480,4 +497,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if sys.argv[1:] == ["anti_rad"]:  # только новая иконка, остальные файлы (возможно, ваши) не трогаем
+        save(icon_anti_rad(), "items", "anti_rad")
+    else:
+        main()

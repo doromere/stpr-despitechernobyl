@@ -14,6 +14,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import ru.despitechernobyl.core.inventory.InventoryAction;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
+import ru.despitechernobyl.mc.inventory.ItemUseHandler;
 import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
 
 /** Клиент → сервер: «переложи предмет». Сервер проверяет сам и в любом случае отвечает актуальным состоянием. */
@@ -56,6 +57,8 @@ public class PacketInventoryAction implements IMessage {
                 if (inv != null && action != null) {
                     if (action.getType() == InventoryAction.Type.DROP) {
                         dropToWorld(player, inv, action);
+                    } else if (action.getType() == InventoryAction.Type.USE) {
+                        ItemUseHandler.start(player, inv, action.getCellX(), action.getCellY());
                     } else {
                         inv.apply(action);
                     }

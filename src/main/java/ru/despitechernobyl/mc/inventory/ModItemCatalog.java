@@ -65,6 +65,9 @@ public final class ModItemCatalog {
                             false, slot)
                             .withBonuses(o.has("capacityBonus") ? o.get("capacityBonus").getAsDouble() : 0.0,
                                     o.has("staminaBonus") ? o.get("staminaBonus").getAsDouble() : 0.0);
+                    if (o.has("radiationCure")) {
+                        spec = spec.withUse(o.get("radiationCure").getAsDouble(), o.has("useSeconds") ? o.get("useSeconds").getAsDouble() : 2.0);
+                    }
                     if (o.has("protection")) {
                         for (java.util.Map.Entry<String, JsonElement> prot : o.getAsJsonObject("protection").entrySet()) {
                             spec = spec.withProtection(HazardType.valueOf(prot.getKey().toUpperCase()), prot.getValue().getAsDouble());

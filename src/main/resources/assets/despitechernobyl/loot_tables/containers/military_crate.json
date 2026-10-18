@@ -37,6 +37,11 @@
         },
         {
           "type": "item",
+          "name": "despitechernobyl:anti_rad",
+          "weight": 12
+        },
+        {
+          "type": "item",
           "name": "despitechernobyl:gas_mask_filter",
           "weight": 22
         },

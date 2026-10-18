@@ -43,7 +43,7 @@ public final class PlayerInventory {
                 return equipFromGrid(action.fromX(), action.fromY(), action.kind(), action.slot());
             case UNEQUIP:
                 return unequipToGrid(action.kind(), action.slot());
-            default: // DROP выполняет слой Minecraft (нужно создать предмет в мире), см. takeStack
+            default: // DROP и USE выполняет слой Minecraft (предмет в мире, таймер применения), см. takeStack и consumeOne
                 return false;
         }
     }
@@ -56,6 +56,17 @@ public final class PlayerInventory {
         }
         grid.remove(x, y, item.getCount());
         return item;
+    }
+
+    /** Расходует одну штуку предмета {@code id} из первой найденной стопки. false, если такого предмета в сетке нет. */
+    public boolean consumeOne(String id) {
+        for (PlacedItem item : grid.items()) {
+            if (item.getSpec().getId().equals(id)) {
+                grid.remove(item.getX(), item.getY(), 1);
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Надевает предмет из клетки сетки в слот. Надеть можно только одиночный предмет. */

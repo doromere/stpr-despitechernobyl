@@ -1,5 +1,5 @@
 {
-  "_comment": "Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости.",
+  "_comment": "Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение (правый клик по предмету в сетке), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости.",
   "items": [
     {
       "id": "despitechernobyl:bandage",
@@ -21,6 +21,15 @@
       "height": 1,
       "maxStack": 16,
       "weight": 0.5
+    },
+    {
+      "id": "despitechernobyl:anti_rad",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.2,
+      "radiationCure": 30,
+      "useSeconds": 2.0
     },
     {
       "id": "despitechernobyl:medkit",

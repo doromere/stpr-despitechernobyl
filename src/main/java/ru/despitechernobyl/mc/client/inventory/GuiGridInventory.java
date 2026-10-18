@@ -238,7 +238,11 @@ public class GuiGridInventory extends GuiScreen {
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
         updateCanvas();
         if (mouseButton == 1) {
-            holding = false;
+            if (holding) {
+                holding = false;
+            } else {
+                useDesign(toDesignX(mouseX), toDesignY(mouseY));
+            }
             return;
         }
         if (mouseButton != 0) {
@@ -255,6 +259,18 @@ public class GuiGridInventory extends GuiScreen {
             pickUp();
         } else {
             putDown();
+        }
+    }
+
+    /** Правый клик в координатах макета: применить предмет под курсором (антирад). Сервер сам проверит, можно ли. */
+    public void useDesign(double dx, double dy) {
+        updateHit(dx, dy);
+        if (hitType != HIT_GRID) {
+            return;
+        }
+        PlacedItem item = ClientInventoryState.get().getGrid().itemAt(hitX, hitY);
+        if (item != null && item.getSpec().isUsable()) {
+            ModNetwork.CHANNEL.sendToServer(new PacketInventoryAction(InventoryAction.use(item.getX(), item.getY())));
         }
     }
 
@@ -756,6 +772,10 @@ public class GuiGridInventory extends GuiScreen {
                 if (spec.getProtection(t) > 0.0) {
                     lines.add(I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + (int) spec.getProtection(t));
                 }
+            }
+            if (spec.isUsable()) {
+                lines.add(I18n.format("gui.despitechernobyl.inventory.tip.cure", (int) spec.getRadiationCure()));
+                lines.add(I18n.format("gui.despitechernobyl.inventory.tip.use"));
             }
             if (spec.getCapacityBonus() > 0.0) {
                 lines.add(I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()));

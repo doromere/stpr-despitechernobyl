@@ -21,17 +21,20 @@ public final class ItemSpec {
     private final double capacityBonus; // для рюкзаков: прибавка к переносимому весу
     private final double staminaBonus; // для рюкзаков: прибавка к выносливости
     private final Map<HazardType, Double> protection; // рейтинги защиты (костюм, модули)
+    private final double radiationCure; // для антирада: на сколько единиц дозы снижает одно применение (0: не лечит)
+    private final double useSeconds; // сколько секунд длится применение (под эту длину потом делается анимация)
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable) {
         this(id, width, height, maxStack, weight, rotatable, null);
     }
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind) {
-        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap());
+        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap(), 0.0, 0.0);
     }
 
     private ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind,
-                     double capacityBonus, double staminaBonus, Map<HazardType, Double> protection) {
+                     double capacityBonus, double staminaBonus, Map<HazardType, Double> protection,
+                     double radiationCure, double useSeconds) {
         if (id == null || id.isEmpty()) {
             throw new IllegalArgumentException("item id must not be empty");
         }
@@ -54,6 +57,12 @@ public final class ItemSpec {
                 || staminaBonus < 0 || Double.isNaN(staminaBonus) || Double.isInfinite(staminaBonus)) {
             throw new IllegalArgumentException("bad bonus: " + id);
         }
+        if (radiationCure < 0 || Double.isNaN(radiationCure) || Double.isInfinite(radiationCure)
+                || useSeconds < 0 || Double.isNaN(useSeconds) || Double.isInfinite(useSeconds)) {
+            throw new IllegalArgumentException("bad use values: " + id);
+        }
+        this.radiationCure = radiationCure;
+        this.useSeconds = useSeconds;
         this.slotKind = slotKind;
         this.capacityBonus = capacityBonus;
         this.staminaBonus = staminaBonus;
@@ -70,7 +79,7 @@ public final class ItemSpec {
 
     /** Копия с бонусами рюкзака: прибавка к вместимости (вес) и к выносливости. */
     public ItemSpec withBonuses(double capacityBonus, double staminaBonus) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, radiationCure, useSeconds);
     }
 
     /** Копия с рейтингом защиты от опасности (100 закрывает уровень 1, 200 уровни 1 и 2 и т.д.). */
@@ -78,7 +87,26 @@ public final class ItemSpec {
         EnumMap<HazardType, Double> next = new EnumMap<>(HazardType.class);
         next.putAll(protection);
         next.put(type, rating);
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next, radiationCure, useSeconds);
+    }
+
+    /** Копия, которую можно применить (антирад): одно применение снижает дозу на {@code radiationCure} и длится {@code useSeconds}. */
+    public ItemSpec withUse(double radiationCure, double useSeconds) {
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection,
+                radiationCure, useSeconds);
+    }
+
+    /** Можно ли применять предмет из сетки (правый клик). */
+    public boolean isUsable() {
+        return radiationCure > 0.0;
+    }
+
+    public double getRadiationCure() {
+        return radiationCure;
+    }
+
+    public double getUseSeconds() {
+        return useSeconds;
     }
 
     /** Рейтинг защиты этого предмета от опасности (0, если нет). */

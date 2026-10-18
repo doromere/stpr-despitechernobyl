@@ -1,0 +1,46 @@
+package ru.despitechernobyl.core.inventory;
+
+import ru.despitechernobyl.core.radiation.RadiationState;
+
+/**
+ * Применение предмета (антирад): правила «можно ли» и «что произойдёт», плюс таймер, который отсчитывает время применения.
+ * Это правила (ядро): без Minecraft. Время применения берётся из {@link ItemSpec#getUseSeconds()}: когда будет анимация,
+ * её длина должна совпасть с этим числом (items.json, поле useSeconds).
+ */
+public final class ItemUse {
+
+    private final ItemSpec spec;
+    private double elapsed;
+
+    public ItemUse(ItemSpec spec) {
+        this.spec = spec;
+    }
+
+    /** Можно ли начать применение: предмет применяемый, а доза ещё есть что снижать. */
+    public static boolean canStart(ItemSpec spec, RadiationState radiation) {
+        return spec.isUsable() && radiation.getDose() > 0.0;
+    }
+
+    public ItemSpec getSpec() {
+        return spec;
+    }
+
+    /** Проходит время. true, когда применение закончилось (вызывающий должен применить эффект ровно один раз). */
+    public boolean advance(double seconds) {
+        if (seconds > 0.0) {
+            elapsed += seconds;
+        }
+        return elapsed >= spec.getUseSeconds();
+    }
+
+    /** Доля выполненного 0..1 (для полоски на экране). */
+    public double progress() {
+        double total = spec.getUseSeconds();
+        return total <= 0.0 ? 1.0 : Math.min(1.0, elapsed / total);
+    }
+
+    /** Применяет эффект предмета к радиации игрока. Возвращает, на сколько реально снизилась доза. */
+    public static double applyEffect(ItemSpec spec, RadiationState radiation) {
+        return radiation.cure(spec.getRadiationCure());
+    }
+}
