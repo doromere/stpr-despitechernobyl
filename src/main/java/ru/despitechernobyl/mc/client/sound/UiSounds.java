@@ -19,6 +19,10 @@ public final class UiSounds {
         if (v <= 0.0F) {
             return;
         }
+        // событие без звукового файла (его нет в sounds.json) молчит, а не пишет предупреждение в журнал
+        if (Minecraft.getMinecraft().getSoundHandler().getAccessor(sound.getSoundName()) == null) {
+            return;
+        }
         Minecraft.getMinecraft().getSoundHandler().playSound(PositionedSoundRecord.getRecord(sound, pitch, v));
     }
 

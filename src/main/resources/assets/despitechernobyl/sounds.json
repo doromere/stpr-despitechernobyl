@@ -23,12 +23,6 @@
       "despitechernobyl:rad_level_up"
     ]
   },
-  "rad_zone_enter": {
-    "category": "player",
-    "sounds": [
-      "despitechernobyl:rad_zone_enter__ph1"
-    ]
-  },
   "ui_open": {
     "category": "master",
     "sounds": [

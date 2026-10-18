@@ -159,7 +159,7 @@ def build_json():
         own = [f for f in mine if "__ph" not in f]
         chosen = own if own else mine  # свои файлы важнее заглушек
         if not chosen:
-            print("ВНИМАНИЕ: для события %s нет ни одного файла" % event)
+            print("пока без звука (файла нет, в игре тишина): %s" % event)
             continue
         data[event] = {"category": category, "sounds": ["despitechernobyl:" + f for f in chosen]}
     with open(JSON_OUT, "w", encoding="utf-8") as fh:
