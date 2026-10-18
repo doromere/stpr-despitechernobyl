@@ -20,6 +20,7 @@ public final class ModNetwork {
     public static void register() {
         CHANNEL.registerMessage(PacketInventoryAction.Handler.class, PacketInventoryAction.class, 0, Side.SERVER);
         CHANNEL.registerMessage(PacketInventorySync.Handler.class, PacketInventorySync.class, 1, Side.CLIENT);
+        CHANNEL.registerMessage(PacketRadiationZoneEdit.Handler.class, PacketRadiationZoneEdit.class, 2, Side.SERVER);
     }
 
     /** Отправляет игроку актуальное состояние его инвентаря. */

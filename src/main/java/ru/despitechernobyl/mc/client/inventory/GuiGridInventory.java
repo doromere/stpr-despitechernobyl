@@ -599,14 +599,14 @@ public class GuiGridInventory extends GuiScreen {
         double perKg = (x1 - x0) / scaleMax;
         Encumbrance state = inv.encumbrance();
 
-        text(up("ui.despitechernobyl.load"), x0, 772, 13, C_LABEL, 2.0F, false, 0.0F);
+        text(up("ui.despitechernobyl.load"), x0, 756, 13, C_LABEL, 2.0F, false, 0.0F);
         String cap = " / " + String.format(Locale.ROOT, "%.1f", capacity) + " " + up("ui.despitechernobyl.kg");
         float capW = textWidth(cap, 14, 0.0F, false);
-        text(cap, x1 - capW, 777, 14, C_LABEL, 0.0F, false, 0.0F);
+        text(cap, x1 - capW, 758, 14, C_LABEL, 0.0F, false, 0.0F);
         String value = String.format(Locale.ROOT, "%.1f", weight);
         int valueColor = state.getLevel() == Encumbrance.Level.NORMAL ? C_TEXT : C_RED;
-        float valueW = textWidth(value, 28, 0.0F, true);
-        text(value, x1 - capW - valueW - 4, 760, 28, valueColor, 0.0F, true, 0.0F);
+        float valueW = textWidth(value, 19, 0.0F, true);
+        text(value, x1 - capW - valueW - 4, 754, 19, valueColor, 0.0F, true, 0.0F);
 
         int barY = 803;
         drawRect(x0, barY, x1, barY + 3, 0xFF2A2A2A);

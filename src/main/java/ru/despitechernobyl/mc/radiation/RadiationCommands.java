@@ -5,7 +5,14 @@ import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.text.TextComponentString;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
+import java.util.List;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.world.World;
+import ru.despitechernobyl.core.radiation.HazardLevels;
 import ru.despitechernobyl.core.radiation.HazardType;
+import ru.despitechernobyl.mc.init.ModBlocks;
 import ru.despitechernobyl.core.radiation.RadiationState;
 import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
 
@@ -14,9 +21,10 @@ import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
  *   /dc rad                        показать дозу и уровень
  *   /dc rad cure <число>           снизить дозу
  *   /dc rad set <число>            задать дозу (для проверки)
- *   /dc rad zone add <радиус> <уровень 1..5>   создать зону заражения вокруг вас
- *   /dc rad zone list              список зон этого измерения
- *   /dc rad zone remove <номер>    удалить зону
+ *   /dc rad zone add <радиус> <уровень 1..5>   поставить маркер зоны на вашем месте (дальше его можно менять мышью)
+ *   /dc rad zone list              список загруженных маркеров
+ *   /dc rad zone remove            удалить маркер, на который смотрите
+ *   /dc rad zone set <радиус> <уровень>   изменить маркер, на который смотрите
  */
 public final class RadiationCommands {
 
@@ -53,46 +61,94 @@ public final class RadiationCommands {
 
     private static void zone(EntityPlayerMP player, String[] args) throws CommandException {
         need(args, 3);
-        RadiationZonesData data = RadiationZonesData.get(player.world);
+        World world = player.world;
         switch (args[2]) {
             case "add": {
                 need(args, 5);
-                double radius = number(args[3]);
+                int radius = (int) number(args[3]);
                 int level = (int) number(args[4]);
-                try {
-                    int id = data.add(player.posX, player.posY, player.posZ, radius, level);
-                    say(player, "Зона №" + id + " создана: радиус " + radius + ", уровень " + level);
-                } catch (IllegalArgumentException e) {
-                    throw new CommandException("Неверные значения: радиус должен быть больше 0, уровень от 1 до 5");
+                if (radius < TileEntityRadiationZone.MIN_RADIUS || radius > TileEntityRadiationZone.MAX_RADIUS
+                        || level < HazardLevels.MIN_LEVEL || level > HazardLevels.MAX_LEVEL) {
+                    throw new CommandException("Радиус от " + TileEntityRadiationZone.MIN_RADIUS + " до " + TileEntityRadiationZone.MAX_RADIUS
+                            + ", уровень от 1 до 5");
+                }
+                BlockPos pos = player.getPosition();
+                if (!world.isAirBlock(pos)) {
+                    pos = pos.up();
+                }
+                if (!world.isAirBlock(pos)) {
+                    throw new CommandException("Здесь нет свободного места для маркера");
+                }
+                world.setBlockState(pos, ModBlocks.RADIATION_ZONE.getDefaultState());
+                TileEntity tile = world.getTileEntity(pos);
+                if (tile instanceof TileEntityRadiationZone) {
+                    ((TileEntityRadiationZone) tile).configure(radius, level);
+                }
+                say(player, "Маркер зоны поставлен: " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + ", радиус " + radius + ", уровень " + level
+                        + ". В творческом режиме его сферу видно, правый клик по маркеру открывает настройку.");
+                return;
+            }
+            case "list": {
+                List<TileEntityRadiationZone> all = RadiationZoneRegistry.zonesIn(world);
+                if (all.isEmpty()) {
+                    say(player, "Зон нет (среди загруженных)");
+                }
+                for (TileEntityRadiationZone z : all) {
+                    say(player, String.format("  (%d, %d, %d) радиус %d, уровень %d", z.getPos().getX(), z.getPos().getY(), z.getPos().getZ(),
+                            z.getRadius(), z.getLevel()));
                 }
                 return;
             }
-            case "list":
-                if (data.list().isEmpty()) {
-                    say(player, "Зон нет");
-                }
-                for (RadiationZonesData.Entry e : data.list()) {
-                    say(player, String.format("  №%d: (%.0f, %.0f, %.0f) радиус %.0f, уровень %d", e.id, e.zone.getX(), e.zone.getY(),
-                            e.zone.getZ(), e.zone.getRadius(), e.zone.getLevel()));
-                }
+            case "remove": {
+                TileEntityRadiationZone z = markerNear(player);
+                BlockPos pos = z.getPos();
+                world.setBlockToAir(pos);
+                say(player, "Маркер удалён: " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
                 return;
-            case "remove":
-                need(args, 4);
-                say(player, data.remove((int) number(args[3])) ? "Зона удалена" : "Зоны с таким номером нет");
+            }
+            case "set": {
+                need(args, 5);
+                TileEntityRadiationZone z = markerNear(player);
+                z.configure((int) number(args[3]), (int) number(args[4]));
+                say(player, "Маркер обновлён: радиус " + z.getRadius() + ", уровень " + z.getLevel());
                 return;
+            }
             default:
-                throw new WrongUsageException("/dc rad zone add <радиус> <уровень 1-5> | list | remove <номер>");
+                throw new WrongUsageException("/dc rad zone add <радиус> <уровень 1-5> | list | remove | set <радиус> <уровень>");
         }
     }
 
+    /** Маркер, на который вы смотрите (до 8 блоков), а если такого нет, ближайший в радиусе 6 блоков. */
+    private static TileEntityRadiationZone markerNear(EntityPlayerMP player) throws CommandException {
+        RayTraceResult hit = player.rayTrace(8.0D, 1.0F);
+        if (hit != null && hit.typeOfHit == RayTraceResult.Type.BLOCK) {
+            TileEntity tile = player.world.getTileEntity(hit.getBlockPos());
+            if (tile instanceof TileEntityRadiationZone) {
+                return (TileEntityRadiationZone) tile;
+            }
+        }
+        TileEntityRadiationZone best = null;
+        double bestDistance = 36.0;
+        for (TileEntityRadiationZone z : RadiationZoneRegistry.zonesIn(player.world)) {
+            double d = player.getDistanceSq(z.getPos());
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = z;
+            }
+        }
+        if (best == null) {
+            throw new CommandException("Подойдите к маркеру зоны или посмотрите на него");
+        }
+        return best;
+    }
+
     private static void status(EntityPlayerMP player, RadiationState state) {
-        RadiationZonesData data = RadiationZonesData.get(player.world);
         PlayerInventory inv = PlayerInventoryHolder.of(player);
         double rating = inv == null ? 0.0 : inv.protectionRating(HazardType.RADIATION);
-        double perSecond = data.dosePerSecondAt(player.posX, player.posY, player.posZ, PlayerRadiation.SETTINGS, rating);
+        double perSecond = RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ, PlayerRadiation.SETTINGS, rating);
         say(player, String.format("Доза %.2f из %.0f, уровень болезни %s. Здесь: уровень зоны %d, защита %.0f, набор %.2f ед/с",
                 state.getDose(), PlayerRadiation.SETTINGS.getMaxDose(), state.getLevel(),
-                data.strongestLevelAt(player.posX, player.posY, player.posZ), rating, perSecond));
+                RadiationZones.strongestLevelAt(player.world, player.posX, player.posY, player.posZ), rating, perSecond));
     }
 
     private static void need(String[] args, int n) throws CommandException {

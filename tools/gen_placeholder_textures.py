@@ -437,6 +437,18 @@ def icon_titanium_mesh():
     return outline(img)
 
 
+def icon_radiation_zone():
+    img = Image.new("RGBA", (SIZE, SIZE), (30, 34, 30, 255))
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, SIZE - 1, SIZE - 1], outline=(70, 160, 70, 255))
+    cx, cy, r = SIZE // 2, SIZE // 2, 12
+    for start in (-90 + 30, 30 + 30 - 120 + 120, 150 + 30):
+        d.pieslice([cx - r, cy - r, cx + r, cy + r], start, start + 60, fill=(230, 210, 50, 255))
+    d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=(30, 34, 30, 255))
+    d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=(230, 210, 50, 255))
+    return img
+
+
 def main():
     save(wood_side(1), "blocks", "wooden_crate_side")
     save(wood_side(2, front=True), "blocks", "wooden_crate_front")
@@ -463,6 +475,7 @@ def main():
     save(icon_detector(), "items", "detector_echo")
     save(icon_module_plate(), "items", "module_rad_plate")
     save(icon_titanium_mesh(), "items", "module_titanium_mesh")
+    save(icon_radiation_zone(), "blocks", "radiation_zone")
     print("OK: текстуры записаны в", OUT)
 
 

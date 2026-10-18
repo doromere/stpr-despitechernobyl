@@ -60,8 +60,8 @@ public final class RadiationEvents {
         }
         PlayerInventory inv = PlayerInventoryHolder.of(player);
         double rating = inv == null ? 0.0 : inv.protectionRating(HazardType.RADIATION);
-        double perSecond = RadiationZonesData.get(player.world)
-                .dosePerSecondAt(player.posX, player.posY, player.posZ, PlayerRadiation.SETTINGS, rating);
+        double perSecond = RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ,
+                PlayerRadiation.SETTINGS, rating);
         state.tick(PERIOD_TICKS / 20.0, perSecond);
     }
 }

@@ -19,7 +19,13 @@ public class CommonProxy {
                 new ResourceLocation(Reference.MOD_ID, "loot_container"));
         PlayerInventoryHolder.register();
         PlayerRadiation.register();
+        GameRegistry.registerTileEntity(ru.despitechernobyl.mc.radiation.TileEntityRadiationZone.class,
+                new ResourceLocation(Reference.MOD_ID, "radiation_zone"));
         ModNetwork.register();
+    }
+
+    /** Открыть окно настройки маркера зоны (только клиент). */
+    public void openZoneGui(net.minecraft.util.math.BlockPos pos) {
     }
 
     public void init(FMLInitializationEvent event) {

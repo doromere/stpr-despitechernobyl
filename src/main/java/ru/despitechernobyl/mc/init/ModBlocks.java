@@ -32,6 +32,7 @@ public final class ModBlocks {
     public static final Block WOODEN_CRATE = new BlockLootContainer(ContainerType.WOODEN_CRATE);
     public static final Block METAL_LOCKER = new BlockLootContainer(ContainerType.METAL_LOCKER);
     public static final Block MILITARY_CRATE = new BlockLootContainer(ContainerType.MILITARY_CRATE);
+    public static final Block RADIATION_ZONE = new ru.despitechernobyl.mc.block.BlockRadiationZone();
 
     private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
 
@@ -44,6 +45,7 @@ public final class ModBlocks {
         all.add(WOODEN_CRATE);
         all.add(METAL_LOCKER);
         all.add(MILITARY_CRATE);
+        all.add(RADIATION_ZONE);
         for (PropDefinition prop : loadProps()) {
             all.add(new BlockProp(prop));
         }

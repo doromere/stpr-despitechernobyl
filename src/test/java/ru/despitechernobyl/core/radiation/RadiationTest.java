@@ -219,6 +219,16 @@ public class RadiationTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
+    public void zoneRadiusAboveMaximumRejected() {
+        new RadiationZone(0, 0, 0, RadiationZone.MAX_RADIUS + 1.0, 1);
+    }
+
+    @Test
+    public void zoneAtMaximumRadiusAllowed() {
+        assertEquals(RadiationZone.MAX_RADIUS, new RadiationZone(0, 0, 0, RadiationZone.MAX_RADIUS, 1).getRadius(), 1e-12);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
     public void zoneLevelMustBeInRange() {
         new RadiationZone(0, 0, 0, 5.0, 0);
     }

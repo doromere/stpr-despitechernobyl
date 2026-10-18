@@ -88,3 +88,7 @@ slot.despitechernobyl.label.ARMOR=Suit
 slot.despitechernobyl.label.BACKPACK=Backpack
 slot.despitechernobyl.label.BACKPACK_EMPTY=Backpack / container
 slot.despitechernobyl.label.ARTIFACT_CONTAINER=Container
+tile.despitechernobyl.radiation_zone.name=Radiation Zone Marker
+ui.despitechernobyl.zone.title=Radiation zone
+ui.despitechernobyl.zone.radius=Radius: %s blocks
+ui.despitechernobyl.zone.level=Hazard level: %s

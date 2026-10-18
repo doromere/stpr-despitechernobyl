@@ -24,6 +24,11 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void openZoneGui(net.minecraft.util.math.BlockPos pos) {
+        net.minecraft.client.Minecraft.getMinecraft().displayGuiScreen(new ru.despitechernobyl.mc.client.radiation.GuiRadiationZone(pos));
+    }
+
+    @Override
     public void init(FMLInitializationEvent event) {
         super.init(event);
         // Клавиши регистрируются при загрузке мода, до чтения настроек управления игрока.

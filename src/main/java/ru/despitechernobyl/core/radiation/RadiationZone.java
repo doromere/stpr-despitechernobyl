@@ -7,6 +7,9 @@ package ru.despitechernobyl.core.radiation;
  */
 public final class RadiationZone {
 
+    /** Наибольший допустимый радиус зоны (блоков). */
+    public static final double MAX_RADIUS = 128.0;
+
     /** До какой доли радиуса опасность максимальна. */
     private static final double CORE_SHARE = 0.5;
 
@@ -17,8 +20,8 @@ public final class RadiationZone {
     private final int level;
 
     public RadiationZone(double x, double y, double z, double radius, int level) {
-        if (!(radius > 0.0) || Double.isInfinite(radius)) {
-            throw new IllegalArgumentException("radius must be positive: " + radius);
+        if (!(radius > 0.0) || radius > MAX_RADIUS) {
+            throw new IllegalArgumentException("radius must be in (0, " + MAX_RADIUS + "]: " + radius);
         }
         if (level < HazardLevels.MIN_LEVEL || level > HazardLevels.MAX_LEVEL) {
             throw new IllegalArgumentException("level must be 1..5: " + level);

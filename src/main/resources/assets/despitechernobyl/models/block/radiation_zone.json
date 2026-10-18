@@ -1,0 +1,6 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "despitechernobyl:blocks/radiation_zone"
+  }
+}
