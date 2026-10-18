@@ -370,11 +370,15 @@ public class GuiGridInventory extends GuiScreen {
 
     /** Текст с разрядкой, как в макете. */
     private void spaced(String text, int x, int y, int color, int gap) {
+        spaced(text, x, y, color, gap, false);
+    }
+
+    private void spaced(String text, int x, int y, int color, int gap, boolean bold) {
         int cx = x;
         for (int i = 0; i < text.length(); i++) {
             String ch = String.valueOf(text.charAt(i));
-            fontRenderer.drawString(ch, cx, y, color);
-            cx += fontRenderer.getCharWidth(text.charAt(i)) + gap;
+            fontRenderer.drawString(bold ? "\u00a7l" + ch : ch, cx, y, color);
+            cx += fontRenderer.getCharWidth(text.charAt(i)) + (bold ? 1 : 0) + gap;
         }
     }
 
@@ -418,7 +422,7 @@ public class GuiGridInventory extends GuiScreen {
         ItemSpec spec = inv.getLoadout().get(s.kind, s.index);
         if (spec != null) {
             boolean dim = holding && !heldFromGrid && heldKind == s.kind && heldIndex == s.index;
-            drawItem(spec, 1, cx - 28, cy - 28, 56, 56, dim);
+            drawItem(spec, 1, cx - 30, cy - 30, 60, 60, dim, 44);
         }
     }
 
@@ -479,8 +483,13 @@ public class GuiGridInventory extends GuiScreen {
             return;
         }
         boolean dim = holding && !heldFromGrid && heldKind == s.kind && heldIndex == s.index;
-        int pad = 24;
-        drawItem(spec, 1, s.x0 + 8, s.y0 + pad, s.x1 - s.x0 - 16, s.y1 - s.y0 - pad - 24, dim);
+        boolean tall = s.y1 - s.y0 >= 120;
+        if (tall) {
+            drawItem(spec, 1, s.x0 + 8, s.y0 + 24, s.x1 - s.x0 - 16, s.y1 - s.y0 - 48, dim, 150);
+        } else {
+            drawItem(spec, 1, s.x0 + 8, s.y0 + 14, s.x1 - s.x0 - 16, s.y1 - s.y0 - 22, dim, 56);
+            return; // низкие карточки (детектор, нож, граната): без подписи внизу, как в макете
+        }
         String name = stackFor(spec, 1).getDisplayName().toUpperCase(Locale.ROOT);
         if (s.kind == SlotKind.ARMOR) {
             int y = s.y1 - 16;
@@ -733,8 +742,14 @@ public class GuiGridInventory extends GuiScreen {
     }
 
     private void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim) {
+        drawItem(spec, count, x, y, w, h, dim, 110);
+    }
+
+    /** Иконка занимает около 60% меньшей стороны области, но не больше {@code maxPx} пикселей макета (как в макете: иконка не заполняет клетку). */
+    private void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, int maxPx) {
         ItemStack stack = stackFor(spec, count);
-        float s = Math.max(0.5F, (Math.min(w, h) - 12) / 16.0F);
+        float px = Math.max(28.0F, Math.min(maxPx, 0.62F * Math.min(w, h)));
+        float s = px / 16.0F;
         GlStateManager.pushMatrix();
         GlStateManager.translate(x + (w - 16 * s) / 2.0F, y + (h - 16 * s) / 2.0F, 0);
         GlStateManager.scale(s, s, 1.0F);
