@@ -63,5 +63,27 @@ public final class RadiationEvents {
         double perSecond = RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ,
                 PlayerRadiation.SETTINGS, rating);
         state.tick(PERIOD_TICKS / 20.0, perSecond);
+        RadiationSync.sendIfChanged(player);
+    }
+
+    @SubscribeEvent
+    public static void onLogin(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.player instanceof EntityPlayerMP) {
+            RadiationSync.send((EntityPlayerMP) event.player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRespawn(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent event) {
+        if (event.player instanceof EntityPlayerMP) {
+            RadiationSync.send((EntityPlayerMP) event.player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDimension(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.player instanceof EntityPlayerMP) {
+            RadiationSync.send((EntityPlayerMP) event.player);
+        }
     }
 }

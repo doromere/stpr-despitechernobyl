@@ -63,6 +63,16 @@ public final class RadiationSettings {
         return ratesPerLevel[level - 1] * edge * HazardLevels.passFraction(protectionRating, level);
     }
 
+    /** Сила излучения зоны уровня 1..5 в точке со спадом {@code falloff} без учёта защиты (доза в секунду). */
+    public double rawRate(int hazardLevel, double falloff) {
+        return dosePerSecond(hazardLevel, falloff, 0.0);
+    }
+
+    /** Самая большая сила излучения (уровень 5 в ядре). */
+    public double maxRate() {
+        return ratesPerLevel[ratesPerLevel.length - 1];
+    }
+
     public double getMaxDose() {
         return maxDose;
     }

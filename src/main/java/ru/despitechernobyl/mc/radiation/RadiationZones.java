@@ -24,6 +24,34 @@ public final class RadiationZones {
         return best;
     }
 
+    /** Самая сильная зона в точке: уровень (1..5) и спад к краю (0..1). */
+    public static final class Environment {
+        public final int level;
+        public final double falloff;
+
+        Environment(int level, double falloff) {
+            this.level = level;
+            this.falloff = falloff;
+        }
+    }
+
+    /** Зона с наибольшей силой излучения в точке или null, если вы вне зон. Работает и на клиенте, и на сервере. */
+    public static Environment environmentAt(World world, double x, double y, double z, RadiationSettings settings) {
+        Environment best = null;
+        double bestRate = 0.0;
+        for (TileEntityRadiationZone marker : RadiationZoneRegistry.zonesIn(world)) {
+            double falloff = marker.getZone().falloffAt(x, y, z);
+            if (falloff > 0.0) {
+                double rate = settings.rawRate(marker.getZone().getLevel(), falloff);
+                if (best == null || rate > bestRate) {
+                    best = new Environment(marker.getZone().getLevel(), falloff);
+                    bestRate = rate;
+                }
+            }
+        }
+        return best;
+    }
+
     /** Наибольший уровень опасности зон в этой точке (0, если вы вне зон). */
     public static int strongestLevelAt(World world, double x, double y, double z) {
         int best = 0;

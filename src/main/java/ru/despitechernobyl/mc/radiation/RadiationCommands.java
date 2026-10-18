@@ -143,6 +143,7 @@ public final class RadiationCommands {
     }
 
     private static void status(EntityPlayerMP player, RadiationState state) {
+        RadiationSync.send(player);
         PlayerInventory inv = PlayerInventoryHolder.of(player);
         double rating = inv == null ? 0.0 : inv.protectionRating(HazardType.RADIATION);
         double perSecond = RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ, PlayerRadiation.SETTINGS, rating);

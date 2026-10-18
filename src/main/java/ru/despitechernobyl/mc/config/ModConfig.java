@@ -30,6 +30,13 @@ public class ModConfig {
         @Config.Comment("Шрифт наших экранов: inter (по умолчанию) или ibmplexmono. Меняется сразу, при следующем открытии экрана.")
         public String font = "inter";
 
+        @Config.Comment("Показывать окно радиации справа на экране, когда вы в зоне заражения.")
+        public boolean showRadiationHud = true;
+
+        @Config.Comment("Размер окна радиации. 0.6 = как задумано на экране 1080p; больше значит крупнее.")
+        @Config.RangeDouble(min = 0.3, max = 1.5)
+        public double radiationHudScale = 0.6;
+
         @Config.Comment("Размер текста на наших экранах. 1.0 = как в макете, 1.3 и больше удобнее на маленьком окне или экране 4K.")
         @Config.RangeDouble(min = 0.6, max = 2.5)
         public double textScale = 1.2;

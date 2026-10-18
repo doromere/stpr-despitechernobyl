@@ -21,6 +21,7 @@ public final class ModNetwork {
         CHANNEL.registerMessage(PacketInventoryAction.Handler.class, PacketInventoryAction.class, 0, Side.SERVER);
         CHANNEL.registerMessage(PacketInventorySync.Handler.class, PacketInventorySync.class, 1, Side.CLIENT);
         CHANNEL.registerMessage(PacketRadiationZoneEdit.Handler.class, PacketRadiationZoneEdit.class, 2, Side.SERVER);
+        CHANNEL.registerMessage(PacketRadiationDose.Handler.class, PacketRadiationDose.class, 3, Side.CLIENT);
     }
 
     /** Отправляет игроку актуальное состояние его инвентаря. */
