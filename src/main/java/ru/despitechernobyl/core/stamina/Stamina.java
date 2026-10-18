@@ -9,7 +9,7 @@ package ru.despitechernobyl.core.stamina;
  */
 public final class Stamina {
 
-    private final StaminaSettings settings;
+    private StaminaSettings settings;
     private double value;
     private double regenDelay;
     private boolean exhausted;
@@ -18,6 +18,11 @@ public final class Stamina {
     public Stamina(StaminaSettings settings, double startValue) {
         this.settings = settings;
         this.value = Math.max(0.0, startValue);
+    }
+
+    /** Подставить новые числа баланса (например, после изменения настроек); текущий запас не меняется. */
+    public void setSettings(StaminaSettings settings) {
+        this.settings = settings;
     }
 
     public double getValue() {

@@ -15,6 +15,7 @@ import ru.despitechernobyl.core.radiation.RadiationEffects;
 import ru.despitechernobyl.core.radiation.RadiationState;
 import ru.despitechernobyl.core.stamina.Stamina;
 import ru.despitechernobyl.core.stamina.StaminaSettings;
+import ru.despitechernobyl.mc.config.GameplayConfig;
 import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
 import ru.despitechernobyl.mc.network.ModNetwork;
 import ru.despitechernobyl.mc.network.PacketStamina;
@@ -28,7 +29,6 @@ import ru.despitechernobyl.mc.radiation.PlayerRadiation;
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID)
 public final class StaminaHandler {
 
-    private static final StaminaSettings SETTINGS = StaminaSettings.defaults();
     private static final double TICK_SECONDS = 1.0 / 20.0;
     private static final double JUMP_WALK_SHARE = 0.35; // прыжок без бега стоит меньше
 
@@ -50,6 +50,16 @@ public final class StaminaHandler {
     private StaminaHandler() {
     }
 
+    /** Числа баланса из настроек (gameplay.stamina); если там что-то недопустимое, берутся значения по умолчанию. */
+    private static StaminaSettings settings() {
+        GameplayConfig.Stamina c = GameplayConfig.stamina;
+        try {
+            return new StaminaSettings(c.drainPerSecond, c.regenPerSecond, c.regenDelaySeconds, c.recoverShare, c.jumpCost);
+        } catch (IllegalArgumentException e) {
+            return StaminaSettings.defaults();
+        }
+    }
+
     private static double capacityOf(EntityPlayerMP player) {
         PlayerInventory inv = PlayerInventoryHolder.of(player);
         return inv == null ? 100.0 : inv.carryProfile().getMaxStamina();
@@ -63,7 +73,7 @@ public final class StaminaHandler {
     private static Tracked tracked(EntityPlayerMP player, double max) {
         Tracked t = STATE.get(player.getUniqueID());
         if (t == null) {
-            t = new Tracked(new Stamina(SETTINGS, max));
+            t = new Tracked(new Stamina(settings(), max));
             STATE.put(player.getUniqueID(), t);
         }
         return t;
@@ -89,6 +99,7 @@ public final class StaminaHandler {
         double max = capacity * effects.getStaminaMaxMultiplier();
         Tracked t = tracked(player, max);
         boolean sprinting = player.isSprinting() && !player.capabilities.isFlying && !player.isRiding();
+        t.stamina.setSettings(settings());
         t.stamina.tick(TICK_SECONDS, sprinting, max, effects.getStaminaRegenMultiplier());
         if (!t.stamina.canSprint() && player.isSprinting()) {
             player.setSprinting(false);
@@ -124,7 +135,7 @@ public final class StaminaHandler {
         }
         Tracked t = STATE.get(player.getUniqueID());
         if (t != null) {
-            t.stamina.spend(SETTINGS.getJumpCost() * (player.isSprinting() ? 1.0 : JUMP_WALK_SHARE));
+            t.stamina.spend(settings().getJumpCost() * (player.isSprinting() ? 1.0 : JUMP_WALK_SHARE));
         }
     }
 

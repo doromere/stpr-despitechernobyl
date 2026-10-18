@@ -42,10 +42,14 @@ public final class ModItems {
     public static final Item MODULE_RAD_PLATE = new ItemBase("module_rad_plate", Rarity.RARE);
     public static final Item MODULE_TITANIUM_MESH = new ItemBase("module_titanium_mesh", Rarity.RARE);
 
+    // --- Ваши предметы: сюда скрипт tools/new_item.py добавляет новые строки (строки-маркеры в квадратных скобках не удалять) ---
+    // [new_item.py:fields]
+
     private static final Item[] ALL = {
             BANDAGE, CANNED_FOOD, SCRAP_METAL, MEDKIT, ANTI_RAD, GAS_MASK_FILTER, MICROCHIP, CLASSIFIED_DOCUMENTS,
             SUIT_STALKER, SUIT_HAZMAT, BACKPACK_SMALL, BACKPACK_LARGE, ARTIFACT_CONTAINER, NVG_PN14, DETECTOR_ECHO,
-            MODULE_RAD_PLATE, MODULE_TITANIUM_MESH
+            MODULE_RAD_PLATE, MODULE_TITANIUM_MESH,
+            // [new_item.py:all]
     };
 
     @SubscribeEvent

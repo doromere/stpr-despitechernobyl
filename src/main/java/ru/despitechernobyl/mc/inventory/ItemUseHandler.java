@@ -18,6 +18,7 @@ import ru.despitechernobyl.core.radiation.RadiationState;
 import ru.despitechernobyl.mc.network.ModNetwork;
 import ru.despitechernobyl.mc.network.PacketItemUse;
 import ru.despitechernobyl.mc.radiation.PlayerRadiation;
+import ru.despitechernobyl.mc.radiation.RadiationDamageHandler;
 import ru.despitechernobyl.mc.radiation.RadiationSync;
 
 /**
@@ -82,6 +83,10 @@ public final class ItemUseHandler {
 
     @SubscribeEvent
     public static void onHurt(LivingHurtEvent event) {
+        // урон от самой радиации не должен срывать применение антирада (им как раз лечатся от неё)
+        if (event.getSource() == RadiationDamageHandler.SOURCE) {
+            return;
+        }
         if (event.getEntityLiving() instanceof EntityPlayerMP && event.getAmount() > 0.0F) {
             cancel((EntityPlayerMP) event.getEntityLiving());
         }

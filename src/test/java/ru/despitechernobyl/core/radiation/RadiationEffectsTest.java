@@ -1,6 +1,7 @@
 package ru.despitechernobyl.core.radiation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -106,5 +107,19 @@ public class RadiationEffectsTest {
         assertTrue(second > quiet); // второй толчок
         assertTrue(RadiationEffects.pulseEnvelope(0.95) < 0.1);
         assertEquals(RadiationEffects.pulseEnvelope(0.1), RadiationEffects.pulseEnvelope(1.1), 1e-9);
+    }
+
+    @Test
+    public void lethalDoseDamagesHealthAndPreventsHealing() {
+        assertEquals(0.0, at(89.0).getDamagePerSecond(), 1e-9);
+        assertFalse(at(89.0).blocksHealing());
+        assertEquals(0.25, at(90.0).getDamagePerSecond(), 1e-9);
+        assertTrue(at(90.0).blocksHealing());
+        assertTrue(at(95.0).getDamagePerSecond() > at(90.0).getDamagePerSecond());
+        assertEquals(1.0, at(100.0).getDamagePerSecond(), 1e-9);
+        assertFalse(at(99.0).isFatal());
+        assertTrue(at(99.5).isFatal());
+        assertTrue(at(100.0).isFatal());
+        assertFalse(at(0.0).isFatal());
     }
 }

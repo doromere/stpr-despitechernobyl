@@ -10,8 +10,11 @@ package ru.despitechernobyl.core.radiation;
  */
 public final class RadiationEffects {
 
+    /** С какой доли предела игрок погибает: 99.5% (на экране это 100%). */
+    public static final double FATAL_SHARE = 0.995;
+
     /** Без последствий: доза нулевая. */
-    public static final RadiationEffects NONE = new RadiationEffects(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    public static final RadiationEffects NONE = new RadiationEffects(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false);
 
     private final double staminaRegen;
     private final double staminaMax;
@@ -21,9 +24,11 @@ public final class RadiationEffects {
     private final double vignette;
     private final double darkness;
     private final double pulse;
+    private final double damagePerSecond;
+    private final boolean fatal;
 
     private RadiationEffects(double staminaRegen, double staminaMax, double sprintSpeed, double noise, double sway,
-                             double vignette, double darkness, double pulse) {
+                             double vignette, double darkness, double pulse, double damagePerSecond, boolean fatal) {
         this.staminaRegen = staminaRegen;
         this.staminaMax = staminaMax;
         this.sprintSpeed = sprintSpeed;
@@ -32,6 +37,8 @@ public final class RadiationEffects {
         this.vignette = vignette;
         this.darkness = darkness;
         this.pulse = pulse;
+        this.damagePerSecond = damagePerSecond;
+        this.fatal = fatal;
     }
 
     /** Эффекты для дозы {@code dose} (в тех же единицах, что и предел в настройках). */
@@ -57,7 +64,10 @@ public final class RadiationEffects {
         double darkness = ramp(share, lethal, 1.0);
         // пульс начинается сразу с 90% и дальше только усиливается
         double pulse = share < lethal ? 0.0 : 0.5 + 0.5 * ramp(share, lethal, 1.0);
-        return new RadiationEffects(regen, max, sprint, noise, sway, vignette, darkness, pulse);
+        // смертельная доза (с 90%): здоровье убывает, от 0.25 в секунду на пороге до 1 в секунду у предела; на пределе игрок погибает
+        double damage = share < lethal ? 0.0 : 0.25 + 0.75 * Math.min(1.0, (share - lethal) / (1.0 - lethal));
+        boolean fatal = share >= FATAL_SHARE;
+        return new RadiationEffects(regen, max, sprint, noise, sway, vignette, darkness, pulse, damage, fatal);
     }
 
     /** Плавный переход 0..1 между {@code from} и {@code to} (гладкая ступенька). */
@@ -107,6 +117,21 @@ public final class RadiationEffects {
     /** Сила пульса 0..1 (0: пульса нет, он появляется с 0.5 на пороге смертельной дозы). */
     public double getPulse() {
         return pulse;
+    }
+
+    /** Сколько здоровья в секунду отнимает смертельная доза (0, пока доза ниже 90%). Здоровье в единицах Minecraft: 2 единицы это одно сердечко. */
+    public double getDamagePerSecond() {
+        return damagePerSecond;
+    }
+
+    /** Доза дошла до предела (от 99.5%, на экране 100%): игрок погибает. */
+    public boolean isFatal() {
+        return fatal;
+    }
+
+    /** Мешает ли доза естественному восстановлению здоровья: да, с порога смертельной дозы. */
+    public boolean blocksHealing() {
+        return damagePerSecond > 0.0;
     }
 
     /** Ударов в минуту: 70 на пороге, до 125 на пределе. */

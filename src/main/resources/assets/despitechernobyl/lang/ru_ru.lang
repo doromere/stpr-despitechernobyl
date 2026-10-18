@@ -71,6 +71,7 @@ ui.despitechernobyl.modules=Модули
 ui.despitechernobyl.equipment=Снаряжение
 ui.despitechernobyl.protection=Защита
 ui.despitechernobyl.using=Применение
+death.attack.radiation=%1$s умер от лучевой болезни
 ui.despitechernobyl.pack=Рюкзак
 ui.despitechernobyl.load=Нагрузка
 ui.despitechernobyl.stamina=Выносливость
