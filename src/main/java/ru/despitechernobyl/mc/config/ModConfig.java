@@ -33,6 +33,13 @@ public class ModConfig {
         @Config.Comment("Показывать окно радиации справа на экране, когда вы в зоне заражения.")
         public boolean showRadiationHud = true;
 
+        @Config.Comment("Общая громкость звуков интерфейса и радиации (1.0 = как записано, 0 = выключено).")
+        @Config.RangeDouble(min = 0.0, max = 2.0)
+        public double soundVolume = 1.0;
+
+        @Config.Comment("Фоновый треск счётчика в зоне заражения.")
+        public boolean geigerSound = true;
+
         @Config.Comment("Размер окна радиации. 0.75 по умолчанию (экран 1080p); больше значит крупнее.")
         @Config.RangeDouble(min = 0.3, max = 1.5)
         public double radiationHudScale = 0.75;

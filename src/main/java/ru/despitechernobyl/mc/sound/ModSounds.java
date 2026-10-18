@@ -1,0 +1,46 @@
+package ru.despitechernobyl.mc.sound;
+
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.SoundEvent;
+import net.minecraftforge.event.RegistryEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import ru.despitechernobyl.Reference;
+
+/**
+ * Звуковые события мода. Сами файлы звуков описаны в assets/despitechernobyl/sounds.json,
+ * который собирает tools/prepare_sound.py из ваших файлов (см. docs/16-sound-guide.md).
+ * Чтобы добавить звук: добавьте имя в tools/sound_events.py и сюда.
+ */
+@Mod.EventBusSubscriber(modid = Reference.MOD_ID)
+public final class ModSounds {
+
+    public static final SoundEvent RADIATION_LEVEL_1 = create("radiation_level_1");
+    public static final SoundEvent RADIATION_LEVEL_2 = create("radiation_level_2");
+    public static final SoundEvent RADIATION_LEVEL_3_DEATH = create("radiation_level_3_death");
+    public static final SoundEvent RAD_LEVEL_UP = create("rad_level_up");
+    public static final SoundEvent UI_OPEN = create("ui_open");
+    public static final SoundEvent UI_CLOSE = create("ui_close");
+    public static final SoundEvent ITEM_PICKUP = create("item_pickup");
+    public static final SoundEvent ITEM_MOVE = create("item_move");
+    public static final SoundEvent ITEM_EQUIP = create("item_equip");
+    public static final SoundEvent ITEM_UNEQUIP = create("item_unequip");
+    public static final SoundEvent ITEM_DROP = create("item_drop");
+
+    private static final SoundEvent[] ALL = {
+            RADIATION_LEVEL_1, RADIATION_LEVEL_2, RADIATION_LEVEL_3_DEATH, RAD_LEVEL_UP, UI_OPEN, UI_CLOSE, ITEM_PICKUP, ITEM_MOVE, ITEM_EQUIP, ITEM_UNEQUIP, ITEM_DROP
+    };
+
+    private ModSounds() {
+    }
+
+    private static SoundEvent create(String name) {
+        ResourceLocation id = new ResourceLocation(Reference.MOD_ID, name);
+        return new SoundEvent(id).setRegistryName(id);
+    }
+
+    @SubscribeEvent
+    public static void registerSounds(RegistryEvent.Register<SoundEvent> event) {
+        event.getRegistry().registerAll(ALL);
+    }
+}

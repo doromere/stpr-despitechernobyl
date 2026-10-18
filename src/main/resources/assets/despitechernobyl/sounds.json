@@ -1,0 +1,68 @@
+{
+  "radiation_level_1": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:radiation_level_1"
+    ]
+  },
+  "radiation_level_2": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:radiation_level_2"
+    ]
+  },
+  "radiation_level_3_death": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:radiation_level_3_death"
+    ]
+  },
+  "rad_level_up": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:rad_level_up__ph1"
+    ]
+  },
+  "ui_open": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:ui_open__ph1"
+    ]
+  },
+  "ui_close": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:ui_close__ph1"
+    ]
+  },
+  "item_pickup": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:item_pickup__ph1"
+    ]
+  },
+  "item_move": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:item_move__ph1"
+    ]
+  },
+  "item_equip": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:item_equip__ph1"
+    ]
+  },
+  "item_unequip": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:item_unequip__ph1"
+    ]
+  },
+  "item_drop": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:item_drop__ph1"
+    ]
+  }
+}

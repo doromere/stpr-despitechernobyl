@@ -2,7 +2,6 @@ package ru.despitechernobyl.mc.inventory;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
-import net.minecraft.init.SoundEvents;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.SoundCategory;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
@@ -20,6 +19,7 @@ import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.inventory.InventoryCodec;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.mc.network.ModNetwork;
+import ru.despitechernobyl.mc.sound.ModSounds;
 
 /** Подключает инвентарь-сетку к игрокам: создание, перенос при респавне, отправка клиенту. */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID)
@@ -97,8 +97,8 @@ public final class InventoryEvents {
         }
         stack.shrink(added);
         player.onItemPickup(entity, added);
-        player.world.playSound(null, player.posX, player.posY, player.posZ, SoundEvents.ENTITY_ITEM_PICKUP,
-                SoundCategory.PLAYERS, 0.2F, ((player.getRNG().nextFloat() - player.getRNG().nextFloat()) * 0.7F + 1.0F) * 2.0F);
+        player.world.playSound(null, player.posX, player.posY, player.posZ, ModSounds.ITEM_PICKUP,
+                SoundCategory.PLAYERS, 0.6F, 0.92F + player.getRNG().nextFloat() * 0.16F);
         if (stack.isEmpty()) {
             entity.setDead();
         }

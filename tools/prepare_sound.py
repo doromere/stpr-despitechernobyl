@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Превращает ваши звуки в формат игры и собирает sounds.json.
+
+Как пользоваться:
+  1. Положите звуки в папку art/audio/ (WAV, MP3, FLAC, OGG, M4A). Имя файла = имя события, см. tools/sound_events.py.
+     Несколько вариантов: item_move.wav, item_move_2.wav, item_move_3.wav (игра выберет случайный).
+  2. Запустите из корня репозитория:  python tools/prepare_sound.py
+  3. Файлы появятся в src/main/resources/assets/despitechernobyl/sounds/ в формате OGG Vorbis (нужен ffmpeg),
+     а sounds.json соберётся сам. Для событий, где вы дали свои файлы, заглушки (имена с __ph) отключаются.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
+from sound_events import EVENTS, LOOPS  # noqa: E402
+
+SRC = "art/audio"
+DST = "src/main/resources/assets/despitechernobyl/sounds"
+JSON_OUT = "src/main/resources/assets/despitechernobyl/sounds.json"
+EXT = (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".aiff")
+
+
+def event_of(stem):
+    """item_move_2 -> item_move (вариант); radiation_level_1 -> radiation_level_1 (точное имя события важнее номера)."""
+    base = stem.replace("__ph", "") if "__ph" in stem else stem
+    ph = stem.split("__ph")[0]
+    if ph in EVENTS:
+        return ph
+    if base in EVENTS:
+        return base
+    m = re.match(r"^(.*?)(?:_\d+)?$", base)
+    return m.group(1)
+
+
+def make_loop(src, out, mono, fade_seconds=0.15, tail_floor_db=-50.0):
+    """Делает бесшовную петлю: срезает тишину и затухание в конце, потом плавно сводит конец с началом.
+    Подходит для треска и шума (щелчки случайные, поэтому шов не слышен). Нужны numpy и soundfile."""
+    import numpy as np
+    import soundfile as sf
+    tmp = out + ".tmp.wav"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vn", "-ac", "1" if mono else "2", "-ar", "44100", tmp], check=True)
+    x, sr = sf.read(tmp, always_2d=True)
+    os.remove(tmp)
+    mag = np.max(np.abs(x), axis=1)
+    win = int(sr * 0.05)
+    floor = 10 ** (tail_floor_db / 20.0)
+    # конец: последнее окно 50 мс, где громкость выше порога
+    end = len(mag)
+    while end - win > 0 and np.sqrt(np.mean(mag[end - win:end] ** 2)) < floor:
+        end -= win
+    # затухание в хвосте: отрезаем окна, пока громкость окна сильно ниже средней по файлу
+    mean_rms = np.sqrt(np.mean(mag[:end] ** 2))
+    while end - win > 0 and np.sqrt(np.mean(mag[end - win:end] ** 2)) < mean_rms * 0.35:
+        end -= win
+    start = 0
+    while start + win < end and np.sqrt(np.mean(mag[start:start + win] ** 2)) < floor:
+        start += win
+    x = x[start:end]
+    n = int(sr * fade_seconds)
+    if len(x) < 4 * n:
+        raise SystemExit("файл слишком короткий для петли: " + src)
+    t = np.linspace(0.0, np.pi / 2.0, n)[:, None]
+    head, tail = x[:n].copy(), x[-n:].copy()
+    # равномерная по мощности перекрёстная склейка: начало плавно входит, конец плавно уходит
+    x[:n] = head * np.sin(t) + tail * np.cos(t)
+    x = x[:-n]
+    sf.write(out, x.astype("float32"), sr, format="OGG", subtype="VORBIS")
+
+
+def convert():
+    done = []
+    os.makedirs(DST, exist_ok=True)
+    if not os.path.isdir(SRC):
+        return done
+    for name in sorted(os.listdir(SRC)):
+        stem, ext = os.path.splitext(name)
+        if ext.lower() not in EXT:
+            continue
+        event = event_of(stem)
+        if event not in EVENTS:
+            print("ПРОПУЩЕН (нет такого события): %s. Допустимые: %s" % (name, ", ".join(sorted(EVENTS))))
+            continue
+        mono = EVENTS[event][1]
+        out = os.path.join(DST, stem + ".ogg")
+        src = os.path.join(SRC, name)
+        if event in LOOPS:
+            make_loop(src, out, mono)
+            print("OK %s -> %s (петля, %s)" % (name, out, "моно" if mono else "стерео"))
+            done.append(stem)
+            continue
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vn",
+               "-af", "silenceremove=start_periods=1:start_threshold=-55dB",
+               "-ac", "1" if mono else "2", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "5", out]
+        subprocess.run(cmd, check=True)
+        print("OK %s -> %s (%s)" % (name, out, "моно" if mono else "стерео"))
+        done.append(stem)
+    return done
+
+
+def build_json():
+    files = sorted(f[:-4] for f in os.listdir(DST) if f.endswith(".ogg"))
+    data = {}
+    for event, (category, _mono) in EVENTS.items():
+        mine = [f for f in files if event_of(f.replace("__ph", "")) == event or f.startswith(event + "__ph")]
+        own = [f for f in mine if "__ph" not in f]
+        chosen = own if own else mine  # свои файлы важнее заглушек
+        if not chosen:
+            print("ВНИМАНИЕ: для события %s нет ни одного файла" % event)
+            continue
+        data[event] = {"category": category, "sounds": ["despitechernobyl:" + f for f in chosen]}
+    with open(JSON_OUT, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+    print("sounds.json: %d событий" % len(data))
+
+
+if __name__ == "__main__":
+    convert()
+    build_json()

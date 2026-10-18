@@ -16,7 +16,9 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.relauncher.Side;
+import ru.despitechernobyl.mc.client.sound.UiSounds;
 import ru.despitechernobyl.mc.client.ui.UiFont;
+import ru.despitechernobyl.mc.sound.ModSounds;
 import ru.despitechernobyl.mc.config.ModConfig;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.input.Mouse;
@@ -161,9 +163,20 @@ public class GuiGridInventory extends GuiScreen {
     private int scratchTy;
     private boolean scratchValid;
 
+    private boolean openSoundPlayed;
+
     @Override
     public void initGui() {
         updateCanvas();
+        if (!openSoundPlayed) {
+            openSoundPlayed = true;
+            UiSounds.play(ModSounds.UI_OPEN);
+        }
+    }
+
+    @Override
+    public void onGuiClosed() {
+        UiSounds.play(ModSounds.UI_CLOSE);
     }
 
     @Override
@@ -306,7 +319,21 @@ public class GuiGridInventory extends GuiScreen {
         }
         holding = false;
         if (action != null) {
+            UiSounds.play(soundFor(action));
             ModNetwork.CHANNEL.sendToServer(new PacketInventoryAction(action));
+        }
+    }
+
+    private static net.minecraft.util.SoundEvent soundFor(InventoryAction action) {
+        switch (action.getType()) {
+            case EQUIP:
+                return ModSounds.ITEM_EQUIP;
+            case UNEQUIP:
+                return ModSounds.ITEM_UNEQUIP;
+            case DROP:
+                return ModSounds.ITEM_DROP;
+            default:
+                return ModSounds.ITEM_MOVE;
         }
     }
 

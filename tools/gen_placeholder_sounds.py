@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Делает простые временные звуки (заглушки), чтобы система звука работала, пока нет ваших файлов.
+Имена с __ph: как только вы добавите свои файлы для события и запустите prepare_sound.py, заглушки отключатся.
+Запуск из корня репозитория: python tools/gen_placeholder_sounds.py  (нужны numpy и soundfile)
+"""
+import os
+import sys
+
+import numpy as np
+import soundfile as sf
+
+sys.path.insert(0, os.path.dirname(__file__))
+from sound_events import EVENTS  # noqa: E402
+
+DST = "src/main/resources/assets/despitechernobyl/sounds"
+SR = 44100
+rng = np.random.RandomState(7)
+
+
+def t(sec):
+    return np.linspace(0, sec, int(SR * sec), endpoint=False)
+
+
+def env(x, attack=0.002, decay=30.0):
+    tt = t(len(x) / SR)
+    a = np.minimum(1.0, tt / attack) if attack > 0 else 1.0
+    return x * a * np.exp(-tt * decay)
+
+
+def lowpass(x, k):
+    out = np.copy(x)
+    for i in range(1, len(x)):
+        out[i] = out[i - 1] + (x[i] - out[i - 1]) * k
+    return out
+
+
+def click(seed, tone):
+    r = np.random.RandomState(seed)
+    n = r.randn(int(SR * 0.03))
+    x = env(n * 0.9, 0.0005, 160.0) + env(np.sin(2 * np.pi * tone * t(0.03)), 0.0003, 200.0) * 0.4
+    return x
+
+
+def beep(freq, sec, vol=0.5):
+    return env(np.sin(2 * np.pi * freq * t(sec)) * vol, 0.01, 10.0 / sec * 0.6)
+
+
+def sweep(f0, f1, sec, vol=0.4):
+    tt = t(sec)
+    f = f0 + (f1 - f0) * tt / sec
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * vol * np.hanning(len(tt))
+
+
+def rustle(sec):
+    n = lowpass(rng.randn(int(SR * sec)), 0.6) * 0.5
+    return n * np.hanning(len(n)) * (0.6 + 0.4 * np.sin(2 * np.pi * 18 * t(sec)))
+
+
+def thud(sec, f=90.0, vol=0.7):
+    return env(np.sin(2 * np.pi * f * t(sec)) * vol, 0.002, 18.0) + env(lowpass(rng.randn(int(SR * sec)), 0.15) * 0.3, 0.001, 30.0)
+
+
+def metal(seed):
+    r = np.random.RandomState(seed)
+    x = np.zeros(int(SR * 0.18))
+    for k, (f, d, v) in enumerate(((2300, 40, 0.5), (3700, 60, 0.35), (900, 25, 0.3))):
+        x += env(np.sin(2 * np.pi * (f + r.randint(-60, 60)) * t(0.18)), 0.0005, d) * v
+    return x
+
+
+def pad(x, sec):
+    out = np.zeros(int(SR * sec))
+    out[:len(x)] = x[:len(out)]
+    return out
+
+
+SOUNDS = {
+    "rad_level_up__ph1": (np.concatenate([beep(880, 0.12), np.zeros(int(SR * 0.05)), beep(1175, 0.16)]), 2),
+    "ui_open__ph1": (sweep(500, 900, 0.12), 2),
+    "ui_close__ph1": (sweep(900, 450, 0.12), 2),
+    "item_pickup__ph1": (rustle(0.16), 1),
+    "item_move__ph1": (thud(0.09, 160, 0.5), 2),
+    "item_equip__ph1": (np.concatenate([metal(4), thud(0.1, 120, 0.4)]), 2),
+    "item_unequip__ph1": (np.concatenate([thud(0.08, 140, 0.35), metal(5) * 0.7]), 2),
+    "item_drop__ph1": (thud(0.22, 80, 0.8), 2),
+}
+
+
+def main():
+    os.makedirs(DST, exist_ok=True)
+    for name, (data, channels) in SOUNDS.items():
+        event = name.split("__")[0]
+        assert event in EVENTS, event
+        peak = max(1e-6, float(np.max(np.abs(data))))
+        data = (data / peak * 0.8).astype("float32")
+        if channels == 2:
+            data = np.stack([data, data], axis=1)
+        sf.write(os.path.join(DST, name + ".ogg"), data, SR, format="OGG", subtype="VORBIS")
+    print("OK: %d заглушек" % len(SOUNDS))
+
+
+if __name__ == "__main__":
+    main()
