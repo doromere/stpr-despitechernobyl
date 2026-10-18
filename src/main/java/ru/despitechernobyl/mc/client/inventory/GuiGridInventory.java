@@ -58,7 +58,7 @@ public class GuiGridInventory extends GuiScreen {
     private static final int VISIBLE_ROWS = 8;
 
     // --- панели
-    private static final int[] PANEL_MODULES = {353, 189, 466, 682};
+    private static final int[] PANEL_MODULES = {353, 189, 466, 696};
     private static final int[] PANEL_EQUIP = {466, 152, 930, 966};
     private static final int[] PANEL_PACK = {960, 152, 1619, 912};
 
@@ -122,7 +122,7 @@ public class GuiGridInventory extends GuiScreen {
         SLOTS.add(new SlotView(SlotKind.GRENADE, 0, 666, 698, 888, 768, false, null));
         SLOTS.add(new SlotView(SlotKind.PRIMARY_WEAPON, 0, 495, 782, 888, 940, false, "2"));
         for (int i = 0; i < 5; i++) {
-            int cy = 254 + 87 * i;
+            int cy = 268 + 87 * i;
             SLOTS.add(new SlotView(SlotKind.DEVICE, i, 371, cy - 36, 443, cy + 36, true, null));
         }
     }
@@ -488,7 +488,7 @@ public class GuiGridInventory extends GuiScreen {
         if (s.badge != null) {
             drawRect(s.x1 - 28, s.y0 + 8, s.x1 - 10, s.y0 + 26, C_CARD_EDGE);
             drawRect(s.x1 - 27, s.y0 + 9, s.x1 - 11, s.y0 + 25, C_CARD);
-            textCentered(s.badge, s.x1 - 19, s.y0 + 9, 13, C_TEXT, 0.0F, true, 0.0F);
+            UiFont.bold().drawMiddle(s.badge, s.x1 - 19, s.y0 + 17, 13 * ts(), C_TEXT, 0.0F);
         }
         ItemSpec spec = inv.getLoadout().get(s.kind, s.index);
         if (spec == null) {

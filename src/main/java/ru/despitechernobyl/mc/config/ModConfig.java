@@ -27,6 +27,9 @@ public class ModConfig {
 
     public static class Ui {
 
+        @Config.Comment("Шрифт наших экранов: inter (по умолчанию) или ibmplexmono. Меняется сразу, при следующем открытии экрана.")
+        public String font = "inter";
+
         @Config.Comment("Размер текста на наших экранах. 1.0 = как в макете, 1.3 и больше удобнее на маленьком окне или экране 4K.")
         @Config.RangeDouble(min = 0.6, max = 2.5)
         public double textScale = 1.2;

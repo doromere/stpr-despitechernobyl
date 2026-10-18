@@ -22,6 +22,7 @@ import org.apache.logging.log4j.Logger;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
  * Чёткий шрифт для наших экранов. Буквы рисуются из файла шрифта (IBM Plex Mono, лицензия OFL) в большую текстуру-атлас
@@ -55,24 +56,45 @@ public final class UiFont {
     private final Map<Character, Glyph> glyphs = new HashMap<>();
     private DynamicTexture texture;
     private float ascent;
+    private float capHeight; // высота заглавных букв в пикселях атласа
 
     private UiFont(String resource, boolean isBold) {
         this.resource = resource;
         this.isBold = isBold;
     }
 
+    /** Имя семейства шрифта из настроек: inter (по умолчанию) или ibmplexmono. */
+    private static String family() {
+        return "ibmplexmono".equalsIgnoreCase(ModConfig.ui.font) ? "IBMPlexMono" : "Inter";
+    }
+
     public static synchronized UiFont regular() {
-        if (regular == null) {
-            regular = new UiFont("IBMPlexMono-Regular.ttf", false);
+        String file = family() + "-Regular.ttf";
+        if (regular == null || !regular.resource.equals(file)) {
+            if (regular != null) {
+                regular.release();
+            }
+            regular = new UiFont(file, false);
         }
         return regular;
     }
 
     public static synchronized UiFont bold() {
-        if (bold == null) {
-            bold = new UiFont("IBMPlexMono-Bold.ttf", true);
+        String file = family() + "-Bold.ttf";
+        if (bold == null || !bold.resource.equals(file)) {
+            if (bold != null) {
+                bold.release();
+            }
+            bold = new UiFont(file, true);
         }
         return bold;
+    }
+
+    private void release() {
+        if (texture != null) {
+            texture.deleteGlTexture();
+            texture = null;
+        }
     }
 
     private Font loadFont() {
@@ -101,6 +123,7 @@ public final class UiFont {
         g.setColor(Color.WHITE);
         FontMetrics fm = g.getFontMetrics();
         ascent = fm.getAscent();
+        capHeight = (float) font.createGlyphVector(g.getFontRenderContext(), "H").getVisualBounds().getHeight();
         int cellH = fm.getAscent() + fm.getDescent() + 2 * PAD;
         int x = 0;
         int y = 0;
@@ -201,6 +224,17 @@ public final class UiFont {
         }
         tess.draw();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /**
+     * Рисует текст так, чтобы заглавные буквы и цифры были по центру по вертикали вокруг {@code yMiddle}
+     * (и по горизонтали вокруг {@code xCenter}). Нужно для значков и цифр в рамках.
+     */
+    public void drawMiddle(String text, float xCenter, float yMiddle, float size, int argb, float spacing) {
+        ensureBuilt();
+        float scale = size / GLYPH_PX;
+        float top = yMiddle - (ascent - capHeight / 2.0F) * scale;
+        draw(text, xCenter - width(text, size, spacing) / 2.0F, top, size, argb, spacing);
     }
 
     public void drawRight(String text, float xRight, float y, float size, int argb, float spacing) {
