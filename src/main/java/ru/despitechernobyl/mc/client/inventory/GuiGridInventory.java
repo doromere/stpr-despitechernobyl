@@ -396,7 +396,7 @@ public class GuiGridInventory extends GuiScreen {
 
     private void heading(int[] panel, String title, String right) {
         drawRect(panel[0] + 32, 183, panel[0] + 37, 188, C_TEXT);
-        spaced("§l" + title, panel[0] + 46, 181, C_TEXT, 2);
+        spaced(title, panel[0] + 46, 181, C_TEXT, 2, true);
         if (right != null) {
             spacedRight(right, panel[2] - 30, 182, C_LABEL, 1);
         }
