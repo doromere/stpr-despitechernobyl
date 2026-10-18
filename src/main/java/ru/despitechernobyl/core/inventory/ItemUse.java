@@ -3,7 +3,7 @@ package ru.despitechernobyl.core.inventory;
 import ru.despitechernobyl.core.radiation.RadiationState;
 
 /**
- * Применение предмета (антирад): правила «можно ли» и «что произойдёт», плюс таймер, который отсчитывает время применения.
+ * Применение предмета (антирад, бинт, аптечка, еда): правила «можно ли» и «что произойдёт», плюс таймер, который отсчитывает время применения.
  * Это правила (ядро): без Minecraft. Время применения берётся из {@link ItemSpec#getUseSeconds()}: когда будет анимация,
  * её длина должна совпасть с этим числом (items.json, поле useSeconds).
  */
@@ -16,9 +16,15 @@ public final class ItemUse {
         this.spec = spec;
     }
 
-    /** Можно ли начать применение: предмет применяемый, а доза ещё есть что снижать. */
-    public static boolean canStart(ItemSpec spec, RadiationState radiation) {
-        return spec.isUsable() && radiation.getDose() > 0.0;
+    /**
+     * Можно ли начать применение: предмет применяемый и хотя бы один его эффект сейчас нужен (есть доза, которую снимать, не хватает
+     * здоровья, не полная сытость). Так бинт не тратится при полном здоровье.
+     */
+    public static boolean canStart(ItemSpec spec, PlayerNeeds needs) {
+        UseProfile use = spec.getUse();
+        return (use.getRadiationCure() > 0.0 && needs.getDose() > 0.0)
+                || (use.getHeal() > 0.0 && needs.missingHealth() > 1.0e-6)
+                || (use.getFoodHunger() > 0.0 && needs.isHungry());
     }
 
     public ItemSpec getSpec() {

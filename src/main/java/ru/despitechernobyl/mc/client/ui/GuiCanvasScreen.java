@@ -304,8 +304,16 @@ public abstract class GuiCanvasScreen extends GuiScreen {
                 lines.add(I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + (int) spec.getProtection(t));
             }
         }
-        if (spec.isUsable()) {
+        if (spec.getRadiationCure() > 0.0) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.cure", (int) spec.getRadiationCure()));
+        }
+        if (spec.getHeal() > 0.0) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.heal", (int) Math.round(spec.getHeal() / 20.0 * 100.0)));
+        }
+        if (spec.getUse().getFoodHunger() > 0.0) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.food", (int) spec.getUse().getFoodHunger()));
+        }
+        if (spec.isUsable()) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.use"));
         }
         if (spec.getCapacityBonus() > 0.0) {

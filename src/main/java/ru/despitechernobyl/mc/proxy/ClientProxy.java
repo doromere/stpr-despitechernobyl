@@ -35,6 +35,7 @@ public class ClientProxy extends CommonProxy {
         CameraHandler.registerKeys();
         PdaHandler.init();
         InventoryScreenHandler.init();
+        ru.despitechernobyl.mc.client.quickuse.QuickUseKey.init();
         ClientCommandHandler.instance.registerCommand(new CommandPda());
     }
 }

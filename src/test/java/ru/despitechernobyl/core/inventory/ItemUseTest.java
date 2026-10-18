@@ -37,9 +37,9 @@ public class ItemUseTest {
 
     @Test
     public void cannotStartWithoutDoseOrEffect() {
-        assertFalse(ItemUse.canStart(ANTI_RAD, state(0.0)));
-        assertFalse(ItemUse.canStart(BANDAGE, state(50.0)));
-        assertTrue(ItemUse.canStart(ANTI_RAD, state(5.0)));
+        assertFalse(ItemUse.canStart(ANTI_RAD, new PlayerNeeds(0.0, 20, 20, 20)));
+        assertFalse(ItemUse.canStart(BANDAGE, new PlayerNeeds(50.0, 20, 20, 20)));
+        assertTrue(ItemUse.canStart(ANTI_RAD, new PlayerNeeds(5.0, 20, 20, 20)));
     }
 
     @Test

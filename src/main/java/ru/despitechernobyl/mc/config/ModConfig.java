@@ -50,6 +50,10 @@ public class ModConfig {
         @Config.Comment("Панель здоровья и выносливости внизу слева вместо ванильных сердечек и еды.")
         public boolean showStatusHud = true;
 
+        @Config.Comment("Сколько секторов в круговом меню быстрого применения (зажать C): от 5 до 8.")
+        @Config.RangeInt(min = 5, max = 8)
+        public int radialSlots = 6;
+
         @Config.Comment("С какой стороны экрана панель здоровья и выносливости: right (справа внизу, по умолчанию) или left (слева внизу).")
         public String statusHudSide = "right";
 

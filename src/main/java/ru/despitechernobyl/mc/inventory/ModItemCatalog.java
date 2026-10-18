@@ -17,6 +17,7 @@ import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.inventory.ItemCatalog;
 import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.inventory.SlotKind;
+import ru.despitechernobyl.core.inventory.UseProfile;
 import ru.despitechernobyl.core.radiation.HazardType;
 
 /**
@@ -65,8 +66,13 @@ public final class ModItemCatalog {
                             false, slot)
                             .withBonuses(o.has("capacityBonus") ? o.get("capacityBonus").getAsDouble() : 0.0,
                                     o.has("staminaBonus") ? o.get("staminaBonus").getAsDouble() : 0.0);
-                    if (o.has("radiationCure")) {
-                        spec = spec.withUse(o.get("radiationCure").getAsDouble(), o.has("useSeconds") ? o.get("useSeconds").getAsDouble() : 2.0);
+                    if (o.has("radiationCure") || o.has("heal") || o.has("foodHunger")) {
+                        spec = spec.withUse(new UseProfile(
+                                o.has("radiationCure") ? o.get("radiationCure").getAsDouble() : 0.0,
+                                o.has("heal") ? o.get("heal").getAsDouble() : 0.0,
+                                o.has("foodHunger") ? o.get("foodHunger").getAsDouble() : 0.0,
+                                o.has("foodSaturation") ? o.get("foodSaturation").getAsDouble() : 0.0,
+                                o.has("useSeconds") ? o.get("useSeconds").getAsDouble() : 2.0));
                     }
                     if (o.has("protection")) {
                         for (java.util.Map.Entry<String, JsonElement> prot : o.getAsJsonObject("protection").entrySet()) {

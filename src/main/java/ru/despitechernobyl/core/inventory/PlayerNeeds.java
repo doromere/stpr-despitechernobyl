@@ -1,0 +1,49 @@
+package ru.despitechernobyl.core.inventory;
+
+/**
+ * Самочувствие игрока в тот момент, когда он хочет применить предмет: доза радиации, здоровье и сытость.
+ * Нужно, чтобы правила могли решить, есть ли смысл применять предмет (не тратить бинт при полном здоровье).
+ * Неизменяемый класс. Это правила (ядро): без Minecraft.
+ */
+public final class PlayerNeeds {
+
+    /** Полная сытость в единицах Minecraft. */
+    public static final double MAX_FOOD = 20.0;
+
+    private final double dose;
+    private final double health;
+    private final double maxHealth;
+    private final double foodLevel;
+
+    public PlayerNeeds(double dose, double health, double maxHealth, double foodLevel) {
+        this.dose = Math.max(0.0, dose);
+        this.maxHealth = Math.max(1.0, maxHealth);
+        this.health = Math.max(0.0, Math.min(this.maxHealth, health));
+        this.foodLevel = Math.max(0.0, Math.min(MAX_FOOD, foodLevel));
+    }
+
+    public double getDose() {
+        return dose;
+    }
+
+    public double getHealth() {
+        return health;
+    }
+
+    public double getMaxHealth() {
+        return maxHealth;
+    }
+
+    public double getFoodLevel() {
+        return foodLevel;
+    }
+
+    /** Сколько здоровья не хватает до полного. */
+    public double missingHealth() {
+        return maxHealth - health;
+    }
+
+    public boolean isHungry() {
+        return foodLevel < MAX_FOOD - 1.0e-6;
+    }
+}

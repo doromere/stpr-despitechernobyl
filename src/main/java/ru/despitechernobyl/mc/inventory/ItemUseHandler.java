@@ -11,7 +11,10 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.inventory.ItemUse;
+import ru.despitechernobyl.core.inventory.PlayerNeeds;
+import ru.despitechernobyl.core.inventory.UseProfile;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.radiation.RadiationState;
@@ -34,18 +37,33 @@ public final class ItemUseHandler {
     private ItemUseHandler() {
     }
 
+    /** Самочувствие игрока сейчас: доза, здоровье, сытость (по ним решаем, нужен ли предмет). */
+    public static PlayerNeeds needsOf(EntityPlayerMP player) {
+        RadiationState radiation = PlayerRadiation.of(player);
+        return new PlayerNeeds(radiation == null ? 0.0 : radiation.getDose(), player.getHealth(), player.getMaxHealth(),
+                player.getFoodStats().getFoodLevel());
+    }
+
     /** Запрос клиента «применить предмет из клетки». Тихо игнорируется, если применять нечего или уже идёт другое применение. */
     public static void start(EntityPlayerMP player, PlayerInventory inv, int cellX, int cellY) {
-        if (ACTIVE.containsKey(player.getUniqueID()) || player.isDead || player.getHealth() <= 0.0F) {
-            return;
-        }
         PlacedItem placed = inv.getGrid().itemAt(cellX, cellY);
-        RadiationState radiation = PlayerRadiation.of(player);
-        if (placed == null || radiation == null || !ItemUse.canStart(placed.getSpec(), radiation)) {
-            return;
+        if (placed != null) {
+            startFor(player, placed.getSpec());
         }
-        ACTIVE.put(player.getUniqueID(), new ItemUse(placed.getSpec()));
-        ModNetwork.CHANNEL.sendTo(new PacketItemUse(placed.getSpec().getId(), (float) placed.getSpec().getUseSeconds()), player);
+    }
+
+    /** Начать применение предмета {@code spec} (он должен лежать в рюкзаке). Тихо игнорируется, если нечего лечить или уже идёт другое применение. */
+    public static boolean startFor(EntityPlayerMP player, ItemSpec spec) {
+        if (ACTIVE.containsKey(player.getUniqueID()) || player.isDead || player.getHealth() <= 0.0F) {
+            return false;
+        }
+        PlayerInventory inv = PlayerInventoryHolder.of(player);
+        if (inv == null || inv.getGrid().totalCount(spec.getId()) < 1 || !ItemUse.canStart(spec, needsOf(player))) {
+            return false;
+        }
+        ACTIVE.put(player.getUniqueID(), new ItemUse(spec));
+        ModNetwork.CHANNEL.sendTo(new PacketItemUse(spec.getId(), (float) spec.getUseSeconds()), player);
+        return true;
     }
 
     public static boolean isUsing(EntityPlayerMP player) {
@@ -76,7 +94,16 @@ public final class ItemUseHandler {
         if (inv == null || radiation == null || !inv.consumeOne(use.getSpec().getId())) {
             return; // пока шло применение, предмет убрали из сетки
         }
-        ItemUse.applyEffect(use.getSpec(), radiation);
+        UseProfile profile = use.getSpec().getUse();
+        if (profile.getRadiationCure() > 0.0) {
+            ItemUse.applyEffect(use.getSpec(), radiation);
+        }
+        if (profile.getHeal() > 0.0) {
+            player.heal((float) profile.getHeal()); // при смертельной дозе восстановление не работает (RadiationDamageHandler)
+        }
+        if (profile.getFoodHunger() > 0.0) {
+            player.getFoodStats().addStats((int) Math.round(profile.getFoodHunger()), (float) profile.getFoodSaturation());
+        }
         ModNetwork.syncInventory(player);
         RadiationSync.send(player);
     }

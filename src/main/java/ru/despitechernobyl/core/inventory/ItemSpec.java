@@ -21,20 +21,19 @@ public final class ItemSpec {
     private final double capacityBonus; // для рюкзаков: прибавка к переносимому весу
     private final double staminaBonus; // для рюкзаков: прибавка к выносливости
     private final Map<HazardType, Double> protection; // рейтинги защиты (костюм, модули)
-    private final double radiationCure; // для антирада: на сколько единиц дозы снижает одно применение (0: не лечит)
-    private final double useSeconds; // сколько секунд длится применение (под эту длину потом делается анимация)
+    private final UseProfile use; // что делает применение (антирад, бинт, аптечка, еда) и сколько секунд длится (под эту длину потом делается анимация)
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable) {
         this(id, width, height, maxStack, weight, rotatable, null);
     }
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind) {
-        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap(), 0.0, 0.0);
+        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap(), UseProfile.NONE);
     }
 
     private ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind,
                      double capacityBonus, double staminaBonus, Map<HazardType, Double> protection,
-                     double radiationCure, double useSeconds) {
+                     UseProfile use) {
         if (id == null || id.isEmpty()) {
             throw new IllegalArgumentException("item id must not be empty");
         }
@@ -57,12 +56,7 @@ public final class ItemSpec {
                 || staminaBonus < 0 || Double.isNaN(staminaBonus) || Double.isInfinite(staminaBonus)) {
             throw new IllegalArgumentException("bad bonus: " + id);
         }
-        if (radiationCure < 0 || Double.isNaN(radiationCure) || Double.isInfinite(radiationCure)
-                || useSeconds < 0 || Double.isNaN(useSeconds) || Double.isInfinite(useSeconds)) {
-            throw new IllegalArgumentException("bad use values: " + id);
-        }
-        this.radiationCure = radiationCure;
-        this.useSeconds = useSeconds;
+        this.use = use == null ? UseProfile.NONE : use;
         this.slotKind = slotKind;
         this.capacityBonus = capacityBonus;
         this.staminaBonus = staminaBonus;
@@ -79,7 +73,7 @@ public final class ItemSpec {
 
     /** Копия с бонусами рюкзака: прибавка к вместимости (вес) и к выносливости. */
     public ItemSpec withBonuses(double capacityBonus, double staminaBonus) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, radiationCure, useSeconds);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use);
     }
 
     /** Копия с рейтингом защиты от опасности (100 закрывает уровень 1, 200 уровни 1 и 2 и т.д.). */
@@ -87,26 +81,39 @@ public final class ItemSpec {
         EnumMap<HazardType, Double> next = new EnumMap<>(HazardType.class);
         next.putAll(protection);
         next.put(type, rating);
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next, radiationCure, useSeconds);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next, use);
     }
 
     /** Копия, которую можно применить (антирад): одно применение снижает дозу на {@code radiationCure} и длится {@code useSeconds}. */
     public ItemSpec withUse(double radiationCure, double useSeconds) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection,
-                radiationCure, useSeconds);
+        return withUse(new UseProfile(radiationCure, use.getHeal(), use.getFoodHunger(), use.getFoodSaturation(), useSeconds));
     }
 
-    /** Можно ли применять предмет из сетки (правый клик). */
+    /** Копия с полным описанием применения (лечение радиации, здоровья, еда и время). */
+    public ItemSpec withUse(UseProfile profile) {
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, profile);
+    }
+
+    /** Можно ли применять предмет из сетки (правый клик, быстрые слоты). */
     public boolean isUsable() {
-        return radiationCure > 0.0;
+        return use.hasEffect();
+    }
+
+    public UseProfile getUse() {
+        return use;
     }
 
     public double getRadiationCure() {
-        return radiationCure;
+        return use.getRadiationCure();
+    }
+
+    /** Сколько здоровья восстанавливает одно применение (0, если не лечит). */
+    public double getHeal() {
+        return use.getHeal();
     }
 
     public double getUseSeconds() {
-        return useSeconds;
+        return use.getSeconds();
     }
 
     /** Рейтинг защиты этого предмета от опасности (0, если нет). */

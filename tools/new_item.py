@@ -13,6 +13,7 @@
   4. items.json                             размер в клетках, вес, стопка и прочее
   5. lang/ru_ru.lang и lang/en_us.lang      названия
   6. loot_tables/containers/<ящик>.json     (по желанию, --loot) чтобы предмет выпадал
+Лечащие предметы (--heal), еда (--food) и антирады (--cure) применяются правым кликом в инвентаре, клавишей C и в круговом меню (зажать C).
 
 Потом: gradlew build, в игре /dc inv give <имя>. Свою текстуру можно положить позже на то же место, скрипт повторно запускать не нужно.
 Параметр --dry-run показывает, что будет сделано, и ничего не меняет.
@@ -60,7 +61,9 @@ def parse_args():
     p.add_argument("--capacity-bonus", type=float, help="для рюкзаков: сколько кг добавляет к переносимому весу")
     p.add_argument("--stamina-bonus", type=float, help="для рюкзаков: сколько добавляет к запасу выносливости")
     p.add_argument("--cure", type=float, help="если предмет лечит радиацию: на сколько единиц дозы снижает (как антирад)")
-    p.add_argument("--use-seconds", type=float, default=2.0, help="сколько секунд длится применение (вместе с --cure), по умолчанию 2")
+    p.add_argument("--heal", type=float, help="если предмет лечит здоровье (бинт, аптечка): сколько восстанавливает (20 это всё здоровье, 2 одно сердечко)")
+    p.add_argument("--food", type=float, help="если предмет еда: на сколько единиц сытости (всего 20); насыщение берётся 0.6")
+    p.add_argument("--use-seconds", type=float, default=2.0, help="сколько секунд длится применение (вместе с --cure, --heal или --food), по умолчанию 2")
     p.add_argument("--loot", default="", help="в какие ящики добавить и с каким весом, например wooden_crate=10,metal_locker=5")
     p.add_argument("--dry-run", action="store_true", help="только показать, что будет сделано")
     return p.parse_args()
@@ -135,6 +138,12 @@ def plan(args):
         entry["staminaBonus"] = args.stamina_bonus
     if args.cure:
         entry["radiationCure"] = args.cure
+    if args.heal:
+        entry["heal"] = args.heal
+    if args.food:
+        entry["foodHunger"] = args.food
+        entry["foodSaturation"] = 0.6
+    if args.cure or args.heal or args.food:
         entry["useSeconds"] = args.use_seconds
     data["items"].append(entry)
     files[items_path] = json.dumps(data, indent=2, ensure_ascii=False) + ("\n" if raw.endswith("\n") else "")
