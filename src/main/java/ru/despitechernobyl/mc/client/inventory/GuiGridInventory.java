@@ -1,6 +1,8 @@
 package ru.despitechernobyl.mc.client.inventory;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -14,6 +16,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.relauncher.Side;
+import ru.despitechernobyl.mc.client.ui.UiFont;
+import ru.despitechernobyl.mc.config.ModConfig;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
@@ -340,9 +344,9 @@ public class GuiGridInventory extends GuiScreen {
         drawPackPanel(inv);
         drawPreview(inv);
         drawHeld(dmx, dmy);
+        drawTooltip(inv, dmx, dmy);
 
         GlStateManager.popMatrix();
-        drawTooltip(inv, mouseX, mouseY);
     }
 
     // --- вспомогательные рисовалки в координатах макета
@@ -360,34 +364,41 @@ public class GuiGridInventory extends GuiScreen {
         drawRect(x1 - 1, y1 - n, x1, y1, color);
     }
 
-    private int spacedWidth(String text, int gap) {
-        int w = 0;
-        for (int i = 0; i < text.length(); i++) {
-            w += fontRenderer.getCharWidth(text.charAt(i)) + (i + 1 < text.length() ? gap : 0);
+    /** Множитель размера текста из настроек (ui.textScale). */
+    private float ts() {
+        return (float) ModConfig.ui.textScale;
+    }
+
+    private float textWidth(String text, float size, float spacing, boolean bold) {
+        UiFont f = bold ? UiFont.bold() : UiFont.regular();
+        return f.width(text, size * ts(), spacing);
+    }
+
+    /** Рисует текст; если не помещается в {@code maxWidth}, уменьшает размер (но не меньше 60%). Возвращает ширину. */
+    private float text(String text, float x, float y, float size, int color, float spacing, boolean bold, float maxWidth) {
+        UiFont f = bold ? UiFont.bold() : UiFont.regular();
+        float sz = size * ts();
+        float w = f.width(text, sz, spacing);
+        if (maxWidth > 0 && w > maxWidth) {
+            sz = Math.max(size * ts() * 0.6F, sz * maxWidth / w);
+            w = f.width(text, sz, spacing);
         }
+        f.draw(text, x, y, sz, color, spacing);
         return w;
     }
 
-    /** Текст с разрядкой, как в макете. */
-    private void spaced(String text, int x, int y, int color, int gap) {
-        spaced(text, x, y, color, gap, false);
+    private void text(String text, float x, float y, float size, int color) {
+        text(text, x, y, size, color, 0.0F, false, 0.0F);
     }
 
-    private void spaced(String text, int x, int y, int color, int gap, boolean bold) {
-        int cx = x;
-        for (int i = 0; i < text.length(); i++) {
-            String ch = String.valueOf(text.charAt(i));
-            fontRenderer.drawString(bold ? "\u00a7l" + ch : ch, cx, y, color);
-            cx += fontRenderer.getCharWidth(text.charAt(i)) + (bold ? 1 : 0) + gap;
-        }
+    private void textRight(String text, float xRight, float y, float size, int color, float spacing, boolean bold) {
+        float w = textWidth(text, size, spacing, bold);
+        text(text, xRight - w, y, size, color, spacing, bold, 0.0F);
     }
 
-    private void spacedRight(String text, int xRight, int y, int color, int gap) {
-        spaced(text, xRight - spacedWidth(text, gap), y, color, gap);
-    }
-
-    private void spacedCentered(String text, int xCenter, int y, int color, int gap) {
-        spaced(text, xCenter - spacedWidth(text, gap) / 2, y, color, gap);
+    private void textCentered(String text, float xCenter, float y, float size, int color, float spacing, boolean bold, float maxWidth) {
+        float w = Math.min(textWidth(text, size, spacing, bold), maxWidth > 0 ? maxWidth : Float.MAX_VALUE);
+        text(text, xCenter - w / 2.0F, y, size, color, spacing, bold, maxWidth);
     }
 
     private String up(String key) {
@@ -396,9 +407,9 @@ public class GuiGridInventory extends GuiScreen {
 
     private void heading(int[] panel, String title, String right) {
         drawRect(panel[0] + 32, 183, panel[0] + 37, 188, C_TEXT);
-        spaced(title, panel[0] + 46, 181, C_TEXT, 2, true);
+        text(title, panel[0] + 46, 175, 17, C_TEXT, 2.0F, true, 0.0F);
         if (right != null) {
-            spacedRight(right, panel[2] - 30, 182, C_LABEL, 1);
+            textRight(right, panel[2] - 30, 177, 14, C_LABEL, 1.0F, false);
         }
     }
 
@@ -406,7 +417,7 @@ public class GuiGridInventory extends GuiScreen {
 
     private void drawModulesPanel(PlayerInventory inv) {
         box(PANEL_MODULES[0], PANEL_MODULES[1], PANEL_MODULES[2], PANEL_MODULES[3], C_PANEL, C_PANEL_EDGE);
-        spacedCentered(up("ui.despitechernobyl.modules"), 410, 199, C_LABEL, 2);
+        textCentered(up("ui.despitechernobyl.modules"), 410, 196, 13, C_LABEL, 2.0F, false, 100.0F);
         for (SlotView s : SLOTS) {
             if (s.kind == SlotKind.DEVICE) {
                 drawCircleSlot(inv, s);
@@ -472,11 +483,12 @@ public class GuiGridInventory extends GuiScreen {
     private void drawCard(PlayerInventory inv, SlotView s) {
         box(s.x0, s.y0, s.x1, s.y1, C_CARD, C_CARD_EDGE);
         brackets(s.x0, s.y0, s.x1, s.y1, 0xFF6A6A6A);
-        spaced(slotLabel(inv, s.kind), s.x0 + 10, s.y0 + 10, C_LABEL, 1);
+        int innerW = s.x1 - s.x0 - 20 - (s.badge != null ? 26 : 0);
+        text(slotLabel(inv, s.kind), s.x0 + 10, s.y0 + 8, 12, C_LABEL, 1.0F, false, innerW);
         if (s.badge != null) {
             drawRect(s.x1 - 28, s.y0 + 8, s.x1 - 10, s.y0 + 26, C_CARD_EDGE);
             drawRect(s.x1 - 27, s.y0 + 9, s.x1 - 11, s.y0 + 25, C_CARD);
-            fontRenderer.drawString(s.badge, s.x1 - 19 - fontRenderer.getStringWidth(s.badge) / 2, s.y0 + 13, C_TEXT);
+            textCentered(s.badge, s.x1 - 19, s.y0 + 9, 13, C_TEXT, 0.0F, true, 0.0F);
         }
         ItemSpec spec = inv.getLoadout().get(s.kind, s.index);
         if (spec == null) {
@@ -484,32 +496,33 @@ public class GuiGridInventory extends GuiScreen {
         }
         boolean dim = holding && !heldFromGrid && heldKind == s.kind && heldIndex == s.index;
         boolean tall = s.y1 - s.y0 >= 120;
-        if (tall) {
-            drawItem(spec, 1, s.x0 + 8, s.y0 + 24, s.x1 - s.x0 - 16, s.y1 - s.y0 - 48, dim, 150);
-        } else {
+        if (!tall) {
             drawItem(spec, 1, s.x0 + 8, s.y0 + 14, s.x1 - s.x0 - 16, s.y1 - s.y0 - 22, dim, 56);
             return; // низкие карточки (детектор, нож, граната): без подписи внизу, как в макете
         }
-        String name = stackFor(spec, 1).getDisplayName().toUpperCase(Locale.ROOT);
-        if (s.kind == SlotKind.ARMOR) {
-            int y = s.y1 - 16;
-            int x = s.x0 + 10;
+        boolean armor = s.kind == SlotKind.ARMOR;
+        drawItem(spec, 1, s.x0 + 8, s.y0 + 24, s.x1 - s.x0 - 16, s.y1 - s.y0 - (armor ? 74 : 54), dim, 150);
+        int left = s.x0 + 10;
+        int right = s.x1 - 10;
+        int row = s.y1 - 26;
+        if (armor) {
+            // два ряда по две опасности: подпись серым, значение белым
             String[] keys = {"RADIATION", "CHEMICAL", "PSIONIC", "THERMAL"};
-            for (String key : keys) {
-                String label = I18n.format("ui.despitechernobyl.hazard." + key);
-                String value = String.valueOf((int) inv.protectionRating(HazardType.valueOf(key)));
-                fontRenderer.drawString(label, x, y, C_LABEL);
-                x += fontRenderer.getStringWidth(label) + 4;
-                fontRenderer.drawString(value, x, y, C_TEXT);
-                x += fontRenderer.getStringWidth(value) + 10;
+            for (int i = 0; i < keys.length; i++) {
+                int cx = left + (i % 2) * ((right - left) / 2);
+                int cy = s.y1 - 48 + (i / 2) * 20;
+                String label = I18n.format("ui.despitechernobyl.hazard." + keys[i]);
+                String value = String.valueOf((int) inv.protectionRating(HazardType.valueOf(keys[i])));
+                float w = text(label, cx, cy, 12, C_LABEL, 0.0F, false, 0.0F);
+                text(value, cx + w + 8, cy, 13, C_TEXT, 0.0F, true, 0.0F);
             }
         } else if (s.kind == SlotKind.BACKPACK && spec.getSlotKind() == SlotKind.BACKPACK) {
-            fontRenderer.drawString(I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()), s.x0 + 10, s.y1 - 16, C_TEXT);
+            text(I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()), left, row, 13, C_TEXT, 0.0F, false, right - left);
         } else if (s.kind == SlotKind.BACKPACK) {
-            fontRenderer.drawString(I18n.format("ui.despitechernobyl.cells"), s.x0 + 10, s.y1 - 16, C_LABEL);
-            fontRenderer.drawString("0 / -", s.x1 - 10 - fontRenderer.getStringWidth("0 / -"), s.y1 - 16, C_TEXT);
+            text(up("ui.despitechernobyl.cells"), left, row, 12, C_LABEL, 1.0F, false, 0.0F);
+            textRight("0 / -", right, row, 13, C_TEXT, 0.0F, true);
         } else {
-            fontRenderer.drawString(name.length() > 22 ? name.substring(0, 22) : name, s.x0 + 10, s.y1 - 16, C_LABEL);
+            text(stackFor(spec, 1).getDisplayName().toUpperCase(Locale.ROOT), left, row, 12, C_LABEL, 0.5F, false, right - left);
         }
     }
 
@@ -586,17 +599,14 @@ public class GuiGridInventory extends GuiScreen {
         double perKg = (x1 - x0) / scaleMax;
         Encumbrance state = inv.encumbrance();
 
-        spaced(up("ui.despitechernobyl.load"), x0, 778, C_LABEL, 2);
+        text(up("ui.despitechernobyl.load"), x0, 772, 13, C_LABEL, 2.0F, false, 0.0F);
         String cap = " / " + String.format(Locale.ROOT, "%.1f", capacity) + " " + up("ui.despitechernobyl.kg");
-        int capW = fontRenderer.getStringWidth(cap);
-        fontRenderer.drawString(cap, x1 - capW, 782, C_LABEL);
+        float capW = textWidth(cap, 14, 0.0F, false);
+        text(cap, x1 - capW, 777, 14, C_LABEL, 0.0F, false, 0.0F);
         String value = String.format(Locale.ROOT, "%.1f", weight);
         int valueColor = state.getLevel() == Encumbrance.Level.NORMAL ? C_TEXT : C_RED;
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(x1 - capW - fontRenderer.getStringWidth(value) * 1.6F, 774, 0);
-        GlStateManager.scale(1.6F, 1.6F, 1.0F);
-        fontRenderer.drawString(value, 0, 0, valueColor);
-        GlStateManager.popMatrix();
+        float valueW = textWidth(value, 28, 0.0F, true);
+        text(value, x1 - capW - valueW - 4, 760, 28, valueColor, 0.0F, true, 0.0F);
 
         int barY = 803;
         drawRect(x0, barY, x1, barY + 3, 0xFF2A2A2A);
@@ -613,15 +623,17 @@ public class GuiGridInventory extends GuiScreen {
             String label = String.valueOf((int) kg);
             int lx = x0 + (int) Math.round(kg * perKg);
             boolean mark = Math.abs(kg - capacity) < 5.0;
-            fontRenderer.drawString(label, kg == 0 ? lx : lx - fontRenderer.getStringWidth(label) / 2, 819, mark ? C_RED : C_DIM);
+            float lw = textWidth(label, 12, 0.0F, false);
+            float lxText = kg == 0 ? lx : (kg >= scaleMax - 0.001 ? lx - lw : lx - lw / 2.0F);
+            text(label, lxText, 814, 12, mark ? C_RED : C_DIM, 0.0F, false, 0.0F);
         }
 
         ItemSpec pack = inv.getLoadout().get(SlotKind.BACKPACK, 0);
         if (pack != null && pack.getSlotKind() == SlotKind.BACKPACK) {
             double stamina = inv.carryProfile().getMaxStamina();
-            spaced(up("ui.despitechernobyl.stamina"), x0, 856, C_LABEL, 2);
+            text(up("ui.despitechernobyl.stamina"), x0, 846, 13, C_LABEL, 2.0F, false, 0.0F);
             String st = String.format(Locale.ROOT, "%.0f / %.0f", stamina, stamina);
-            fontRenderer.drawString(st, x1 - fontRenderer.getStringWidth(st), 856, C_TEXT);
+            textRight(st, x1, 845, 14, C_TEXT, 0.0F, false);
             drawRect(x0, 872, x1, 875, C_TEXT);
         }
     }
@@ -685,9 +697,9 @@ public class GuiGridInventory extends GuiScreen {
         GlStateManager.popMatrix();
     }
 
-    // --- подсказка (рисуется вне холста, в обычных координатах GUI)
+    // --- подсказка (рисуется на холсте, тем же шрифтом)
 
-    private void drawTooltip(PlayerInventory inv, int mouseX, int mouseY) {
+    private void drawTooltip(PlayerInventory inv, double dmx, double dmy) {
         if (holding || hitType == HIT_NONE || hitType == HIT_PANEL) {
             return;
         }
@@ -709,26 +721,47 @@ public class GuiGridInventory extends GuiScreen {
         if (spec != null) {
             lines.add(stackFor(spec, 1).getDisplayName());
             if (count > 1) {
-                lines.add("§7" + I18n.format("gui.despitechernobyl.inventory.tip.count", count));
+                lines.add(I18n.format("gui.despitechernobyl.inventory.tip.count", count));
             }
-            lines.add("§7" + I18n.format("gui.despitechernobyl.inventory.tip.size", spec.getWidth(), spec.getHeight()));
-            lines.add("§7" + I18n.format("gui.despitechernobyl.inventory.tip.weight", String.format(Locale.ROOT, "%.2f", spec.getWeight() * count)));
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.size", spec.getWidth(), spec.getHeight()));
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.weight", String.format(Locale.ROOT, "%.2f", spec.getWeight() * count)));
             for (HazardType t : HazardType.values()) {
                 if (spec.getProtection(t) > 0.0) {
-                    lines.add("§7" + I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + (int) spec.getProtection(t));
+                    lines.add(I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + (int) spec.getProtection(t));
                 }
             }
             if (spec.getCapacityBonus() > 0.0) {
-                lines.add("§7" + I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()));
+                lines.add(I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()));
             }
             if (spec.getStaminaBonus() > 0.0) {
-                lines.add("§7" + I18n.format("ui.despitechernobyl.pack.stamina", (int) spec.getStaminaBonus()));
+                lines.add(I18n.format("ui.despitechernobyl.pack.stamina", (int) spec.getStaminaBonus()));
             }
         }
-        if (!lines.isEmpty()) {
-            drawHoveringText(lines, mouseX, mouseY);
-            RenderHelper.disableStandardItemLighting();
+        if (lines.isEmpty()) {
+            return;
         }
+        float w = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            w = Math.max(w, textWidth(lines.get(i), i == 0 ? 16 : 14, 0.0F, i == 0));
+        }
+        float lineH = 22 * ts();
+        float h = lines.size() * lineH + 14;
+        float bw = w + 24;
+        float x = (float) dmx + 24;
+        float y = (float) dmy + 8;
+        if (x + bw > CANVAS_W - 10) {
+            x = (float) dmx - bw - 12;
+        }
+        if (y + h > CANVAS_H - 10) {
+            y = (float) CANVAS_H - 10 - h;
+        }
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, 0, 400);
+        box((int) x, (int) y, (int) (x + bw), (int) (y + h), 0xFF141414, 0xFF4A4A4A);
+        for (int i = 0; i < lines.size(); i++) {
+            text(lines.get(i), x + 12, y + 8 + i * lineH, i == 0 ? 16 : 14, i == 0 ? C_TEXT : C_LABEL, 0.0F, i == 0, 0.0F);
+        }
+        GlStateManager.popMatrix();
     }
 
     // --- предметы
@@ -747,8 +780,60 @@ public class GuiGridInventory extends GuiScreen {
 
     /** Иконка занимает около 60% меньшей стороны области, но не больше {@code maxPx} пикселей макета (как в макете: иконка не заполняет клетку). */
     private void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, int maxPx) {
-        ItemStack stack = stackFor(spec, count);
         float px = Math.max(28.0F, Math.min(maxPx, 0.62F * Math.min(w, h)));
+        ResourceLocation icon = iconFor(spec);
+        if (icon != null) {
+            drawIconTexture(icon, x + (w - px) / 2.0F, y + (h - px) / 2.0F, px, dim ? 0.35F : 1.0F);
+        } else {
+            drawItemModel(spec, count, x, y, w, h, dim, px);
+        }
+        if (count > 1) {
+            String text = String.valueOf(count);
+            textRight(text, x + w - 6, y + h - 17, 13, C_LABEL, 0.0F, false);
+        }
+    }
+
+    private static final Map<String, ResourceLocation> ICONS = new HashMap<>();
+
+    /** Своя гладкая иконка из textures/gui/icons/<имя>.png, если файл есть (иначе null). */
+    private ResourceLocation iconFor(ItemSpec spec) {
+        String id = spec.getId();
+        if (ICONS.containsKey(id)) {
+            return ICONS.get(id);
+        }
+        ResourceLocation item = new ResourceLocation(id);
+        ResourceLocation loc = new ResourceLocation(item.getResourceDomain(), "textures/gui/icons/" + item.getResourcePath() + ".png");
+        ResourceLocation found = null;
+        try {
+            mc.getResourceManager().getResource(loc).close();
+            found = loc;
+        } catch (IOException e) {
+            // файла нет: используем обычную модель предмета
+        }
+        ICONS.put(id, found);
+        return found;
+    }
+
+    private static final java.util.Set<ResourceLocation> SMOOTHED = new java.util.HashSet<>();
+
+    private void drawIconTexture(ResourceLocation loc, float x, float y, float size, float alpha) {
+        mc.getTextureManager().bindTexture(loc);
+        if (SMOOTHED.add(loc)) {
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        }
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.disableLighting();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, alpha);
+        drawModalRectWithCustomSizedTexture((int) Math.round(x), (int) Math.round(y), 0, 0, Math.round(size), Math.round(size), size, size);
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Запасной вариант: обычная модель предмета Minecraft (для предметов без своей иконки). */
+    private void drawItemModel(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, float px) {
+        ItemStack stack = stackFor(spec, count);
         float s = px / 16.0F;
         GlStateManager.pushMatrix();
         GlStateManager.translate(x + (w - 16 * s) / 2.0F, y + (h - 16 * s) / 2.0F, 0);
@@ -761,13 +846,6 @@ public class GuiGridInventory extends GuiScreen {
         RenderHelper.disableStandardItemLighting();
         GlStateManager.popMatrix();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        if (count > 1) {
-            String text = String.valueOf(count);
-            GlStateManager.disableLighting();
-            GlStateManager.disableDepth();
-            fontRenderer.drawString(text, x + w - 6 - fontRenderer.getStringWidth(text), y + h - 12, C_LABEL);
-            GlStateManager.enableDepth();
-        }
     }
 
     // --- обрезка по области (для прокрутки): координаты макета переводим в пиксели окна

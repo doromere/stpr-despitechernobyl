@@ -21,6 +21,17 @@ public class ModConfig {
     @Config.Comment("Анимация доставания ПДА (клавиша P). Положение сцены перед камерой подгоняется командой /dcpda.")
     public static final Pda pda = new Pda();
 
+    @Config.Name("ui")
+    @Config.Comment("Внешний вид экранов мода (инвентарь и другие).")
+    public static final Ui ui = new Ui();
+
+    public static class Ui {
+
+        @Config.Comment("Размер текста на наших экранах. 1.0 = как в макете, 1.3 и больше удобнее на маленьком окне или экране 4K.")
+        @Config.RangeDouble(min = 0.6, max = 2.5)
+        public double textScale = 1.2;
+    }
+
     public static class Camera {
 
         @Config.Comment("Включить эффекты камеры. Переключается клавишей (по умолчанию F7).")
