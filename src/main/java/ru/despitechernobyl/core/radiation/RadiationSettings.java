@@ -14,8 +14,10 @@ public final class RadiationSettings {
     private final double highAt;
     private final double lethalAt;
     private final double decayPerSecond;
+    private final double[] ratesPerLevel; // доза в секунду для уровней 1..5
 
-    public RadiationSettings(double maxDose, double lowAt, double mediumAt, double highAt, double lethalAt, double decayPerSecond) {
+    public RadiationSettings(double maxDose, double lowAt, double mediumAt, double highAt, double lethalAt, double decayPerSecond,
+                             double[] ratesPerLevel) {
         if (!(maxDose > 0.0) || Double.isInfinite(maxDose)) {
             throw new IllegalArgumentException("maxDose must be positive: " + maxDose);
         }
@@ -25,6 +27,15 @@ public final class RadiationSettings {
         if (!(decayPerSecond >= 0.0) || Double.isInfinite(decayPerSecond)) {
             throw new IllegalArgumentException("decayPerSecond must be >= 0: " + decayPerSecond);
         }
+        if (ratesPerLevel == null || ratesPerLevel.length != HazardLevels.MAX_LEVEL) {
+            throw new IllegalArgumentException("ratesPerLevel must have " + HazardLevels.MAX_LEVEL + " values");
+        }
+        for (int i = 0; i < ratesPerLevel.length; i++) {
+            if (!(ratesPerLevel[i] >= 0.0) || Double.isInfinite(ratesPerLevel[i]) || (i > 0 && ratesPerLevel[i] < ratesPerLevel[i - 1])) {
+                throw new IllegalArgumentException("rates must be >= 0 and must not decrease with level");
+            }
+        }
+        this.ratesPerLevel = ratesPerLevel.clone();
         this.maxDose = maxDose;
         this.lowAt = lowAt;
         this.mediumAt = mediumAt;
@@ -33,9 +44,23 @@ public final class RadiationSettings {
         this.decayPerSecond = decayPerSecond;
     }
 
-    /** Предел 100, пороги 10% / 30% / 60% / 90%, организм выводит 0.02 единицы в секунду. */
+    /**
+     * Предел 100, пороги 10% / 30% / 60% / 90%, организм выводит 0.02 единицы в секунду.
+     * Скорость набора дозы без защиты по уровням 1..5: 0.1 / 0.4 / 1.0 / 2.5 / 6.0 в секунду
+     * (от уровня 1 до смертельной дозы примерно 15 минут, от уровня 5 меньше 20 секунд).
+     */
     public static RadiationSettings defaults() {
-        return new RadiationSettings(100.0, 0.10, 0.30, 0.60, 0.90, 0.02);
+        return new RadiationSettings(100.0, 0.10, 0.30, 0.60, 0.90, 0.02, new double[] {0.1, 0.4, 1.0, 2.5, 6.0});
+    }
+
+    /**
+     * Сколько дозы в секунду получает игрок в зоне данного уровня (1..5) с учётом спада к краю зоны ({@code falloff} 0..1)
+     * и рейтинга защиты от радиации.
+     */
+    public double dosePerSecond(int hazardLevel, double falloff, double protectionRating) {
+        int level = HazardLevels.clamp(hazardLevel);
+        double edge = Math.max(0.0, Math.min(1.0, falloff));
+        return ratesPerLevel[level - 1] * edge * HazardLevels.passFraction(protectionRating, level);
     }
 
     public double getMaxDose() {

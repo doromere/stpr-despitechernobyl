@@ -10,7 +10,10 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.inventory.PlayerInventory;
+import ru.despitechernobyl.core.radiation.HazardType;
 import ru.despitechernobyl.core.radiation.RadiationState;
+import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
 
 /** Подключает радиацию к игрокам: создание, перенос при респавне и раз в секунду набор дозы в зонах. */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID)
@@ -55,7 +58,10 @@ public final class RadiationEvents {
         if (state == null) {
             return;
         }
-        double intensity = RadiationZonesData.get(player.world).intensityAt(player.posX, player.posY, player.posZ);
-        state.tick(PERIOD_TICKS / 20.0, intensity, 0.0); // защиты от брони пока нет: 0
+        PlayerInventory inv = PlayerInventoryHolder.of(player);
+        double rating = inv == null ? 0.0 : inv.protectionRating(HazardType.RADIATION);
+        double perSecond = RadiationZonesData.get(player.world)
+                .dosePerSecondAt(player.posX, player.posY, player.posZ, PlayerRadiation.SETTINGS, rating);
+        state.tick(PERIOD_TICKS / 20.0, perSecond);
     }
 }

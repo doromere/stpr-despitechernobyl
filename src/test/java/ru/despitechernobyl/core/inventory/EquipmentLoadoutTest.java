@@ -17,7 +17,7 @@ public class EquipmentLoadoutTest {
     @Test
     public void slotCounts() {
         EquipmentLoadout l = new EquipmentLoadout();
-        assertEquals(3, l.slotCount(SlotKind.DEVICE));
+        assertEquals(5, l.slotCount(SlotKind.DEVICE));
         assertEquals(1, l.slotCount(SlotKind.ARMOR));
         assertEquals(1, l.slotCount(SlotKind.BACKPACK));
         assertEquals(0, l.slotCount(SlotKind.ARTIFACT_CONTAINER)); // отдельного слота нет, он делит слот рюкзака
@@ -42,19 +42,21 @@ public class EquipmentLoadoutTest {
     }
 
     @Test
-    public void devicesFillThreeSlotsThenFail() {
+    public void devicesFillFiveSlotsThenFail() {
         EquipmentLoadout l = new EquipmentLoadout();
         assertEquals(0, l.equipFirstFree(item("plate", SlotKind.DEVICE, 2)));
         assertEquals(1, l.equipFirstFree(item("mesh", SlotKind.DEVICE, 1)));
         assertEquals(2, l.equipFirstFree(item("x", SlotKind.DEVICE, 1)));
-        assertEquals(-1, l.equipFirstFree(item("y", SlotKind.DEVICE, 1)));
+        assertEquals(3, l.equipFirstFree(item("y", SlotKind.DEVICE, 1)));
+        assertEquals(4, l.equipFirstFree(item("z", SlotKind.DEVICE, 1)));
+        assertEquals(-1, l.equipFirstFree(item("w", SlotKind.DEVICE, 1)));
     }
 
     @Test
     public void badIndexAndNullAreSafe() {
         EquipmentLoadout l = new EquipmentLoadout();
         ItemSpec dev = item("d", SlotKind.DEVICE, 1);
-        assertFalse(l.equip(dev, SlotKind.DEVICE, 3));
+        assertFalse(l.equip(dev, SlotKind.DEVICE, 5));
         assertFalse(l.equip(dev, SlotKind.DEVICE, -1));
         assertFalse(l.equip(null, SlotKind.DEVICE, 0));
         assertNull(l.get(SlotKind.DEVICE, 9));
@@ -103,5 +105,20 @@ public class EquipmentLoadoutTest {
         assertFalse(l.equip(box, SlotKind.BACKPACK, 0)); // занято рюкзаком
         assertFalse(l.equip(box, SlotKind.ARTIFACT_CONTAINER, 0)); // отдельного слота нет
         assertEquals(-1, l.equipFirstFree(item("artbox2", SlotKind.ARTIFACT_CONTAINER, 1))); // слот рюкзака занят
+    }
+
+    @Test
+    public void protectionSumsOverSuitAndModules() {
+        EquipmentLoadout l = new EquipmentLoadout();
+        l.equip(item("suit", SlotKind.ARMOR, 5).withProtection(ru.despitechernobyl.core.radiation.HazardType.RADIATION, 100.0),
+                SlotKind.ARMOR, 0);
+        l.equipFirstFree(item("module", SlotKind.DEVICE, 1).withProtection(ru.despitechernobyl.core.radiation.HazardType.RADIATION, 50.0));
+        assertEquals(150.0, l.totalProtection(ru.despitechernobyl.core.radiation.HazardType.RADIATION), 1e-9);
+        assertEquals(0.0, l.totalProtection(ru.despitechernobyl.core.radiation.HazardType.THERMAL), 1e-9);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void negativeProtectionRejected() {
+        item("x", SlotKind.ARMOR, 1).withProtection(ru.despitechernobyl.core.radiation.HazardType.CHEMICAL, -1.0);
     }
 }

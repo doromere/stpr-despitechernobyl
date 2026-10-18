@@ -1,5 +1,10 @@
 package ru.despitechernobyl.core.inventory;
 
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
+import ru.despitechernobyl.core.radiation.HazardType;
+
 /**
  * Свойства предмета для сетки: размер в клетках, предел стопки, вес и можно ли поворачивать.
  * Это правила (ядро): без Minecraft. Значения приходят из конфига предметов, а не из кода.
@@ -15,17 +20,18 @@ public final class ItemSpec {
     private final SlotKind slotKind; // null: предмет не надевается
     private final double capacityBonus; // для рюкзаков: прибавка к переносимому весу
     private final double staminaBonus; // для рюкзаков: прибавка к выносливости
+    private final Map<HazardType, Double> protection; // рейтинги защиты (костюм, модули)
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable) {
         this(id, width, height, maxStack, weight, rotatable, null);
     }
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind) {
-        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0);
+        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap());
     }
 
     private ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind,
-                     double capacityBonus, double staminaBonus) {
+                     double capacityBonus, double staminaBonus, Map<HazardType, Double> protection) {
         if (id == null || id.isEmpty()) {
             throw new IllegalArgumentException("item id must not be empty");
         }
@@ -51,11 +57,34 @@ public final class ItemSpec {
         this.slotKind = slotKind;
         this.capacityBonus = capacityBonus;
         this.staminaBonus = staminaBonus;
+        EnumMap<HazardType, Double> copy = new EnumMap<>(HazardType.class);
+        for (Map.Entry<HazardType, Double> e : protection.entrySet()) {
+            double rating = e.getValue();
+            if (!(rating >= 0.0) || Double.isInfinite(rating)) {
+                throw new IllegalArgumentException("bad protection rating: " + id);
+            }
+            copy.put(e.getKey(), rating);
+        }
+        this.protection = Collections.unmodifiableMap(copy);
     }
 
     /** Копия с бонусами рюкзака: прибавка к вместимости (вес) и к выносливости. */
     public ItemSpec withBonuses(double capacityBonus, double staminaBonus) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection);
+    }
+
+    /** Копия с рейтингом защиты от опасности (100 закрывает уровень 1, 200 уровни 1 и 2 и т.д.). */
+    public ItemSpec withProtection(HazardType type, double rating) {
+        EnumMap<HazardType, Double> next = new EnumMap<>(HazardType.class);
+        next.putAll(protection);
+        next.put(type, rating);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next);
+    }
+
+    /** Рейтинг защиты этого предмета от опасности (0, если нет). */
+    public double getProtection(HazardType type) {
+        Double rating = protection.get(type);
+        return rating == null ? 0.0 : rating;
     }
 
     public double getCapacityBonus() {

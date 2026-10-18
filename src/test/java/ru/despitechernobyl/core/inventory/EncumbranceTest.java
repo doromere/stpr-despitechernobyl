@@ -9,7 +9,7 @@ import org.junit.Test;
 public class EncumbranceTest {
 
     private static final CarryProfile BODY = new CarryProfile(40.0, 100.0);
-    private static final EncumbranceSettings SET = EncumbranceSettings.defaults(); // предел 50
+    private static final EncumbranceSettings SET = new EncumbranceSettings(10.0, 0.4); // вместимость 40, предел 50
 
     @Test
     public void normalUpToCapacity() {
@@ -73,6 +73,27 @@ public class EncumbranceTest {
 
     @Test(expected = IllegalArgumentException.class)
     public void badSettingsRejected() {
-        new EncumbranceSettings(0.25, 0.0);
+        new EncumbranceSettings(10.0, 0.0);
+    }
+
+    @Test
+    public void defaultsGiveBaseCapacity60AndLimit80() {
+        EncumbranceSettings d = EncumbranceSettings.defaults();
+        assertEquals(80.0, d.hardLimit(InventoryDefaults.BASE_CAPACITY), 1e-9);
+        CarryProfile body = new CarryProfile(InventoryDefaults.BASE_CAPACITY, InventoryDefaults.BASE_STAMINA);
+        assertEquals(Encumbrance.Level.NORMAL, Encumbrance.evaluate(60.0, body, d).getLevel());
+        assertEquals(Encumbrance.Level.HEAVY, Encumbrance.evaluate(60.1, body, d).getLevel());
+        assertEquals(Encumbrance.Level.IMMOBILE, Encumbrance.evaluate(80.0, body, d).getLevel());
+    }
+
+    @Test
+    public void biggerCapacityRaisesLimitByTheSameAmount() {
+        EncumbranceSettings d = EncumbranceSettings.defaults();
+        assertEquals(95.0, d.hardLimit(75.0), 1e-9);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void bufferMustBePositive() {
+        new EncumbranceSettings(0.0, 0.4);
     }
 }

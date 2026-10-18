@@ -27,14 +27,15 @@ public final class RadiationState {
     }
 
     /**
-     * Проходит время {@code seconds}. В зоне с силой {@code intensity} (единиц в секунду) и защитой {@code protection}
-     * (0..1) доза растёт, а организм одновременно потихоньку выводит часть. Возвращает, на сколько изменилась доза.
+     * Проходит время {@code seconds}. {@code dosePerSecond} это уже готовая скорость набора дозы с учётом уровня зоны и защиты
+     * (см. {@link RadiationSettings#dosePerSecond}); организм одновременно потихоньку выводит часть.
+     * Возвращает, на сколько изменилась доза.
      */
-    public double tick(double seconds, double intensity, double protection) {
+    public double tick(double seconds, double dosePerSecond) {
         if (!(seconds > 0.0)) {
             return 0.0;
         }
-        double gain = Math.max(0.0, intensity) * (1.0 - Math.max(0.0, Math.min(Protection.MAX, protection))) * seconds;
+        double gain = Math.max(0.0, dosePerSecond) * seconds;
         double loss = settings.getDecayPerSecond() * seconds;
         double before = dose;
         dose = clamp(dose + gain - loss);

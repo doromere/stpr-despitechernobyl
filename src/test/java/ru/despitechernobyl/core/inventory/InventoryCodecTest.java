@@ -24,7 +24,7 @@ public class InventoryCodecTest {
     public void roundTripKeepsPositionsStacksAndEquipment() {
         PlayerInventory inv = new PlayerInventory();
         inv.getGrid().place(RIFLE, 1, 3, 2, false);
-        inv.getGrid().place(MEDKIT, 4, 9, 5, false);
+        inv.getGrid().place(MEDKIT, 4, 8, 5, false);
         inv.getLoadout().equip(ARMOR, SlotKind.ARMOR, 0);
 
         InventoryCodec.Decoded d = InventoryCodec.decode(InventoryCodec.encode(inv), CATALOG);
@@ -33,7 +33,7 @@ public class InventoryCodecTest {
         PlayerInventory back = d.getInventory();
         assertEquals(3, back.getGrid().itemAt(7, 3).getX());
         assertEquals(2, back.getGrid().itemAt(7, 3).getY());
-        assertEquals(4, back.getGrid().itemAt(9, 5).getCount());
+        assertEquals(4, back.getGrid().itemAt(8, 5).getCount());
         assertEquals("armor", back.getLoadout().get(SlotKind.ARMOR, 0).getId());
         assertEquals(inv.totalWeight(), back.totalWeight(), 1e-9);
     }
@@ -60,8 +60,8 @@ public class InventoryCodecTest {
         inv.getGrid().place(MEDKIT, 1, 0, 0, false);
         inv.getGrid().place(MEDKIT, 1, 1, 0, false);
         byte[] data = InventoryCodec.encode(inv);
-        // Теперь медкит стал огромным 10×6: на старое место не встанет, перекладывается сам.
-        ItemSpec huge = new ItemSpec("medkit", 10, 6, 1, 0.5, false);
+        // Теперь медкит стал огромным (вся сетка): на старое место не встанет, перекладывается сам.
+        ItemSpec huge = new ItemSpec("medkit", InventoryDefaults.GRID_WIDTH, InventoryDefaults.GRID_HEIGHT, 1, 0.5, false);
         InventoryCodec.Decoded d = InventoryCodec.decode(data, new ItemCatalog(Arrays.asList(huge)));
         assertEquals(1, d.getInventory().getGrid().totalCount("medkit")); // поместилась одна
         assertEquals(Integer.valueOf(1), d.getLost().get("medkit"));

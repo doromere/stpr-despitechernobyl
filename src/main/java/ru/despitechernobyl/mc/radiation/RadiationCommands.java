@@ -4,14 +4,17 @@ import net.minecraft.command.CommandException;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.text.TextComponentString;
+import ru.despitechernobyl.core.inventory.PlayerInventory;
+import ru.despitechernobyl.core.radiation.HazardType;
 import ru.despitechernobyl.core.radiation.RadiationState;
+import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
 
 /**
  * Админская диагностика радиации (подкоманды /dc rad ...):
  *   /dc rad                        показать дозу и уровень
  *   /dc rad cure <число>           снизить дозу
  *   /dc rad set <число>            задать дозу (для проверки)
- *   /dc rad zone add <радиус> <сила>   создать зону заражения вокруг вас (сила: единиц дозы в секунду)
+ *   /dc rad zone add <радиус> <уровень 1..5>   создать зону заражения вокруг вас
  *   /dc rad zone list              список зон этого измерения
  *   /dc rad zone remove <номер>    удалить зону
  */
@@ -44,7 +47,7 @@ public final class RadiationCommands {
                 zone(player, args);
                 return;
             default:
-                throw new WrongUsageException("/dc rad [status | cure <число> | set <число> | zone add <радиус> <сила> | zone list | zone remove <номер>]");
+                throw new WrongUsageException("/dc rad [status | cure <число> | set <число> | zone add <радиус> <уровень 1-5> | zone list | zone remove <номер>]");
         }
     }
 
@@ -55,12 +58,12 @@ public final class RadiationCommands {
             case "add": {
                 need(args, 5);
                 double radius = number(args[3]);
-                double intensity = number(args[4]);
+                int level = (int) number(args[4]);
                 try {
-                    int id = data.add(player.posX, player.posY, player.posZ, radius, intensity);
-                    say(player, "Зона №" + id + " создана: радиус " + radius + ", сила " + intensity + " ед/с");
+                    int id = data.add(player.posX, player.posY, player.posZ, radius, level);
+                    say(player, "Зона №" + id + " создана: радиус " + radius + ", уровень " + level);
                 } catch (IllegalArgumentException e) {
-                    throw new CommandException("Неверные значения: радиус должен быть больше 0, сила не меньше 0");
+                    throw new CommandException("Неверные значения: радиус должен быть больше 0, уровень от 1 до 5");
                 }
                 return;
             }
@@ -69,8 +72,8 @@ public final class RadiationCommands {
                     say(player, "Зон нет");
                 }
                 for (RadiationZonesData.Entry e : data.list()) {
-                    say(player, String.format("  №%d: (%.0f, %.0f, %.0f) радиус %.0f, сила %.2f", e.id, e.zone.getX(), e.zone.getY(),
-                            e.zone.getZ(), e.zone.getRadius(), e.zone.getIntensity()));
+                    say(player, String.format("  №%d: (%.0f, %.0f, %.0f) радиус %.0f, уровень %d", e.id, e.zone.getX(), e.zone.getY(),
+                            e.zone.getZ(), e.zone.getRadius(), e.zone.getLevel()));
                 }
                 return;
             case "remove":
@@ -78,14 +81,18 @@ public final class RadiationCommands {
                 say(player, data.remove((int) number(args[3])) ? "Зона удалена" : "Зоны с таким номером нет");
                 return;
             default:
-                throw new WrongUsageException("/dc rad zone add <радиус> <сила> | list | remove <номер>");
+                throw new WrongUsageException("/dc rad zone add <радиус> <уровень 1-5> | list | remove <номер>");
         }
     }
 
     private static void status(EntityPlayerMP player, RadiationState state) {
-        double power = RadiationZonesData.get(player.world).intensityAt(player.posX, player.posY, player.posZ);
-        say(player, String.format("Доза %.2f из %.0f, уровень %s, сила излучения здесь %.2f ед/с",
-                state.getDose(), PlayerRadiation.SETTINGS.getMaxDose(), state.getLevel(), power));
+        RadiationZonesData data = RadiationZonesData.get(player.world);
+        PlayerInventory inv = PlayerInventoryHolder.of(player);
+        double rating = inv == null ? 0.0 : inv.protectionRating(HazardType.RADIATION);
+        double perSecond = data.dosePerSecondAt(player.posX, player.posY, player.posZ, PlayerRadiation.SETTINGS, rating);
+        say(player, String.format("Доза %.2f из %.0f, уровень болезни %s. Здесь: уровень зоны %d, защита %.0f, набор %.2f ед/с",
+                state.getDose(), PlayerRadiation.SETTINGS.getMaxDose(), state.getLevel(),
+                data.strongestLevelAt(player.posX, player.posY, player.posZ), rating, perSecond));
     }
 
     private static void need(String[] args, int n) throws CommandException {

@@ -1,32 +1,33 @@
 package ru.despitechernobyl.core.radiation;
 
 /**
- * Шарообразная зона заражения. В ядре зоны полная сила, дальше она плавно спадает до нуля на краю.
+ * Шарообразная зона заражения заданного уровня опасности (1..5). В ядре зоны опасность полная,
+ * дальше она плавно спадает до нуля на краю (множитель {@link #falloffAt}).
  * Это чистая геометрия: Minecraft тут не нужен, поэтому всё проверяется тестами.
  */
 public final class RadiationZone {
 
-    /** До какой доли радиуса сила максимальна. */
+    /** До какой доли радиуса опасность максимальна. */
     private static final double CORE_SHARE = 0.5;
 
     private final double x;
     private final double y;
     private final double z;
     private final double radius;
-    private final double intensity;
+    private final int level;
 
-    public RadiationZone(double x, double y, double z, double radius, double intensity) {
+    public RadiationZone(double x, double y, double z, double radius, int level) {
         if (!(radius > 0.0) || Double.isInfinite(radius)) {
             throw new IllegalArgumentException("radius must be positive: " + radius);
         }
-        if (!(intensity >= 0.0) || Double.isInfinite(intensity)) {
-            throw new IllegalArgumentException("intensity must be >= 0: " + intensity);
+        if (level < HazardLevels.MIN_LEVEL || level > HazardLevels.MAX_LEVEL) {
+            throw new IllegalArgumentException("level must be 1..5: " + level);
         }
         this.x = x;
         this.y = y;
         this.z = z;
         this.radius = radius;
-        this.intensity = intensity;
+        this.level = level;
     }
 
     public double getX() {
@@ -45,12 +46,12 @@ public final class RadiationZone {
         return radius;
     }
 
-    public double getIntensity() {
-        return intensity;
+    public int getLevel() {
+        return level;
     }
 
-    /** Сила излучения в точке (единиц дозы в секунду) без учёта защиты. */
-    public double intensityAt(double px, double py, double pz) {
+    /** Множитель силы в точке: 1 в ядре, плавно до 0 на краю, 0 за пределами зоны. */
+    public double falloffAt(double px, double py, double pz) {
         double dx = px - x;
         double dy = py - y;
         double dz = pz - z;
@@ -60,9 +61,8 @@ public final class RadiationZone {
         }
         double coreRadius = radius * CORE_SHARE;
         if (distance <= coreRadius) {
-            return intensity;
+            return 1.0;
         }
-        double t = (distance - coreRadius) / (radius - coreRadius); // 0 у границы ядра, 1 на краю
-        return intensity * (1.0 - t);
+        return 1.0 - (distance - coreRadius) / (radius - coreRadius);
     }
 }

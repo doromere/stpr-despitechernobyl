@@ -10,6 +10,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.storage.MapStorage;
 import net.minecraft.world.storage.WorldSavedData;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.radiation.RadiationSettings;
 import ru.despitechernobyl.core.radiation.RadiationZone;
 
 /** Зоны заражения мира (по одному набору на измерение). Сохраняются вместе с миром. */
@@ -45,9 +46,9 @@ public class RadiationZonesData extends WorldSavedData {
         return data;
     }
 
-    public int add(double x, double y, double z, double radius, double intensity) {
+    public int add(double x, double y, double z, double radius, int level) {
         int id = nextId++;
-        zones.add(new Entry(id, new RadiationZone(x, y, z, radius, intensity)));
+        zones.add(new Entry(id, new RadiationZone(x, y, z, radius, level)));
         markDirty();
         return id;
     }
@@ -67,11 +68,28 @@ public class RadiationZonesData extends WorldSavedData {
         return Collections.unmodifiableList(zones);
     }
 
-    /** Сила излучения в точке: если зоны перекрываются, берётся самая сильная (не сумма). */
-    public double intensityAt(double x, double y, double z) {
+    /**
+     * Сколько дозы в секунду получает игрок в этой точке с учётом рейтинга защиты от радиации.
+     * Если зоны перекрываются, берётся самая сильная (не сумма).
+     */
+    public double dosePerSecondAt(double x, double y, double z, RadiationSettings settings, double protectionRating) {
         double best = 0.0;
         for (Entry e : zones) {
-            best = Math.max(best, e.zone.intensityAt(x, y, z));
+            double falloff = e.zone.falloffAt(x, y, z);
+            if (falloff > 0.0) {
+                best = Math.max(best, settings.dosePerSecond(e.zone.getLevel(), falloff, protectionRating));
+            }
+        }
+        return best;
+    }
+
+    /** Наибольший уровень опасности зон в этой точке (0, если вы вне зон). */
+    public int strongestLevelAt(double x, double y, double z) {
+        int best = 0;
+        for (Entry e : zones) {
+            if (e.zone.falloffAt(x, y, z) > 0.0) {
+                best = Math.max(best, e.zone.getLevel());
+            }
         }
         return best;
     }
@@ -85,7 +103,7 @@ public class RadiationZonesData extends WorldSavedData {
             NBTTagCompound z = list.getCompoundTagAt(i);
             try {
                 zones.add(new Entry(z.getInteger("id"),
-                        new RadiationZone(z.getDouble("x"), z.getDouble("y"), z.getDouble("z"), z.getDouble("r"), z.getDouble("i"))));
+                        new RadiationZone(z.getDouble("x"), z.getDouble("y"), z.getDouble("z"), z.getDouble("r"), z.hasKey("l") ? z.getInteger("l") : 1)));
             } catch (IllegalArgumentException ignored) {
                 // повреждённая запись: пропускаем, остальные зоны сохраняем
             }
@@ -102,7 +120,7 @@ public class RadiationZonesData extends WorldSavedData {
             z.setDouble("y", e.zone.getY());
             z.setDouble("z", e.zone.getZ());
             z.setDouble("r", e.zone.getRadius());
-            z.setDouble("i", e.zone.getIntensity());
+            z.setInteger("l", e.zone.getLevel());
             list.appendTag(z);
         }
         tag.setTag("zones", list);

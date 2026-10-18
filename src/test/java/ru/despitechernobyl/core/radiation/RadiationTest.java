@@ -6,12 +6,12 @@ import org.junit.Test;
 
 public class RadiationTest {
 
-    private static final RadiationSettings S = RadiationSettings.defaults(); // предел 100, пороги 10/30/60/90
+    private static final RadiationSettings S = RadiationSettings.defaults(); // предел 100, пороги 10/30/60/90, скорости 0.1/0.4/1/2.5/6
 
-    // --- уровни
+    // --- уровни болезни
 
     @Test
-    public void levelsFollowThresholds() {
+    public void sicknessLevelsFollowThresholds() {
         assertEquals(RadiationLevel.NONE, S.levelFor(0.0));
         assertEquals(RadiationLevel.NONE, S.levelFor(9.99));
         assertEquals(RadiationLevel.LOW, S.levelFor(10.0));
@@ -23,68 +23,123 @@ public class RadiationTest {
 
     @Test(expected = IllegalArgumentException.class)
     public void thresholdsMustIncrease() {
-        new RadiationSettings(100.0, 0.5, 0.3, 0.6, 0.9, 0.0);
+        new RadiationSettings(100.0, 0.5, 0.3, 0.6, 0.9, 0.0, new double[] {1, 2, 3, 4, 5});
     }
 
     @Test(expected = IllegalArgumentException.class)
     public void badMaxDoseRejected() {
-        new RadiationSettings(0.0, 0.1, 0.3, 0.6, 0.9, 0.0);
+        new RadiationSettings(0.0, 0.1, 0.3, 0.6, 0.9, 0.0, new double[] {1, 2, 3, 4, 5});
     }
 
-    // --- защита
+    @Test(expected = IllegalArgumentException.class)
+    public void rateListMustHaveFiveValues() {
+        new RadiationSettings(100.0, 0.1, 0.3, 0.6, 0.9, 0.0, new double[] {1, 2, 3});
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void ratesMustNotDecreaseWithLevel() {
+        new RadiationSettings(100.0, 0.1, 0.3, 0.6, 0.9, 0.0, new double[] {1, 2, 1, 4, 5});
+    }
+
+    // --- рейтинг защиты и уровни опасности
 
     @Test
-    public void noLayersNoProtection() {
-        assertEquals(0.0, Protection.combine(), 1e-12);
+    public void ratingOf100ClosesLevel1ButNotLevel2() {
+        assertEquals(0.0, HazardLevels.passFraction(100.0, 1), 1e-12);
+        assertEquals(0.5, HazardLevels.passFraction(100.0, 2), 1e-12); // нужно 200, есть 100: проходит половина
     }
 
     @Test
-    public void layersMultiplyNotAdd() {
-        assertEquals(0.75, Protection.combine(0.5, 0.5), 1e-12);
-        assertEquals(0.9, Protection.combine(0.9), 1e-12);
+    public void ratingOf200ClosesLevelsUpTo2() {
+        assertEquals(0.0, HazardLevels.passFraction(200.0, 1), 1e-12);
+        assertEquals(0.0, HazardLevels.passFraction(200.0, 2), 1e-12);
+        assertEquals(1.0 / 3.0, HazardLevels.passFraction(200.0, 3), 1e-12);
     }
 
     @Test
-    public void protectionIsCappedAndClamped() {
-        assertEquals(Protection.MAX, Protection.combine(0.99, 0.99), 1e-12);
-        assertEquals(Protection.MAX, Protection.combine(5.0), 1e-12);
-        assertEquals(0.0, Protection.combine(-1.0), 1e-12);
+    public void partialRatingPassesPartOfHazard() {
+        assertEquals(0.55, HazardLevels.passFraction(45.0, 1), 1e-12); // как «РАД 45» в макете против уровня 1
+        assertEquals(1.0, HazardLevels.passFraction(0.0, 4), 1e-12);
+    }
+
+    @Test
+    public void badRatingMeansNoProtection() {
+        assertEquals(1.0, HazardLevels.passFraction(-5.0, 1), 1e-12);
+        assertEquals(1.0, HazardLevels.passFraction(Double.NaN, 3), 1e-12);
+    }
+
+    @Test
+    public void levelsAreClamped() {
+        assertEquals(1, HazardLevels.clamp(-4));
+        assertEquals(5, HazardLevels.clamp(99));
+        assertEquals(0.0, HazardLevels.passFraction(500.0, 99), 1e-12); // 99 считается уровнем 5
+    }
+
+    @Test
+    public void ratingNeverMakesDangerWorse() {
+        for (int level = 1; level <= 5; level++) {
+            double prev = 2.0;
+            for (double rating = 0; rating <= 600; rating += 10) {
+                double pass = HazardLevels.passFraction(rating, level);
+                assertEquals(true, pass <= prev + 1e-12);
+                assertEquals(true, pass >= 0.0 && pass <= 1.0);
+                prev = pass;
+            }
+        }
+    }
+
+    // --- скорость набора дозы
+
+    @Test
+    public void higherLevelMeansFasterDose() {
+        double prev = -1.0;
+        for (int level = 1; level <= 5; level++) {
+            double rate = S.dosePerSecond(level, 1.0, 0.0);
+            assertEquals(true, rate > prev);
+            prev = rate;
+        }
+        assertEquals(0.1, S.dosePerSecond(1, 1.0, 0.0), 1e-12);
+        assertEquals(6.0, S.dosePerSecond(5, 1.0, 0.0), 1e-12);
+    }
+
+    @Test
+    public void suitOfMatchingRatingBlocksZoneCompletely() {
+        assertEquals(0.0, S.dosePerSecond(1, 1.0, 100.0), 1e-12);
+        assertEquals(0.0, S.dosePerSecond(3, 1.0, 300.0), 1e-12);
+        assertEquals(1.0 * 0.5, S.dosePerSecond(3, 1.0, 150.0), 1e-12); // уровень 3 нужно 300, есть 150: проходит половина
+    }
+
+    @Test
+    public void falloffScalesDose() {
+        assertEquals(0.5, S.dosePerSecond(3, 0.5, 0.0), 1e-12);
+        assertEquals(0.0, S.dosePerSecond(3, 0.0, 0.0), 1e-12);
+        assertEquals(1.0, S.dosePerSecond(3, 7.0, 0.0), 1e-12); // множитель обрезается до 1
     }
 
     // --- накопление дозы
 
     @Test
-    public void doseGrowsInZoneWithoutProtection() {
+    public void doseGrowsAndBodyClears() {
         RadiationState state = new RadiationState(S);
-        double change = state.tick(10.0, 1.0, 0.0); // +10, минус выведение 0.2
+        double change = state.tick(10.0, 1.0); // +10, минус выведение 0.2
         assertEquals(9.8, state.getDose(), 1e-9);
         assertEquals(9.8, change, 1e-9);
         assertEquals(RadiationLevel.NONE, state.getLevel());
     }
 
     @Test
-    public void protectionReducesGain() {
-        RadiationState bare = new RadiationState(S);
-        RadiationState suited = new RadiationState(S);
-        bare.tick(10.0, 2.0, 0.0);
-        suited.tick(10.0, 2.0, 0.75);
-        assertEquals(19.8, bare.getDose(), 1e-9);
-        assertEquals(4.8, suited.getDose(), 1e-9);
-    }
-
-    @Test
     public void bodySlowlyClearsDoseOutsideZones() {
         RadiationState state = new RadiationState(S, 5.0);
-        state.tick(100.0, 0.0, 0.0); // выведет 2.0
+        state.tick(100.0, 0.0); // выведет 2.0
         assertEquals(3.0, state.getDose(), 1e-9);
     }
 
     @Test
     public void doseNeverGoesBelowZeroOrAboveMax() {
         RadiationState state = new RadiationState(S, 0.5);
-        state.tick(1000.0, 0.0, 0.0);
+        state.tick(1000.0, 0.0);
         assertEquals(0.0, state.getDose(), 1e-12);
-        state.tick(1000.0, 10.0, 0.0);
+        state.tick(1000.0, 10.0);
         assertEquals(100.0, state.getDose(), 1e-12);
         assertEquals(RadiationLevel.LETHAL, state.getLevel());
     }
@@ -92,17 +147,17 @@ public class RadiationTest {
     @Test
     public void badInputsDoNothing() {
         RadiationState state = new RadiationState(S, 20.0);
-        assertEquals(0.0, state.tick(0.0, 5.0, 0.0), 1e-12);
-        assertEquals(0.0, state.tick(-3.0, 5.0, 0.0), 1e-12);
-        assertEquals(0.0, state.tick(Double.NaN, 5.0, 0.0), 1e-12);
+        assertEquals(0.0, state.tick(0.0, 5.0), 1e-12);
+        assertEquals(0.0, state.tick(-3.0, 5.0), 1e-12);
+        assertEquals(0.0, state.tick(Double.NaN, 5.0), 1e-12);
         assertEquals(20.0, state.getDose(), 1e-12);
         assertEquals(0.0, new RadiationState(S, Double.NaN).getDose(), 1e-12);
     }
 
     @Test
-    public void negativeIntensityIsTreatedAsZero() {
+    public void negativeRateIsTreatedAsZero() {
         RadiationState state = new RadiationState(S, 10.0);
-        state.tick(10.0, -50.0, 0.0); // только выведение: -0.2
+        state.tick(10.0, -50.0); // только выведение: -0.2
         assertEquals(9.8, state.getDose(), 1e-9);
     }
 
@@ -113,7 +168,7 @@ public class RadiationTest {
         RadiationState state = new RadiationState(S, 30.0);
         assertEquals(20.0, state.cure(20.0), 1e-9);
         assertEquals(10.0, state.getDose(), 1e-9);
-        assertEquals(10.0, state.cure(50.0), 1e-9); // больше дозы не снять
+        assertEquals(10.0, state.cure(50.0), 1e-9);
         assertEquals(0.0, state.getDose(), 1e-9);
         assertEquals(0.0, state.cure(-5.0), 1e-9);
     }
@@ -142,49 +197,54 @@ public class RadiationTest {
 
     @Test
     public void zoneIsFullInCoreAndFadesToZero() {
-        RadiationZone zone = new RadiationZone(0, 64, 0, 20.0, 4.0);
-        assertEquals(4.0, zone.intensityAt(0, 64, 0), 1e-9);   // центр
-        assertEquals(4.0, zone.intensityAt(10, 64, 0), 1e-9);  // край ядра (половина радиуса)
-        assertEquals(2.0, zone.intensityAt(15, 64, 0), 1e-9);  // середина спада
-        assertEquals(0.0, zone.intensityAt(20, 64, 0), 1e-9);  // край
-        assertEquals(0.0, zone.intensityAt(100, 64, 0), 1e-9); // далеко
+        RadiationZone zone = new RadiationZone(0, 64, 0, 20.0, 3);
+        assertEquals(1.0, zone.falloffAt(0, 64, 0), 1e-9);
+        assertEquals(1.0, zone.falloffAt(10, 64, 0), 1e-9);
+        assertEquals(0.5, zone.falloffAt(15, 64, 0), 1e-9);
+        assertEquals(0.0, zone.falloffAt(20, 64, 0), 1e-9);
+        assertEquals(0.0, zone.falloffAt(100, 64, 0), 1e-9);
+        assertEquals(3, zone.getLevel());
     }
 
     @Test
     public void zoneIsSphericalIn3d() {
-        RadiationZone zone = new RadiationZone(0, 0, 0, 10.0, 1.0);
-        assertEquals(zone.intensityAt(7, 0, 0), zone.intensityAt(0, 7, 0), 1e-12);
-        assertEquals(zone.intensityAt(7, 0, 0), zone.intensityAt(0, 0, -7), 1e-12);
+        RadiationZone zone = new RadiationZone(0, 0, 0, 10.0, 1);
+        assertEquals(zone.falloffAt(7, 0, 0), zone.falloffAt(0, 7, 0), 1e-12);
+        assertEquals(zone.falloffAt(7, 0, 0), zone.falloffAt(0, 0, -7), 1e-12);
     }
 
     @Test(expected = IllegalArgumentException.class)
     public void zoneRadiusMustBePositive() {
-        new RadiationZone(0, 0, 0, 0.0, 1.0);
+        new RadiationZone(0, 0, 0, 0.0, 1);
     }
 
     @Test(expected = IllegalArgumentException.class)
-    public void zoneIntensityMustNotBeNegative() {
-        new RadiationZone(0, 0, 0, 5.0, -1.0);
+    public void zoneLevelMustBeInRange() {
+        new RadiationZone(0, 0, 0, 5.0, 0);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void zoneLevelTooHighRejected() {
+        new RadiationZone(0, 0, 0, 5.0, 6);
     }
 
     // --- вместе: сценарий «вошёл в зону»
 
     @Test
-    public void walkingThroughZoneWithAndWithoutSuit() {
-        RadiationZone zone = new RadiationZone(0, 0, 0, 20.0, 2.0);
+    public void minuteInLevel3ZoneBareVersusSuited() {
+        RadiationZone zone = new RadiationZone(0, 0, 0, 20.0, 3);
         RadiationState bare = new RadiationState(S);
-        RadiationState suited = new RadiationState(S);
-        double suit = Protection.combine(0.5, 0.5); // 0.75
+        RadiationState suit150 = new RadiationState(S);
+        RadiationState suit300 = new RadiationState(S);
         for (int second = 0; second < 60; second++) {
-            double power = zone.intensityAt(0, 0, 0); // стоим в центре минуту
-            bare.tick(1.0, power, 0.0);
-            suited.tick(1.0, power, suit);
+            double falloff = zone.falloffAt(0, 0, 0);
+            bare.tick(1.0, S.dosePerSecond(zone.getLevel(), falloff, 0.0));
+            suit150.tick(1.0, S.dosePerSecond(zone.getLevel(), falloff, 150.0));
+            suit300.tick(1.0, S.dosePerSecond(zone.getLevel(), falloff, 300.0));
         }
-        // без костюма: 60 × (2.0 − 0.02) = 118.8, упирается в предел 100
-        assertEquals(RadiationLevel.LETHAL, bare.getLevel());
-        assertEquals(100.0, bare.getDose(), 1e-9);
-        // в костюме: 60 × (2.0 × 0.25 − 0.02) = 28.8
-        assertEquals(28.8, suited.getDose(), 1e-9);
-        assertEquals(RadiationLevel.LOW, suited.getLevel());
+        assertEquals(60 * (1.0 - 0.02), bare.getDose(), 1e-9);        // 58.8, уровень MEDIUM
+        assertEquals(RadiationLevel.MEDIUM, bare.getLevel());
+        assertEquals(60 * (0.5 - 0.02), suit150.getDose(), 1e-9);      // 28.8, LOW
+        assertEquals(0.0, suit300.getDose(), 1e-9);                    // защита закрывает уровень 3 полностью
     }
 }

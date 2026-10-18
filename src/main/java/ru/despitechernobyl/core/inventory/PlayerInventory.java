@@ -1,5 +1,7 @@
 package ru.despitechernobyl.core.inventory;
 
+import ru.despitechernobyl.core.radiation.HazardType;
+
 /**
  * Всё снаряжение игрока: сетка с лутом, слоты экипировки и вес/перегруз.
  * Операции «из сетки в слот» и «из слота в сетку» атомарны: либо выполнены целиком, либо ничего не изменилось.
@@ -87,6 +89,16 @@ public final class PlayerInventory {
     /** Вес сетки и надетого. */
     public double totalWeight() {
         return grid.totalWeight() + loadout.totalWeight();
+    }
+
+    /** Предел веса, при котором идти нельзя (вместимость плюс буфер перегруза). */
+    public double hardLimit() {
+        return settings.hardLimit(carryProfile().getCapacity());
+    }
+
+    /** Рейтинг защиты от опасности со всей экипировки. */
+    public double protectionRating(HazardType type) {
+        return loadout.totalProtection(type);
     }
 
     public Encumbrance encumbrance() {

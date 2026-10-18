@@ -21,7 +21,7 @@ public final class Encumbrance {
         if (weight <= capacity) {
             return new Encumbrance(Level.NORMAL, 1.0);
         }
-        double hardLimit = capacity * (1.0 + settings.getOverloadMargin());
+        double hardLimit = settings.hardLimit(capacity);
         if (weight >= hardLimit) {
             return new Encumbrance(Level.IMMOBILE, 0.0);
         }

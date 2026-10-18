@@ -2,6 +2,7 @@ package ru.despitechernobyl.core.inventory;
 
 import java.util.EnumMap;
 import java.util.Map;
+import ru.despitechernobyl.core.radiation.HazardType;
 
 /**
  * Экипировка игрока: слоты по видам. По одному слоту на каждый вид, кроме приборов (по умолчанию три).
@@ -11,7 +12,7 @@ import java.util.Map;
  */
 public final class EquipmentLoadout {
 
-    public static final int DEFAULT_DEVICE_SLOTS = 3;
+    public static final int DEFAULT_DEVICE_SLOTS = 5;
 
     private final Map<SlotKind, ItemSpec[]> slots = new EnumMap<>(SlotKind.class);
 
@@ -85,6 +86,19 @@ public final class EquipmentLoadout {
         ItemSpec old = arr[index];
         arr[index] = null;
         return old;
+    }
+
+    /** Суммарный рейтинг защиты от опасности со всех надетых предметов (костюм плюс модули). */
+    public double totalProtection(HazardType type) {
+        double sum = 0.0;
+        for (ItemSpec[] arr : slots.values()) {
+            for (ItemSpec spec : arr) {
+                if (spec != null) {
+                    sum += spec.getProtection(type);
+                }
+            }
+        }
+        return sum;
     }
 
     /** Вес надетого (экипировка тоже тяжёлая). */
