@@ -2,7 +2,7 @@ package ru.despitechernobyl.core.radiation;
 
 /**
  * Как накопленная доза влияет на самочувствие игрока. Одно место, где задан баланс: сервер берёт отсюда скорость бега
- * (и будет брать выносливость), клиент рисует «мушки», виньетку, затемнение, покачивание и пульс.
+ * (и будет брать выносливость), клиент рисует серый «белый шум», виньетку, затемнение, покачивание и пульс.
  * Все значения плавные: вблизи порога эффект только начинает проявляться, а не включается скачком.
  * Пороги берутся из {@link RadiationSettings} (10% / 30% / 60% / 90% по умолчанию).
  *
@@ -16,18 +16,18 @@ public final class RadiationEffects {
     private final double staminaRegen;
     private final double staminaMax;
     private final double sprintSpeed;
-    private final double floaters;
+    private final double noise;
     private final double sway;
     private final double vignette;
     private final double darkness;
     private final double pulse;
 
-    private RadiationEffects(double staminaRegen, double staminaMax, double sprintSpeed, double floaters, double sway,
+    private RadiationEffects(double staminaRegen, double staminaMax, double sprintSpeed, double noise, double sway,
                              double vignette, double darkness, double pulse) {
         this.staminaRegen = staminaRegen;
         this.staminaMax = staminaMax;
         this.sprintSpeed = sprintSpeed;
-        this.floaters = floaters;
+        this.noise = noise;
         this.sway = sway;
         this.vignette = vignette;
         this.darkness = darkness;
@@ -42,7 +42,7 @@ public final class RadiationEffects {
         double high = settings.getHighAt();
         double lethal = settings.getLethalAt();
         if (share < low) {
-            // ниже 10% самочувствие нормальное; «мушки» начинаются только с порога
+            // ниже 10% самочувствие нормальное; шум начинается только с порога
             return NONE;
         }
         // выносливость: от 10% восстанавливается медленнее (до 0.8 к 30%, до 0.5 к пределу), от 30% ещё и запас меньше (до 0.6)
@@ -50,14 +50,14 @@ public final class RadiationEffects {
         double max = 1.0 - 0.4 * ramp(share, medium, 1.0);
         // бег: от 60% медленнее (0.9 к 90%, 0.75 к пределу)
         double sprint = 1.0 - 0.1 * ramp(share, high, lethal) - 0.15 * ramp(share, lethal, 1.0);
-        // «мушки»: с 10% одна-две бледные, к 30% несколько, дальше всё гуще
-        double floaters = 0.2 * ramp(share, low, medium) + 0.8 * ramp(share, medium, 1.0);
+        // «белый шум» (как у телевизора без сигнала): с 10% едва заметен, к 30% слабый, дальше всё сильнее
+        double noise = 0.2 * ramp(share, low, medium) + 0.8 * ramp(share, medium, 1.0);
         double sway = ramp(share, medium, 1.0);
         double vignette = ramp(share, high, 1.0);
         double darkness = ramp(share, lethal, 1.0);
         // пульс начинается сразу с 90% и дальше только усиливается
         double pulse = share < lethal ? 0.0 : 0.5 + 0.5 * ramp(share, lethal, 1.0);
-        return new RadiationEffects(regen, max, sprint, floaters, sway, vignette, darkness, pulse);
+        return new RadiationEffects(regen, max, sprint, noise, sway, vignette, darkness, pulse);
     }
 
     /** Плавный переход 0..1 между {@code from} и {@code to} (гладкая ступенька). */
@@ -84,9 +84,9 @@ public final class RadiationEffects {
         return sprintSpeed;
     }
 
-    /** Сколько «мушек» перед глазами и как они заметны, 0..1 (с порога лёгкой болезни уже есть одна-две бледные). */
-    public double getFloaters() {
-        return floaters;
+    /** Сила серого анимированного «белого шума» поверх картинки, 0..1 (с порога лёгкой болезни он уже едва заметен). */
+    public double getNoise() {
+        return noise;
     }
 
     /** Сила покачивания картинки («плывёт»), 0..1. */

@@ -19,19 +19,19 @@ public class RadiationEffectsTest {
         assertEquals(1.0, e.getStaminaRegenMultiplier(), 1e-9);
         assertEquals(1.0, e.getStaminaMaxMultiplier(), 1e-9);
         assertEquals(1.0, e.getSprintSpeedMultiplier(), 1e-9);
-        assertEquals(0.0, e.getFloaters(), 1e-9);
+        assertEquals(0.0, e.getNoise(), 1e-9);
         assertEquals(0.0, e.getSway(), 1e-9);
         assertEquals(0.0, e.getVignette(), 1e-9);
         assertEquals(0.0, e.getDarkness(), 1e-9);
         assertEquals(0.0, e.getPulse(), 1e-9);
-        assertEquals(0.0, at(9.9).getFloaters(), 1e-9); // ещё ниже порога
+        assertEquals(0.0, at(9.9).getNoise(), 1e-9); // ещё ниже порога
     }
 
     @Test
     public void eachLevelAddsItsOwnEffects() {
         RadiationEffects low = at(15.0);
         assertTrue(low.getStaminaRegenMultiplier() < 1.0);
-        assertTrue(low.getFloaters() > 0.0);
+        assertTrue(low.getNoise() > 0.0);
         assertEquals(1.0, low.getStaminaMaxMultiplier(), 1e-9);
         assertEquals(0.0, low.getSway(), 1e-9);
 
@@ -60,7 +60,7 @@ public class RadiationEffectsTest {
             assertTrue(e.getStaminaRegenMultiplier() <= prev.getStaminaRegenMultiplier() + 1e-12);
             assertTrue(e.getStaminaMaxMultiplier() <= prev.getStaminaMaxMultiplier() + 1e-12);
             assertTrue(e.getSprintSpeedMultiplier() <= prev.getSprintSpeedMultiplier() + 1e-12);
-            assertTrue(e.getFloaters() >= prev.getFloaters() - 1e-12);
+            assertTrue(e.getNoise() >= prev.getNoise() - 1e-12);
             assertTrue(e.getSway() >= prev.getSway() - 1e-12);
             assertTrue(e.getVignette() >= prev.getVignette() - 1e-12);
             assertTrue(e.getDarkness() >= prev.getDarkness() - 1e-12);
@@ -75,12 +75,12 @@ public class RadiationEffectsTest {
         assertEquals(0.5, e.getStaminaRegenMultiplier(), 1e-9);
         assertEquals(0.6, e.getStaminaMaxMultiplier(), 1e-9);
         assertEquals(0.75, e.getSprintSpeedMultiplier(), 1e-9);
-        assertEquals(1.0, e.getFloaters(), 1e-9);
+        assertEquals(1.0, e.getNoise(), 1e-9);
         assertEquals(1.0, e.getDarkness(), 1e-9);
         assertEquals(125.0, e.getPulseBpm(), 1e-9);
         RadiationEffects over = at(500.0);
         assertEquals(1.0, over.getDarkness(), 1e-9); // больше предела то же, что предел
-        assertEquals(0.0, at(Double.NaN).getFloaters(), 1e-9);
+        assertEquals(0.0, at(Double.NaN).getNoise(), 1e-9);
     }
 
     @Test

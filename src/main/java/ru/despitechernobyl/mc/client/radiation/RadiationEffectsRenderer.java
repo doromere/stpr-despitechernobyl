@@ -15,9 +15,9 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.relauncher.Side;
+import java.util.Random;
 import org.lwjgl.opengl.GL11;
 import ru.despitechernobyl.Reference;
-import ru.despitechernobyl.core.radiation.FloaterField;
 import ru.despitechernobyl.core.radiation.RadiationEffects;
 import ru.despitechernobyl.mc.client.sound.UiSounds;
 import ru.despitechernobyl.mc.config.ModConfig;
@@ -25,35 +25,36 @@ import ru.despitechernobyl.mc.radiation.PlayerRadiation;
 import ru.despitechernobyl.mc.sound.ModSounds;
 
 /**
- * Лучевая болезнь на экране: «мушки» (с 10%), покачивание картинки (с 30%), виньетка (с 60%), затемнение и пульс (с 90%).
+ * Лучевая болезнь на экране: серый анимированный «белый шум» как у телевизора (с 10%, чем больше доза, тем он плотнее),
+ * покачивание картинки (с 30%), виньетка (с 60%), затемнение и пульс (с 90%).
  * Что и когда включается решает ядро ({@link RadiationEffects}); здесь только рисование, покачивание камеры и звук пульса.
- * Картинки мягкие и крупные (textures/gui/radiation_fx/), рисуются с плавной фильтрацией, поэтому не выглядят пикселями.
+ * Шум это одна бесшовная серая плитка (textures/gui/radiation_fx/noise.png): 20 раз в секунду её случайно сдвигают и переворачивают,
+ * поэтому зерно «бежит», а не стоит на месте. Зерно мельче пикселя Minecraft, на пиксельный экран не похоже.
  * Дозу для показа сглаживаем: после антирада или выхода из зоны эффекты уходят плавно, а не скачком.
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 public final class RadiationEffectsRenderer {
 
-    private static final int SHAPES = 5;
-    private static final ResourceLocation[] FLOATER_TEXTURES = new ResourceLocation[SHAPES];
+    private static final ResourceLocation NOISE = new ResourceLocation(Reference.MOD_ID, "textures/gui/radiation_fx/noise.png");
+    private static final int NOISE_TILE = 256; // размер плитки шума в пикселях
+    private static final double NOISE_TEXEL = 1.5; // сколько пикселей экрана занимает один пиксель плитки (мельче зерно, если меньше)
+    private static final double NOISE_STEP_SECONDS = 1.0 / 20.0;
     private static final ResourceLocation VIGNETTE = new ResourceLocation(Reference.MOD_ID, "textures/gui/radiation_fx/vignette.png");
     private static final double DOSE_SMOOTHING_SECONDS = 0.8;
-    private static final FloaterField FLOATERS = new FloaterField(14, SHAPES, 20260101L);
+    private static final Random RANDOM = new Random();
 
     private static RadiationEffects effects = RadiationEffects.NONE;
     private static double shownDose;
     private static boolean doseKnown;
     private static long lastNanos = -1;
-    private static float lastYaw;
-    private static float lastPitch;
-    private static boolean haveRotation;
     private static double clock; // секунды (замирает на паузе): время для покачивания
     private static double pulsePhase;
-
-    static {
-        for (int i = 0; i < SHAPES; i++) {
-            FLOATER_TEXTURES[i] = new ResourceLocation(Reference.MOD_ID, "textures/gui/radiation_fx/floater_" + i + ".png");
-        }
-    }
+    private static double noiseTimer;
+    private static float noiseU;
+    private static float noiseV;
+    private static boolean noiseFlipU;
+    private static boolean noiseFlipV;
+    private static double noiseFlicker = 1.0;
 
     private RadiationEffectsRenderer() {
     }
@@ -62,7 +63,7 @@ public final class RadiationEffectsRenderer {
         return effects;
     }
 
-    /** Кадровый расчёт: время, сглаженная доза, пятна, пульс. */
+    /** Кадровый расчёт: время, сглаженная доза, шум, пульс. */
     @SubscribeEvent
     public static void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START) {
@@ -79,9 +80,7 @@ public final class RadiationEffectsRenderer {
         if (player == null || mc.world == null || !ModConfig.ui.radiationEffects || player.getHealth() <= 0.0F) {
             effects = RadiationEffects.NONE;
             doseKnown = false;
-            haveRotation = false;
             pulsePhase = 0.0;
-            FLOATERS.update(Math.max(dt, 0.0), 0.0, 0.0, 0.0);
             return;
         }
         double target = ClientRadiationState.getDose();
@@ -93,23 +92,23 @@ public final class RadiationEffectsRenderer {
         }
         effects = RadiationEffects.at(PlayerRadiation.SETTINGS, shownDose);
 
-        double dYaw = 0.0;
-        double dPitch = 0.0;
-        if (haveRotation) {
-            dYaw = clampTurn(player.rotationYaw - lastYaw);
-            dPitch = clampTurn(player.rotationPitch - lastPitch);
-        }
-        lastYaw = player.rotationYaw;
-        lastPitch = player.rotationPitch;
-        haveRotation = true;
-
         clock += dt;
-        FLOATERS.update(dt, effects.getFloaters(), dYaw, dPitch);
+        updateNoise(dt);
         updatePulse(dt);
     }
 
-    private static double clampTurn(double degrees) {
-        return Math.max(-40.0, Math.min(40.0, degrees));
+    /** Раз в 1/20 секунды берём новый случайный сдвиг плитки шума, поворот по осям и лёгкое «мерцание» яркости. */
+    private static void updateNoise(double dt) {
+        noiseTimer += dt;
+        if (noiseTimer < NOISE_STEP_SECONDS) {
+            return;
+        }
+        noiseTimer = 0.0;
+        noiseU = RANDOM.nextFloat();
+        noiseV = RANDOM.nextFloat();
+        noiseFlipU = RANDOM.nextBoolean();
+        noiseFlipV = RANDOM.nextBoolean();
+        noiseFlicker = 0.82 + 0.3 * RANDOM.nextDouble();
     }
 
     private static void updatePulse(double dt) {
@@ -156,7 +155,7 @@ public final class RadiationEffectsRenderer {
             return;
         }
         RadiationEffects e = effects;
-        if (e.getVignette() <= 0.0 && e.getDarkness() <= 0.0 && FLOATERS.visible().isEmpty()) {
+        if (e.getVignette() <= 0.0 && e.getDarkness() <= 0.0 && e.getNoise() <= 0.0) {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
@@ -184,15 +183,20 @@ public final class RadiationEffectsRenderer {
             GlStateManager.color(1.0F, 1.0F, 1.0F, (float) vignette);
             fullScreen(w, h);
         }
-        double strength = e.getFloaters();
-        for (FloaterField.Floater f : FLOATERS.visible()) {
-            float alpha = (float) (0.70 * f.getPresence() * (0.30 + 0.70 * strength));
-            bindSmooth(mc, FLOATER_TEXTURES[f.getShape() % SHAPES]);
+        double noise = e.getNoise();
+        if (noise > 0.0) {
+            // сила шума растёт плавно с дозы; корень даёт заметное начало без резкого скачка на пороге
+            float alpha = (float) Math.min(0.6, 0.5 * Math.pow(noise, 0.7) * noiseFlicker);
+            bindSmooth(mc, NOISE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
             GlStateManager.color(1.0F, 1.0F, 1.0F, alpha);
-            double size = f.getSize() * h;
-            double cx = w * 0.5 * (1.0 + f.getX());
-            double cy = h * 0.5 * (1.0 - f.getY());
-            sprite(cx, cy, size, Math.toRadians(f.getRotation()));
+            double perTexel = NOISE_TEXEL / sr.getScaleFactor(); // размер одного пикселя плитки в единицах экрана игры
+            float uSpan = (float) (w / (NOISE_TILE * perTexel));
+            float vSpan = (float) (h / (NOISE_TILE * perTexel));
+            float u0 = noiseU;
+            float v0 = noiseV;
+            fullScreen(w, h, noiseFlipU ? u0 + uSpan : u0, noiseFlipV ? v0 + vSpan : v0, noiseFlipU ? u0 : u0 + uSpan, noiseFlipV ? v0 : v0 + vSpan);
         }
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.enableAlpha();
@@ -206,35 +210,19 @@ public final class RadiationEffectsRenderer {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
     }
 
-    /** Текстура на весь экран. */
+    /** Текстура на весь экран; (u0, v0) соответствует левому верхнему углу, (u1, v1) правому нижнему (можно больше 1: плитка повторяется). */
     private static void fullScreen(int w, int h) {
-        draw(new double[] {0, w, w, 0}, new double[] {h, h, 0, 0});
+        fullScreen(w, h, 0.0F, 0.0F, 1.0F, 1.0F);
     }
 
-    /** Квадратная картинка с центром (cx, cy) и стороной {@code size}, повёрнутая на угол (радианы). */
-    private static void sprite(double cx, double cy, double size, double rotation) {
-        double cos = Math.cos(rotation);
-        double sin = Math.sin(rotation);
-        double[][] corners = {{-0.5, 0.5}, {0.5, 0.5}, {0.5, -0.5}, {-0.5, -0.5}};
-        double[] xs = new double[4];
-        double[] ys = new double[4];
-        for (int i = 0; i < 4; i++) {
-            double px = corners[i][0] * size;
-            double py = corners[i][1] * size;
-            xs[i] = cx + px * cos - py * sin;
-            ys[i] = cy + px * sin + py * cos;
-        }
-        draw(xs, ys);
-    }
-
-    private static void draw(double[] xs, double[] ys) {
+    private static void fullScreen(int w, int h, float u0, float v0, float u1, float v1) {
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
-        buf.pos(xs[0], ys[0], 0.0).tex(0.0, 1.0).endVertex();
-        buf.pos(xs[1], ys[1], 0.0).tex(1.0, 1.0).endVertex();
-        buf.pos(xs[2], ys[2], 0.0).tex(1.0, 0.0).endVertex();
-        buf.pos(xs[3], ys[3], 0.0).tex(0.0, 0.0).endVertex();
+        buf.pos(0.0, h, 0.0).tex(u0, v1).endVertex();
+        buf.pos(w, h, 0.0).tex(u1, v1).endVertex();
+        buf.pos(w, 0.0, 0.0).tex(u1, v0).endVertex();
+        buf.pos(0.0, 0.0, 0.0).tex(u0, v0).endVertex();
         tess.draw();
     }
 }
