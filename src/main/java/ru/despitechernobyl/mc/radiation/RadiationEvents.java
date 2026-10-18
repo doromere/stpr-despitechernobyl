@@ -1,0 +1,61 @@
+package ru.despitechernobyl.mc.radiation;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.event.AttachCapabilitiesEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.radiation.RadiationState;
+
+/** Подключает радиацию к игрокам: создание, перенос при респавне и раз в секунду набор дозы в зонах. */
+@Mod.EventBusSubscriber(modid = Reference.MOD_ID)
+public final class RadiationEvents {
+
+    private static final ResourceLocation KEY = new ResourceLocation(Reference.MOD_ID, "player_radiation");
+    private static final int PERIOD_TICKS = 20; // раз в секунду
+
+    private RadiationEvents() {
+    }
+
+    @SubscribeEvent
+    public static void attach(AttachCapabilitiesEvent<Entity> event) {
+        if (event.getObject() instanceof EntityPlayer) {
+            event.addCapability(KEY, new PlayerRadiation());
+        }
+    }
+
+    /** Новый объект игрока: при возврате из Края доза сохраняется, после смерти обнуляется. */
+    @SubscribeEvent
+    public static void clone(PlayerEvent.Clone event) {
+        if (event.isWasDeath()) {
+            return;
+        }
+        RadiationState from = PlayerRadiation.of(event.getOriginal());
+        PlayerRadiation to = PlayerRadiation.holder(event.getEntityPlayer());
+        if (from != null && to != null) {
+            to.setState(new RadiationState(PlayerRadiation.SETTINGS, from.getDose()));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof EntityPlayerMP)) {
+            return;
+        }
+        EntityPlayerMP player = (EntityPlayerMP) event.player;
+        if (player.ticksExisted % PERIOD_TICKS != 0 || player.isSpectator()) {
+            return;
+        }
+        RadiationState state = PlayerRadiation.of(player);
+        if (state == null) {
+            return;
+        }
+        double intensity = RadiationZonesData.get(player.world).intensityAt(player.posX, player.posY, player.posZ);
+        state.tick(PERIOD_TICKS / 20.0, intensity, 0.0); // защиты от брони пока нет: 0
+    }
+}

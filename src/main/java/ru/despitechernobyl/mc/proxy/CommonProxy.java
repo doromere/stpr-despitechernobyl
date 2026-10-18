@@ -8,6 +8,7 @@ import net.minecraftforge.fml.common.registry.GameRegistry;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
 import ru.despitechernobyl.mc.network.ModNetwork;
+import ru.despitechernobyl.mc.radiation.PlayerRadiation;
 import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
 
 /** Код, который выполняется и на клиенте, и на сервере. */
@@ -17,6 +18,7 @@ public class CommonProxy {
         GameRegistry.registerTileEntity(TileEntityLootContainer.class,
                 new ResourceLocation(Reference.MOD_ID, "loot_container"));
         PlayerInventoryHolder.register();
+        PlayerRadiation.register();
         ModNetwork.register();
     }
 

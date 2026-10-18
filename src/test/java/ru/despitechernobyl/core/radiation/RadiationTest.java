@@ -119,6 +119,19 @@ public class RadiationTest {
     }
 
     @Test
+    public void setDoseIsClamped() {
+        RadiationState state = new RadiationState(S);
+        state.setDose(42.0);
+        assertEquals(42.0, state.getDose(), 1e-12);
+        state.setDose(500.0);
+        assertEquals(100.0, state.getDose(), 1e-12);
+        state.setDose(-3.0);
+        assertEquals(0.0, state.getDose(), 1e-12);
+        state.setDose(Double.NaN);
+        assertEquals(0.0, state.getDose(), 1e-12);
+    }
+
+    @Test
     public void resetClearsDose() {
         RadiationState state = new RadiationState(S, 80.0);
         state.reset();

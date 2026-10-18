@@ -51,6 +51,11 @@ public final class RadiationState {
         return before - dose;
     }
 
+    /** Прямая установка дозы (админская проверка, загрузка). Значение обрезается до 0..предела. */
+    public void setDose(double value) {
+        dose = clamp(value);
+    }
+
     /** Полная очистка, например после смерти. */
     public void reset() {
         dose = 0.0;

@@ -16,6 +16,7 @@ import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 import ru.despitechernobyl.mc.inventory.InventoryCommands;
+import ru.despitechernobyl.mc.radiation.RadiationCommands;
 import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
 
 /**
@@ -25,6 +26,7 @@ import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
  *   /dc refill            обновить лут контейнера, на который смотрите
  *   /dc refill <радиус>   обновить лут всех контейнеров в радиусе (1..64 блоков)
  *   /dc inv ...           проверка инвентаря-сетки без экрана (см. InventoryCommands)
+ *   /dc rad ...           радиация: доза, зоны заражения (см. RadiationCommands)
  */
 public class CommandDc extends CommandBase {
 
@@ -61,6 +63,9 @@ public class CommandDc extends CommandBase {
                 break;
             case "inv":
                 InventoryCommands.execute(player, args);
+                break;
+            case "rad":
+                RadiationCommands.execute(player, args);
                 break;
             default:
                 throw new WrongUsageException(getUsage(sender));
@@ -115,7 +120,7 @@ public class CommandDc extends CommandBase {
     public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
                                           @Nullable BlockPos targetPos) {
         if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args, Arrays.asList("info", "refill", "inv"));
+            return getListOfStringsMatchingLastWord(args, Arrays.asList("info", "refill", "inv", "rad"));
         }
         return Collections.emptyList();
     }

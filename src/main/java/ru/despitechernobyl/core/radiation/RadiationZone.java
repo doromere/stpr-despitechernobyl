@@ -29,6 +29,18 @@ public final class RadiationZone {
         this.intensity = intensity;
     }
 
+    public double getX() {
+        return x;
+    }
+
+    public double getY() {
+        return y;
+    }
+
+    public double getZ() {
+        return z;
+    }
+
     public double getRadius() {
         return radius;
     }
