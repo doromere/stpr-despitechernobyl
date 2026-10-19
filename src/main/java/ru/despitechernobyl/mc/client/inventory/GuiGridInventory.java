@@ -53,7 +53,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
     private static final int VISIBLE_ROWS = 8;
 
     // --- панели
-    private static final int[] PANEL_MODULES = {353, 189, 466, 696};
+    private static final int[] PANEL_MODULES = {353, 189, 466, 683};
     private static final int[] PANEL_EQUIP = {466, 152, 930, 966};
     private static final int[] PANEL_PACK = {960, 152, 1619, 912};
 
@@ -102,7 +102,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         SLOTS.add(new SlotView(SlotKind.GRENADE, 0, 666, 698, 888, 768, false, null));
         SLOTS.add(new SlotView(SlotKind.PRIMARY_WEAPON, 0, 495, 782, 888, 940, false, "2"));
         for (int i = 0; i < 5; i++) {
-            int cy = 268 + 87 * i;
+            int cy = 254 + 87 * i;
             SLOTS.add(new SlotView(SlotKind.DEVICE, i, 371, cy - 36, 443, cy + 36, true, null));
         }
     }
@@ -124,7 +124,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
     private boolean heldRotated; // предмет в руке повёрнут (R)
     private boolean heldSplit; // в руке только часть стопки (правая кнопка или Ctrl+клик)
 
-    private static final int[] SORT_BUTTON = {1365, 168, 1495, 198};
+    private static final int[] SORT_BUTTON = {1365, 172, 1495, 202};
 
     // --- результат попадания мыши
     private static final int HIT_NONE = 0;
@@ -430,7 +430,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
 
     private void drawModulesPanel(PlayerInventory inv) {
         box(PANEL_MODULES[0], PANEL_MODULES[1], PANEL_MODULES[2], PANEL_MODULES[3], C_PANEL, C_PANEL_EDGE);
-        textCentered(up("ui.despitechernobyl.modules"), 410, 196, 13, C_LABEL, 2.0F, false, 100.0F);
+        textMiddleLeft(up("ui.despitechernobyl.modules"), 358 + (104 - Math.min(104, textWidth(up("ui.despitechernobyl.modules"), 10.5F, 3.0F, false))) / 2.0F, 203, 10.5F, C_LABEL, 3.0F, false, 104.0F);
         for (SlotView s : SLOTS) {
             if (s.kind == SlotKind.DEVICE) {
                 drawCircleSlot(inv, s);
@@ -441,19 +441,12 @@ public class GuiGridInventory extends GuiCanvasScreen {
     private void drawCircleSlot(PlayerInventory inv, SlotView s) {
         int cx = (s.x0 + s.x1) / 2;
         int cy = (s.y0 + s.y1) / 2;
-        fillCircle(cx, cy, 36, 0xFF343434);
-        fillCircle(cx, cy, 35, 0xFF222222);
+        fillCircleSmooth(cx, cy, 36.0F, 0xFF444444);
+        fillCircleSmooth(cx, cy, 34.2F, 0xFF222222);
         ItemSpec spec = inv.getLoadout().get(s.kind, s.index);
         if (spec != null) {
             boolean dim = holding && !heldFromGrid && heldKind == s.kind && heldIndex == s.index;
             drawItem(spec, 1, cx - 30, cy - 30, 60, 60, dim, 44);
-        }
-    }
-
-    private void fillCircle(int cx, int cy, int r, int color) {
-        for (int y = -r; y <= r; y++) {
-            int half = (int) Math.round(Math.sqrt((double) r * r - (double) y * y));
-            drawRect(cx - half, cy + y, cx + half, cy + y + 1, color);
         }
     }
 
@@ -635,7 +628,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         } else if (hitType == HIT_SLOT) {
             boolean ok = heldFromGrid && !heldSplit && heldCount == 1 && inv.getLoadout().canEquip(heldSpec, hitSlot.kind, hitSlot.index);
             if (hitSlot.round) {
-                fillCircle((hitSlot.x0 + hitSlot.x1) / 2, (hitSlot.y0 + hitSlot.y1) / 2, 36, ok ? C_GOOD : C_BAD);
+                fillCircleSmooth((hitSlot.x0 + hitSlot.x1) / 2.0F, (hitSlot.y0 + hitSlot.y1) / 2.0F, 36.0F, ok ? C_GOOD : C_BAD);
             } else {
                 drawRect(hitSlot.x0, hitSlot.y0, hitSlot.x1, hitSlot.y1, ok ? C_GOOD : C_BAD);
             }

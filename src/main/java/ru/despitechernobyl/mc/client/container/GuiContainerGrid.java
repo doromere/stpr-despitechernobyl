@@ -53,8 +53,8 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private static final int CELL = 58;
     private static final int VISIBLE_ROWS = 8;
     private static final int[] BUTTON = {733, 766, 886, 810};
-    private static final int[] SORT_CHEST = {690, 168, 820, 198};
-    private static final int[] SORT_PACK = {1360, 168, 1490, 198};
+    private static final int[] SORT_CHEST = {690, 172, 820, 202};
+    private static final int[] SORT_PACK = {1360, 172, 1490, 202};
 
     private static final int HIT_NONE = 0;
     private static final int HIT_PANEL = 1;

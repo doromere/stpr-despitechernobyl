@@ -6,8 +6,11 @@ import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
@@ -181,6 +184,48 @@ public abstract class GuiCanvasScreen extends GuiScreen {
      * Фон клетки с предметом, подсвеченный цветом редкости: тонкая рамка и мягкое свечение снизу вверх.
      * Обычные предметы выглядят как раньше (серый фон и рамка).
      */
+    /**
+     * Залитый круг со сглаженным краем (полоска в одну точку холста плавно исчезает), без «лесенки». Цвет ARGB; радиус в точках холста.
+     */
+    protected void fillCircleSmooth(float cx, float cy, float radius, int color) {
+        float a = (color >>> 24 & 0xFF) / 255.0F;
+        float r = (color >> 16 & 0xFF) / 255.0F;
+        float g = (color >> 8 & 0xFF) / 255.0F;
+        float b = (color & 0xFF) / 255.0F;
+        int segments = 72;
+        float inner = Math.max(0.0F, radius - 0.6F);
+        float outer = radius + 0.7F;
+        boolean culling = GL11.glIsEnabled(GL11.GL_CULL_FACE); // вершины идут по часовой стрелке: без отсечения граней круг пропадал бы
+        GlStateManager.disableCull();
+        GlStateManager.disableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_COLOR);
+        buf.pos(cx, cy, 0).color(r, g, b, a).endVertex();
+        for (int i = 0; i <= segments; i++) {
+            double angle = Math.PI * 2.0 * i / segments;
+            buf.pos(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner, 0).color(r, g, b, a).endVertex();
+        }
+        tess.draw();
+        buf.begin(GL11.GL_TRIANGLE_STRIP, DefaultVertexFormats.POSITION_COLOR);
+        for (int i = 0; i <= segments; i++) {
+            double angle = Math.PI * 2.0 * i / segments;
+            double cos = Math.cos(angle);
+            double sin = Math.sin(angle);
+            buf.pos(cx + cos * inner, cy + sin * inner, 0).color(r, g, b, a).endVertex();
+            buf.pos(cx + cos * outer, cy + sin * outer, 0).color(r, g, b, 0.0F).endVertex();
+        }
+        tess.draw();
+        GlStateManager.enableTexture2D();
+        if (culling) {
+            GlStateManager.enableCull();
+        }
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
     /** Небольшая кнопка с подписью (как «Взять всё» в окне контейнера, но без значка клавиши). */
     protected void drawSmallButton(int[] r, String label, boolean hover) {
         box(r[0], r[1], r[2], r[3], hover ? 0xFF262626 : 0xFF1E1E1E, hover ? 0xFF8A8A8A : 0xFF4A4A4A);
