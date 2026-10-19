@@ -19,6 +19,7 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.util.glu.Project;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.pda.PdaPart;
+import ru.despitechernobyl.core.pda.RigidTrack;
 import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
@@ -40,8 +41,14 @@ public final class PdaRenderer {
     private static final float[] VIEW = new float[16];
 
     public static void render(PdaModel model, double frame, Minecraft mc, ModConfig.Pda cfg) {
+        render(model, frame, mc, model.camera, cfg.fov, cfg.shiftX, cfg.shiftY, cfg.lightAmbient);
+    }
+
+    /** Общий вариант: своя камера, поле зрения, сдвиг картинки и фоновая яркость (для тестовых сцен, например оружия). */
+    public static void render(PdaModel model, double frame, Minecraft mc, RigidTrack camera, double fov, double shiftX,
+                              double shiftY, double lightAmbient) {
         EntityPlayerSP player = mc.player;
-        if (player == null || mc.world == null || model.camera == null) {
+        if (player == null || mc.world == null || camera == null) {
             return;
         }
         mc.entityRenderer.enableLightmap();
@@ -52,16 +59,16 @@ public final class PdaRenderer {
         GlStateManager.matrixMode(GL11.GL_PROJECTION);
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
-        GlStateManager.translate((float) cfg.shiftX, (float) cfg.shiftY, 0.0F);
+        GlStateManager.translate((float) shiftX, (float) shiftY, 0.0F);
         float aspect = (float) mc.displayWidth / (float) Math.max(1, mc.displayHeight);
-        Project.gluPerspective((float) cfg.fov, aspect, 0.1F, 100.0F);
+        Project.gluPerspective((float) fov, aspect, 0.1F, 100.0F);
         GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
 
         // Освещение задаём при единичной матрице: источники света остаются привязаны к глазу, как у ванильной руки.
         RenderHelper.enableStandardItemLighting();
-        setAmbient((float) cfg.lightAmbient);
+        setAmbient((float) lightAmbient);
         GlStateManager.enableLighting();
         GlStateManager.enableNormalize();
         GlStateManager.disableCull();
@@ -69,14 +76,20 @@ public final class PdaRenderer {
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 
         // Вид: из мира сцены в систему координат камеры (положение и поворот камеры Blender на этом кадре).
-        model.camera.sampleInverseMatrix(frame, VIEW);
+        camera.sampleInverseMatrix(frame, VIEW);
         MATRIX.clear();
         MATRIX.put(VIEW);
         MATRIX.flip();
         GlStateManager.multMatrix(MATRIX);
 
         for (PdaPart part : model.parts) {
-            bind(part);
+            boolean flat = part.color != null;
+            if (flat) {
+                GlStateManager.disableTexture2D();
+                GlStateManager.color(part.color[0], part.color[1], part.color[2], 1.0F);
+            } else {
+                bind(part, model.textureDir);
+            }
             GlStateManager.pushMatrix();
             part.track.sampleMatrix(frame, POSE);
             MATRIX.clear();
@@ -85,6 +98,10 @@ public final class PdaRenderer {
             GlStateManager.multMatrix(MATRIX);
             GlStateManager.callList(list(part));
             GlStateManager.popMatrix();
+            if (flat) {
+                GlStateManager.enableTexture2D();
+                GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+            }
         }
 
         GlStateManager.enableCull();
@@ -106,10 +123,10 @@ public final class PdaRenderer {
         GlStateManager.glLightModel(LIGHT_MODEL_AMBIENT, AMBIENT);
     }
 
-    private static void bind(PdaPart part) {
-        ResourceLocation location = new ResourceLocation(Reference.MOD_ID, "textures/pda/" + part.texture + ".png");
+    private static void bind(PdaPart part, String textureDir) {
+        ResourceLocation location = new ResourceLocation(Reference.MOD_ID, textureDir + part.texture + ".png");
         Minecraft.getMinecraft().getTextureManager().bindTexture(location);
-        if (MIPMAPPED.add(part.texture)) {
+        if (MIPMAPPED.add(textureDir + part.texture)) {
             // Большая текстура на маленьком экране мерцала бы: включаем плавное уменьшение (mipmap).
             try {
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
