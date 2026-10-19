@@ -38,6 +38,7 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 | [docs/08-hosting-and-scaling.md](docs/08-hosting-and-scaling.md) | Хостинг и рост до 1000+ онлайна |
 | [docs/09-gameplay-rules.md](docs/09-gameplay-rules.md) | Смерть, экономика, карта |
 | [docs/10-engine-and-graphics-strategy.md](docs/10-engine-and-graphics-strategy.md) | Амбиция «отдельная игра», движок и графика |
+| [docs/18-art-production-plan.md](docs/18-art-production-plan.md) | План анимаций оружия, моделей, брони и персонажа, оценка времени |
 | [docs/15-pda-animation-notes.md](docs/15-pda-animation-notes.md) | Анимация ПДА: разбор файла и что доработать |
 | [docs/14-inventory-ui-design.md](docs/14-inventory-ui-design.md) | Дизайн: инвентарь-сетка и свой интерфейс (черновик) |
 | [docs/13-3d-models-guide.md](docs/13-3d-models-guide.md) | 3D-модели из Blender (OBJ) в игру |
