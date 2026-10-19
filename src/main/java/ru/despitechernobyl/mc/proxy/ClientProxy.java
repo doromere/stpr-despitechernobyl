@@ -11,7 +11,6 @@ import ru.despitechernobyl.mc.client.camera.CameraHandler;
 import ru.despitechernobyl.mc.client.inventory.InventoryScreenHandler;
 import ru.despitechernobyl.mc.client.pda.CommandPda;
 import ru.despitechernobyl.mc.client.pda.PdaHandler;
-import ru.despitechernobyl.mc.client.weapontest.CommandWeaponTest;
 
 /** Код только для клиента (модели, интерфейсы, рендер, клавиши). Сюда позже придут оружие и HUD. */
 @SideOnly(Side.CLIENT)
@@ -43,6 +42,5 @@ public class ClientProxy extends CommonProxy {
         InventoryScreenHandler.init();
         ru.despitechernobyl.mc.client.quickuse.QuickUseKey.init();
         ClientCommandHandler.instance.registerCommand(new CommandPda());
-        ClientCommandHandler.instance.registerCommand(new CommandWeaponTest()); // временный тест оружия
     }
 }
