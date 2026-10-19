@@ -156,7 +156,7 @@ public final class InventoryGrid {
         }
         PlacedItem target = cells[toX][toY];
         if (target != null && target != item) {
-            if (sameItem(target, item.getSpec()) && rotated == item.isRotated() && target.getCount() < item.getSpec().getMaxStack()) {
+            if (sameItem(target, item.getSpec()) && target.getCount() < item.getSpec().getMaxStack()) {
                 int room = item.getSpec().getMaxStack() - target.getCount();
                 int moved = Math.min(room, item.getCount());
                 replace(target, target.withCount(target.getCount() + moved));
@@ -174,6 +174,53 @@ public final class InventoryGrid {
         }
         replace(item, item.movedTo(toX, toY, rotated));
         return MoveResult.MOVED;
+    }
+
+    /**
+     * Переносит только {@code count} штук из стопки в клетке (fromX, fromY): в пустое место (новая стопка) или в стопку того же предмета.
+     * Если {@code count} не меньше размера стопки, это обычный перенос {@link #move}. Остаток остаётся на старом месте.
+     * Результат: MOVED (новая стопка), PARTIAL (долито в существующую), BLOCKED (нет места), INVALID (неверные данные).
+     */
+    public MoveResult moveCount(int fromX, int fromY, int toX, int toY, boolean rotated, int count) {
+        PlacedItem item = itemAt(fromX, fromY);
+        if (item == null || !inBounds(toX, toY) || !rotationValid(item.getSpec(), rotated)) {
+            return MoveResult.INVALID;
+        }
+        if (count < 1 || count >= item.getCount()) {
+            return move(fromX, fromY, toX, toY, rotated);
+        }
+        PlacedItem target = cells[toX][toY];
+        if (target == item) {
+            return MoveResult.BLOCKED;
+        }
+        if (target != null) {
+            if (!sameItem(target, item.getSpec()) || target.getCount() >= item.getSpec().getMaxStack()) {
+                return MoveResult.BLOCKED;
+            }
+            int moved = Math.min(count, item.getSpec().getMaxStack() - target.getCount());
+            replace(target, target.withCount(target.getCount() + moved));
+            replace(item, item.withCount(item.getCount() - moved));
+            return MoveResult.PARTIAL;
+        }
+        if (!canPlace(item.getSpec(), toX, toY, rotated)) {
+            return MoveResult.BLOCKED;
+        }
+        replace(item, item.withCount(item.getCount() - count));
+        insert(new PlacedItem(item.getSpec(), count, toX, toY, rotated));
+        return MoveResult.MOVED;
+    }
+
+    /** Заменяет всё содержимое содержимым другой сетки того же размера (для сортировки: готовый результат подставляется целиком). */
+    void replaceWith(InventoryGrid other) {
+        if (other.width != width || other.height != height) {
+            throw new IllegalArgumentException("grid sizes differ");
+        }
+        for (PlacedItem item : new ArrayList<>(items)) {
+            erase(item);
+        }
+        for (PlacedItem item : other.items) {
+            insert(item);
+        }
     }
 
     /** Поворачивает стопку на месте (левый верхний угол остаётся). BLOCKED, если повёрнутой не хватает места. */

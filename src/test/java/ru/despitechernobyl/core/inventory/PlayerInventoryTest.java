@@ -16,11 +16,11 @@ public class PlayerInventoryTest {
     private static final ItemSpec MEDKIT = new ItemSpec("medkit", 1, 1, 5, 0.5, false);
 
     @Test
-    public void defaultGridIs9x12WithoutRotation() {
+    public void defaultGridIs9x12WithRotation() {
         PlayerInventory inv = new PlayerInventory();
         assertEquals(9, inv.getGrid().getWidth());
         assertEquals(12, inv.getGrid().getHeight());
-        assertFalse(inv.getGrid().isRotationAllowed());
+        assertTrue(inv.getGrid().isRotationAllowed());
     }
 
     @Test

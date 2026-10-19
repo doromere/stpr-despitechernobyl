@@ -12,7 +12,7 @@ import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 @SideOnly(Side.CLIENT)
 public final class ClientContainerState {
 
-    private static volatile InventoryGrid grid = new InventoryGrid(9, 3, false);
+    private static volatile InventoryGrid grid = new InventoryGrid(9, 3, ru.despitechernobyl.core.inventory.InventoryDefaults.ALLOW_ROTATION);
     private static volatile String nameKey = "";
     private static volatile BlockPos pos = BlockPos.ORIGIN;
 
@@ -38,7 +38,7 @@ public final class ClientContainerState {
             try {
                 grid = GridCodec.decode(data, width, height, ModItemCatalog.get());
             } catch (IllegalArgumentException e) {
-                grid = new InventoryGrid(Math.max(1, width), Math.max(1, height), false);
+                grid = new InventoryGrid(Math.max(1, width), Math.max(1, height), ru.despitechernobyl.core.inventory.InventoryDefaults.ALLOW_ROTATION);
             }
             nameKey = newNameKey;
             pos = newPos;

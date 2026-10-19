@@ -117,4 +117,5 @@ ui.despitechernobyl.hud.ammo_type=ПАТР
 item.despitechernobyl.ballon.name=Баллон
 item.despitechernobyl.nestab_anom_pribor.name=Нестабильный аномальный прибор
 ui.despitechernobyl.container.weight=Вес
+ui.despitechernobyl.sort=Сортировка
 ui.despitechernobyl.container.take_all=Взять всё

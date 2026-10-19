@@ -117,5 +117,6 @@ ui.despitechernobyl.hud.ammo_type=AMMO
 item.despitechernobyl.ballon.name=Ballon
 item.despitechernobyl.nestab_anom_pribor.name=nestab_anompribor
 ui.despitechernobyl.container.weight=Weight
+ui.despitechernobyl.sort=Sort
 ui.despitechernobyl.container.take_all=Take all
 

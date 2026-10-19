@@ -53,12 +53,16 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private static final int CELL = 58;
     private static final int VISIBLE_ROWS = 8;
     private static final int[] BUTTON = {733, 766, 886, 810};
+    private static final int[] SORT_CHEST = {690, 168, 820, 198};
+    private static final int[] SORT_PACK = {1360, 168, 1490, 198};
 
     private static final int HIT_NONE = 0;
     private static final int HIT_PANEL = 1;
     private static final int HIT_CHEST = 2;
     private static final int HIT_PACK = 3;
     private static final int HIT_BUTTON = 4;
+    private static final int HIT_SORT_CHEST = 5;
+    private static final int HIT_SORT_PACK = 6;
 
     private final SmoothScroll scrollChest = new SmoothScroll();
     private final SmoothScroll scrollPack = new SmoothScroll();
@@ -72,6 +76,8 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private int heldOffY;
     private ItemSpec heldSpec;
     private int heldCount;
+    private boolean heldRotated; // предмет в руке повёрнут (R)
+    private boolean heldSplit; // в руке только часть стопки (правая кнопка или Ctrl+клик)
 
     private int hitType;
     private int hitX;
@@ -143,6 +149,10 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             hitY = (int) Math.floor((dy - GRID_Y) / STEP + scrollPack.offset());
         } else if (in(dx, dy, BUTTON)) {
             hitType = HIT_BUTTON;
+        } else if (in(dx, dy, SORT_CHEST)) {
+            hitType = HIT_SORT_CHEST;
+        } else if (in(dx, dy, SORT_PACK)) {
+            hitType = HIT_SORT_PACK;
         } else if (in(dx, dy, PANEL_CHEST) || in(dx, dy, PANEL_PACK)) {
             hitType = HIT_PANEL;
         }
@@ -154,21 +164,35 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
         updateCanvas();
         if (mouseButton == 1) {
-            holding = false;
+            if (holding) {
+                holding = false; // правая кнопка с предметом в руке отменяет перенос
+            } else {
+                clickDesign(toDesignX(mouseX), toDesignY(mouseY), false, true); // без предмета берёт половину стопки
+            }
             return;
         }
         if (mouseButton != 0) {
             super.mouseClicked(mouseX, mouseY, mouseButton);
             return;
         }
-        clickDesign(toDesignX(mouseX), toDesignY(mouseY), isShiftKeyDown());
+        clickDesign(toDesignX(mouseX), toDesignY(mouseY), isShiftKeyDown(), isCtrlKeyDown());
     }
 
     /** Клик левой кнопкой в координатах макета (отдельный метод, чтобы его можно было проверить без мыши). */
     public void clickDesign(double dx, double dy, boolean shift) {
+        clickDesign(dx, dy, shift, false);
+    }
+
+    /** {@code split}: взять половину стопки (Ctrl+клик или правая кнопка). */
+    public void clickDesign(double dx, double dy, boolean shift, boolean split) {
         updateHit(dx, dy);
         if (hitType == HIT_BUTTON) {
             takeAll();
+            return;
+        }
+        if ((hitType == HIT_SORT_CHEST || hitType == HIT_SORT_PACK) && !holding) {
+            holding = false;
+            send(hitType == HIT_SORT_CHEST ? ContainerAction.sortContainer() : ContainerAction.sortPlayer());
             return;
         }
         if (shift && !holding) {
@@ -177,7 +201,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             return;
         }
         if (!holding) {
-            pickUp();
+            pickUp(split);
         } else {
             putDown();
         }
@@ -221,7 +245,11 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             return;
         }
         if (keyCode == Keyboard.KEY_R) {
-            takeAll();
+            if (holding) {
+                rotateHeld(); // с предметом в руке R поворачивает его, без предмета забирает всё
+            } else {
+                takeAll();
+            }
             return;
         }
         if (keyCode == Keyboard.KEY_F && !holding) {
@@ -236,6 +264,21 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private void send(ContainerAction action) {
         UiSounds.play(ModSounds.ITEM_MOVE);
         ModNetwork.CHANNEL.sendToServer(new PacketContainerAction(action));
+    }
+
+    /** Поворачивает предмет в руке на 90 градусов (если он не квадратный и поворачиваемый); положение курсора внутри предмета пересчитывается. */
+    public void rotateHeld() {
+        if (!holding || !heldSpec.isRotatable() || heldSpec.getWidth() == heldSpec.getHeight()) {
+            return;
+        }
+        int w = heldRotated ? heldSpec.getHeight() : heldSpec.getWidth();
+        int h = heldRotated ? heldSpec.getWidth() : heldSpec.getHeight();
+        int newOffX = h - 1 - heldOffY;
+        int newOffY = heldOffX;
+        heldRotated = !heldRotated;
+        heldOffX = Math.max(0, Math.min(h - 1, newOffX));
+        heldOffY = Math.max(0, Math.min(w - 1, newOffY));
+        UiSounds.play(ModSounds.ITEM_MOVE);
     }
 
     private void takeAll() {
@@ -270,7 +313,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         }
     }
 
-    private void pickUp() {
+    private void pickUp(boolean split) {
         if (hitType != HIT_CHEST && hitType != HIT_PACK) {
             return;
         }
@@ -286,28 +329,34 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         heldOffX = hitX - item.getX();
         heldOffY = hitY - item.getY();
         heldSpec = item.getSpec();
-        heldCount = item.getCount();
+        heldRotated = item.isRotated();
+        heldSplit = split && item.getCount() > 1;
+        heldCount = heldSplit ? (item.getCount() + 1) / 2 : item.getCount();
     }
 
     /** Какое действие соответствует «положить удержанное сюда», или null, если ничего делать не нужно. */
     private Object actionFor(int targetType, int tx, int ty) {
+        int count = heldSplit ? heldCount : 0;
+        InventoryGrid sourceGrid = heldFromChest ? chest() : pack();
+        PlacedItem source = sourceGrid.itemAt(heldX, heldY);
+        boolean same = tx == heldX && ty == heldY && (source == null || source.isRotated() == heldRotated);
         if (targetType == HIT_CHEST) {
             if (heldFromChest) {
-                return (tx == heldX && ty == heldY) ? null : ContainerAction.move(heldX, heldY, tx, ty);
+                return same || (heldSplit && tx == heldX && ty == heldY) ? null : ContainerAction.move(heldX, heldY, tx, ty, heldRotated, count);
             }
-            return ContainerAction.toContainer(heldX, heldY, tx, ty);
+            return ContainerAction.toContainer(heldX, heldY, tx, ty, heldRotated, count);
         }
         if (targetType == HIT_PACK) {
             if (heldFromChest) {
-                return ContainerAction.toPlayer(heldX, heldY, tx, ty);
+                return ContainerAction.toPlayer(heldX, heldY, tx, ty, heldRotated, count);
             }
-            return (tx == heldX && ty == heldY) ? null : InventoryAction.move(heldX, heldY, tx, ty);
+            return same || (heldSplit && tx == heldX && ty == heldY) ? null : InventoryAction.move(heldX, heldY, tx, ty, heldRotated, count);
         }
         return null;
     }
 
     private void putDown() {
-        if (hitType == HIT_PANEL || hitType == HIT_BUTTON) {
+        if (hitType == HIT_PANEL || hitType == HIT_BUTTON || hitType == HIT_SORT_CHEST || hitType == HIT_SORT_PACK) {
             return; // клик по рамке: предмет остаётся в руке
         }
         Object action = (hitType == HIT_CHEST || hitType == HIT_PACK) ? actionFor(hitType, hitX - heldOffX, hitY - heldOffY) : null;
@@ -365,6 +414,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         int total = grid.getWidth() * grid.getHeight();
         box(p[0], p[1], p[2], p[3], C_PANEL, C_PANEL_EDGE);
         panelHeading(p, I18n.format(ClientContainerState.getNameKey()).toUpperCase(Locale.ROOT), (total - grid.freeCells()) + " / " + total);
+        drawSmallButton(SORT_CHEST, up("ui.despitechernobyl.sort"), hitType == HIT_SORT_CHEST && !holding);
         drawGrid(grid, CHEST_X, scrollChest, chestVisibleRows(), HIT_CHEST, heldFromChest);
         drawScrollbar(grid, scrollChest, 904, chestVisibleRows());
 
@@ -397,6 +447,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         int total = grid.getWidth() * grid.getHeight();
         box(p[0], p[1], p[2], p[3], C_PANEL, C_PANEL_EDGE);
         panelHeading(p, up("ui.despitechernobyl.pack"), (total - grid.freeCells()) + " / " + total);
+        drawSmallButton(SORT_PACK, up("ui.despitechernobyl.sort"), hitType == HIT_SORT_PACK && !holding);
         drawGrid(grid, PACK_X, scrollPack, VISIBLE_ROWS, HIT_PACK, !heldFromChest);
         drawScrollbar(grid, scrollPack, 1593, VISIBLE_ROWS);
         drawLoadMeter(ClientInventoryState.get(), 1005, 1575, 782, 821);
@@ -424,7 +475,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             int w = item.getWidth() * STEP - (STEP - CELL);
             int h = item.getHeight() * STEP - (STEP - CELL);
             drawItemCell(item.getSpec(), x, y, w, h);
-            boolean dim = holding && dimHeld && item.getX() == heldX && item.getY() == heldY;
+            boolean dim = holding && dimHeld && !heldSplit && item.getX() == heldX && item.getY() == heldY;
             drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
             boolean hovered = hitType == hitSide && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
@@ -469,8 +520,8 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         int rows = hitType == HIT_CHEST ? chestVisibleRows() : VISIBLE_ROWS;
         int x = gridX + tx * STEP;
         int y = GRID_Y + ty * STEP - scroll.pixels(STEP);
-        int w = heldSpec.getWidth() * STEP - (STEP - CELL);
-        int h = heldSpec.getHeight() * STEP - (STEP - CELL);
+        int w = (heldRotated ? heldSpec.getHeight() : heldSpec.getWidth()) * STEP - (STEP - CELL);
+        int h = (heldRotated ? heldSpec.getWidth() : heldSpec.getHeight()) * STEP - (STEP - CELL);
         scissor(gridX, GRID_Y, gridX + grid.getWidth() * STEP - (STEP - CELL), GRID_Y + rows * STEP - (STEP - CELL));
         drawRect(x, y, x + w, y + h, ok ? C_GOOD : C_BAD);
         endScissor();
@@ -480,7 +531,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private boolean previewOk(int targetType, int tx, int ty) {
         InventoryGrid chest = chest();
         InventoryGrid pack = pack();
-        int key = ((targetType * 31 + tx) * 131 + ty) * 7 + (heldFromChest ? 1 : 0) + heldX * 1009 + heldY * 5003;
+        int key = (((targetType * 31 + tx) * 131 + ty) * 7 + (heldFromChest ? 1 : 0) + heldX * 1009 + heldY * 5003) * 8 + (heldRotated ? 1 : 0) + (heldSplit ? 2 : 0) + heldCount * 4;
         if (scratchChest != chest || scratchPack != pack || scratchKey != key) {
             scratchChest = chest;
             scratchPack = pack;
@@ -491,7 +542,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             if (action instanceof ContainerAction) {
                 scratchValid = ((ContainerAction) action).applyTo(cp, cc);
             } else if (action instanceof InventoryAction) {
-                MoveResult r = cp.move(heldX, heldY, tx, ty, false);
+                MoveResult r = cp.moveCount(heldX, heldY, tx, ty, heldRotated, heldSplit ? heldCount : 0);
                 scratchValid = r == MoveResult.MOVED || r == MoveResult.MERGED || r == MoveResult.PARTIAL;
             } else {
                 scratchValid = false;

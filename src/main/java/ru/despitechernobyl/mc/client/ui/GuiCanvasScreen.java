@@ -181,6 +181,13 @@ public abstract class GuiCanvasScreen extends GuiScreen {
      * Фон клетки с предметом, подсвеченный цветом редкости: тонкая рамка и мягкое свечение снизу вверх.
      * Обычные предметы выглядят как раньше (серый фон и рамка).
      */
+    /** Небольшая кнопка с подписью (как «Взять всё» в окне контейнера, но без значка клавиши). */
+    protected void drawSmallButton(int[] r, String label, boolean hover) {
+        box(r[0], r[1], r[2], r[3], hover ? 0xFF262626 : 0xFF1E1E1E, hover ? 0xFF8A8A8A : 0xFF4A4A4A);
+        float labelWidth = Math.min(r[2] - r[0] - 24, textWidth(label, 10.5F, 2.5F, false));
+        textMiddleLeft(label, r[0] + (r[2] - r[0] - labelWidth) / 2.0F, (r[1] + r[3]) / 2, 10.5F, hover ? C_TEXT : 0xFFB8B8B8, 2.5F, false, r[2] - r[0] - 24);
+    }
+
     protected void drawItemCell(ItemSpec spec, int x, int y, int w, int h) {
         Rarity rarity = RarityColors.of(spec.getId());
         if (rarity == Rarity.COMMON) {

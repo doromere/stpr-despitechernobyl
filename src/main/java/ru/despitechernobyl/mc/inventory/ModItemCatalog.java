@@ -63,7 +63,7 @@ public final class ModItemCatalog {
                             o.has("height") ? o.get("height").getAsInt() : 1,
                             o.has("maxStack") ? o.get("maxStack").getAsInt() : 1,
                             o.has("weight") ? o.get("weight").getAsDouble() : 0.0,
-                            false, slot)
+                            !o.has("rotatable") || o.get("rotatable").getAsBoolean(), slot)
                             .withBonuses(o.has("capacityBonus") ? o.get("capacityBonus").getAsDouble() : 0.0,
                                     o.has("staminaBonus") ? o.get("staminaBonus").getAsDouble() : 0.0);
                     if (o.has("radiationCure") || o.has("heal") || o.has("foodHunger")) {

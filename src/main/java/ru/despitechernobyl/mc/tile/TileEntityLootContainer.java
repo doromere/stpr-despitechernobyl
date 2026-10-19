@@ -45,7 +45,7 @@ public class TileEntityLootContainer extends TileEntity {
 
     private void setType(ContainerType type) {
         this.type = type;
-        this.grid = new InventoryGrid(type.getGridWidth(), type.getGridHeight(), false);
+        this.grid = new InventoryGrid(type.getGridWidth(), type.getGridHeight(), ru.despitechernobyl.core.inventory.InventoryDefaults.ALLOW_ROTATION);
     }
 
     /** Вызывать на сервере перед открытием окна. */

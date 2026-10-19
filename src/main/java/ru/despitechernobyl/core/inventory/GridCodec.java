@@ -50,7 +50,7 @@ public final class GridCodec {
             if (version != VERSION) {
                 throw new IllegalArgumentException("unknown grid version: " + version);
             }
-            InventoryGrid grid = new InventoryGrid(width, height, false);
+            InventoryGrid grid = new InventoryGrid(width, height, InventoryDefaults.ALLOW_ROTATION);
             int stacks = in.readUnsignedShort();
             if (stacks > MAX_STACKS) {
                 throw new IllegalArgumentException("too many stacks: " + stacks);

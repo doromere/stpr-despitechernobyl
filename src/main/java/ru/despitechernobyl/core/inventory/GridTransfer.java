@@ -19,19 +19,28 @@ public final class GridTransfer {
      */
     public static MoveResult transfer(InventoryGrid from, int fromX, int fromY, InventoryGrid to, int toX, int toY) {
         PlacedItem item = from.itemAt(fromX, fromY);
+        return transfer(from, fromX, fromY, to, toX, toY, item != null && item.isRotated(), 0);
+    }
+
+    /**
+     * То же, но с явным поворотом на новом месте и количеством: {@code count} штук (меньше 1 или больше, чем есть: вся стопка).
+     * Если перенесена не вся стопка, результат PARTIAL, остаток остаётся на старом месте.
+     */
+    public static MoveResult transfer(InventoryGrid from, int fromX, int fromY, InventoryGrid to, int toX, int toY, boolean rotated, int count) {
+        PlacedItem item = from.itemAt(fromX, fromY);
         if (item == null || from == to) {
             return MoveResult.INVALID;
         }
         ItemSpec spec = item.getSpec();
-        int count = item.getCount();
+        int want = count < 1 || count > item.getCount() ? item.getCount() : count;
         if (toX == AUTO || toY == AUTO) {
-            int left = to.add(spec, count);
-            int moved = count - left;
+            int left = to.add(spec, want);
+            int moved = want - left;
             if (moved == 0) {
                 return MoveResult.BLOCKED;
             }
             from.remove(item.getX(), item.getY(), moved);
-            return left == 0 ? MoveResult.MOVED : MoveResult.PARTIAL;
+            return moved == item.getCount() ? MoveResult.MOVED : MoveResult.PARTIAL;
         }
         if (toX < 0 || toY < 0 || toX >= to.getWidth() || toY >= to.getHeight()) {
             return MoveResult.INVALID;
@@ -41,7 +50,7 @@ public final class GridTransfer {
             if (!target.getSpec().getId().equals(spec.getId()) || target.getCount() >= spec.getMaxStack()) {
                 return MoveResult.BLOCKED;
             }
-            int moved = Math.min(spec.getMaxStack() - target.getCount(), count);
+            int moved = Math.min(spec.getMaxStack() - target.getCount(), want);
             // доливаем через add: он сам найдёт неполную стопку этого предмета
             int left = to.add(spec, moved);
             moved -= left;
@@ -49,13 +58,13 @@ public final class GridTransfer {
                 return MoveResult.BLOCKED;
             }
             from.remove(item.getX(), item.getY(), moved);
-            return moved == count ? MoveResult.MERGED : MoveResult.PARTIAL;
+            return moved == item.getCount() ? MoveResult.MERGED : MoveResult.PARTIAL;
         }
-        if (!to.place(spec, count, toX, toY, item.isRotated())) {
+        if (!to.place(spec, want, toX, toY, rotated)) {
             return MoveResult.BLOCKED;
         }
-        from.remove(item.getX(), item.getY(), count);
-        return MoveResult.MOVED;
+        from.remove(item.getX(), item.getY(), want);
+        return want == item.getCount() ? MoveResult.MOVED : MoveResult.PARTIAL;
     }
 
     /** Переносит всё, что поместится, из {@code from} в {@code to}. Возвращает, сколько стопок удалось перенести хотя бы частично. */
