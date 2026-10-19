@@ -1,5 +1,6 @@
 package ru.despitechernobyl.mc.client.ui;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Locale;
@@ -10,6 +11,7 @@ import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.init.Blocks;
@@ -19,6 +21,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 import java.util.ArrayList;
 import java.util.List;
 import ru.despitechernobyl.core.inventory.Encumbrance;
@@ -70,6 +73,7 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         cs = Math.min(mc.displayWidth / CANVAS_W, mc.displayHeight / CANVAS_H) / sf;
         offX = (width - CANVAS_W * cs) / 2.0;
         offY = (height - CANVAS_H * cs) / 2.0;
+        UiFont.setPixelSnap(this, (float) (cs * sf), (float) (offX * sf), (float) (offY * sf));
     }
 
     protected double toDesignX(int guiX) {
@@ -184,46 +188,72 @@ public abstract class GuiCanvasScreen extends GuiScreen {
      * Фон клетки с предметом, подсвеченный цветом редкости: тонкая рамка и мягкое свечение снизу вверх.
      * Обычные предметы выглядят как раньше (серый фон и рамка).
      */
+    private static final Map<Integer, ResourceLocation> DISCS = new HashMap<>();
+
     /**
-     * Залитый круг со сглаженным краем (полоска в одну точку холста плавно исчезает), без «лесенки». Цвет ARGB; радиус в точках холста.
+     * Текстура белого круга со сглаженным краем размером {@code size}×{@code size} (круг считается точно, край плавный).
+     * Рисуется в вдвое большем разрешении, чем на экране, поэтому при показе получается ровно сглаженный край.
+     */
+    private ResourceLocation discTexture(int size) {
+        ResourceLocation loc = DISCS.get(size);
+        if (loc == null) {
+            BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+            double center = size / 2.0;
+            double radius = size / 2.0 - DISC_MARGIN;
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    double dist = Math.hypot(x + 0.5 - center, y + 0.5 - center);
+                    double coverage = Math.max(0.0, Math.min(1.0, radius - dist + 0.5));
+                    img.setRGB(x, y, ((int) Math.round(coverage * 255.0) << 24) | 0xFFFFFF);
+                }
+            }
+            loc = mc.getTextureManager().getDynamicTextureLocation("dc_disc_" + size, new DynamicTexture(img));
+            DISCS.put(size, loc);
+        }
+        return loc;
+    }
+
+    private static final double DISC_MARGIN = 2.0;
+
+    /**
+     * Залитый круг со сглаженным краем, без «лесенки» при любом размере окна: круг берётся из текстуры, которая делается
+     * в вдвое большем разрешении, чем нужно на экране, и показывается с линейной фильтрацией. Цвет ARGB; радиус в точках холста.
      */
     protected void fillCircleSmooth(float cx, float cy, float radius, int color) {
         float a = (color >>> 24 & 0xFF) / 255.0F;
         float r = (color >> 16 & 0xFF) / 255.0F;
         float g = (color >> 8 & 0xFF) / 255.0F;
         float b = (color & 0xFF) / 255.0F;
-        int segments = 72;
-        float inner = Math.max(0.0F, radius - 0.6F);
-        float outer = radius + 0.7F;
-        boolean culling = GL11.glIsEnabled(GL11.GL_CULL_FACE); // вершины идут по часовой стрелке: без отсечения граней круг пропадал бы
-        GlStateManager.disableCull();
-        GlStateManager.disableTexture2D();
+        double diameterPx = 2.0 * radius / pixelSize();
+        int size = (int) Math.max(32, Math.min(512, Math.ceil(diameterPx * 2.0 / 16.0) * 16));
+        ResourceLocation tex = discTexture(size);
+        float half = (float) (radius * (size / 2.0) / (size / 2.0 - DISC_MARGIN));
+        mc.getTextureManager().bindTexture(tex);
+        if (SMOOTHED.add(tex)) {
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        }
+        GlStateManager.enableTexture2D();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.color(r, g, b, a);
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_COLOR);
-        buf.pos(cx, cy, 0).color(r, g, b, a).endVertex();
-        for (int i = 0; i <= segments; i++) {
-            double angle = Math.PI * 2.0 * i / segments;
-            buf.pos(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner, 0).color(r, g, b, a).endVertex();
-        }
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        buf.pos(cx - half, cy + half, 0).tex(0, 1).endVertex();
+        buf.pos(cx + half, cy + half, 0).tex(1, 1).endVertex();
+        buf.pos(cx + half, cy - half, 0).tex(1, 0).endVertex();
+        buf.pos(cx - half, cy - half, 0).tex(0, 0).endVertex();
         tess.draw();
-        buf.begin(GL11.GL_TRIANGLE_STRIP, DefaultVertexFormats.POSITION_COLOR);
-        for (int i = 0; i <= segments; i++) {
-            double angle = Math.PI * 2.0 * i / segments;
-            double cos = Math.cos(angle);
-            double sin = Math.sin(angle);
-            buf.pos(cx + cos * inner, cy + sin * inner, 0).color(r, g, b, a).endVertex();
-            buf.pos(cx + cos * outer, cy + sin * outer, 0).color(r, g, b, 0.0F).endVertex();
-        }
-        tess.draw();
-        GlStateManager.enableTexture2D();
-        if (culling) {
-            GlStateManager.enableCull();
-        }
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Сколько точек холста приходится на один пиксель экрана (для линий и краёв, которые должны быть не тоньше пикселя). */
+    protected float pixelSize() {
+        return (float) (1.0 / Math.max(0.2, cs * sf));
     }
 
     /** Небольшая кнопка с подписью (как «Взять всё» в окне контейнера, но без значка клавиши). */

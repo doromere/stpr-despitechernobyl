@@ -174,6 +174,22 @@ public final class UiFont {
         return g != null ? g : glyphs.get('?');
     }
 
+    private static float snapK;
+    private static float snapOX;
+    private static float snapOY;
+    private static Object snapOwner;
+
+    /**
+     * Включает привязку букв к пикселям экрана для окна {@code owner}: {@code k} это пикселей экрана на точку холста,
+     * {@code offX}, {@code offY} сдвиг холста в пикселях экрана. Действует, только пока это окно открыто.
+     */
+    public static void setPixelSnap(Object owner, float k, float offX, float offY) {
+        snapOwner = owner;
+        snapK = k;
+        snapOX = offX;
+        snapOY = offY;
+    }
+
     /** Ширина текста в пикселях макета. {@code spacing} добавляется между буквами. */
     public float width(String text, float size, float spacing) {
         ensureBuilt();
@@ -212,8 +228,15 @@ public final class UiFont {
             if (g == null) {
                 continue;
             }
-            float x0 = pen - PAD * scale;
-            float y0 = y - PAD * scale;
+            float inkX = pen;
+            float inkY = y;
+            if (snapK > 0 && Minecraft.getMinecraft().currentScreen == snapOwner) {
+                // каждую букву ставим на целый пиксель экрана: в маленьком окне буквы иначе размываются и стоят неровно
+                inkX = (Math.round(pen * snapK + snapOX) - snapOX) / snapK;
+                inkY = (Math.round(y * snapK + snapOY) - snapOY) / snapK;
+            }
+            float x0 = inkX - PAD * scale;
+            float y0 = inkY - PAD * scale;
             float x1 = x0 + g.cellW * scale;
             float y1 = y0 + g.cellH * scale;
             buf.pos(x0, y1, 0).tex(g.u0, g.v1).endVertex();

@@ -441,8 +441,9 @@ public class GuiGridInventory extends GuiCanvasScreen {
     private void drawCircleSlot(PlayerInventory inv, SlotView s) {
         int cx = (s.x0 + s.x1) / 2;
         int cy = (s.y0 + s.y1) / 2;
+        float ring = Math.max(1.8F, 2.2F * pixelSize()); // рамка не тоньше двух пикселей экрана
         fillCircleSmooth(cx, cy, 36.0F, 0xFF444444);
-        fillCircleSmooth(cx, cy, 34.2F, 0xFF222222);
+        fillCircleSmooth(cx, cy, 36.0F - ring, 0xFF222222);
         ItemSpec spec = inv.getLoadout().get(s.kind, s.index);
         if (spec != null) {
             boolean dim = holding && !heldFromGrid && heldKind == s.kind && heldIndex == s.index;
