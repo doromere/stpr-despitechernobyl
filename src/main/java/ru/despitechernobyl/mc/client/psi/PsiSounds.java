@@ -21,16 +21,15 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 import ru.despitechernobyl.mc.psi.PlayerPsi;
 
 /**
- * Звуки пси-излучения на клиенте: фон в пси-зоне (запись по тону значка, громкость по глубине в зоне; после выхода тише и всплесками)
- * и сигнал, когда отравление стало тяжелее. Правила громкости общие с радиацией ({@link RadiationAmbience}).
+ * Звуки пси-излучения на клиенте: в пси-зоне играет фон (запись по тону значка, громкость по глубине в зоне). После выхода из зоны
+ * звучит тот же фон, но сплошной (громкость по уровню дозы, {@link PsiAmbience}), пока игрок заражён; когда доза спадает, затихает.
+ * Предупреждающего сигнала о смене уровня нет: только записи автора.
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 public final class PsiSounds {
 
-    private static final double TICK_SECONDS = 0.05;
     private static RadiationLoopSound active;
     private static int activeClip;
-    private static int reminderTicks;
 
     private PsiSounds() {
     }
@@ -93,14 +92,12 @@ public final class PsiSounds {
             target = RadiationAmbience.targetVolume(r.getGaugeSegments());
             rise = 0.30;
             fall = 0.50;
-            reminderTicks = 0;
         } else if (contaminated) {
             RadiationReadout r = RadiationReadout.compute(PlayerPsi.SETTINGS, 0, 0.0, dose, rating);
             clip = RadiationAmbience.clipFor(r.getTone());
-            target = PsiAmbience.reminderVolume(r.getTone(), reminderTicks * TICK_SECONDS);
-            rise = 0.15;
-            fall = 0.25; // отрывки отчётливые: после каждого тишина
-            reminderTicks++;
+            target = PsiAmbience.steadyVolume(r.getTone()); // тот же фон, что в зоне, сплошной, пока игрок заражён
+            rise = 0.30;
+            fall = 0.80;
         } else {
             stopNow();
             return;
