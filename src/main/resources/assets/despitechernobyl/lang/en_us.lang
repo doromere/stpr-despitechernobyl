@@ -137,7 +137,6 @@ death.attack.psi=%1$s lost their mind to psi radiation
 ui.despitechernobyl.zone.type.psi=Type: psi radiation
 ui.despitechernobyl.psi.title=Psi radiation
 ui.despitechernobyl.psi.zone=Psi field
-ui.despitechernobyl.psi.unit=%
 ui.despitechernobyl.psi.intensity=Intensity
 ui.despitechernobyl.psi.dose=Sanity
 ui.despitechernobyl.psi.protection=Protection

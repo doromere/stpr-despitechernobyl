@@ -136,7 +136,6 @@ death.attack.psi=%1$s потерял рассудок от пси-излучен
 ui.despitechernobyl.zone.type.psi=Вид: пси-излучение
 ui.despitechernobyl.psi.title=Пси-излучение
 ui.despitechernobyl.psi.zone=Пси-поле
-ui.despitechernobyl.psi.unit=%
 ui.despitechernobyl.psi.intensity=Интенсивность
 ui.despitechernobyl.psi.dose=Рассудок
 ui.despitechernobyl.psi.protection=Защита

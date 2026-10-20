@@ -11,11 +11,9 @@ import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.radiation.HazardType;
 import ru.despitechernobyl.core.radiation.RadiationAmbience;
-import ru.despitechernobyl.core.radiation.RadiationLevel;
 import ru.despitechernobyl.core.radiation.RadiationReadout;
 import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
 import ru.despitechernobyl.mc.client.radiation.RadiationLoopSound;
-import ru.despitechernobyl.mc.client.sound.UiSounds;
 import ru.despitechernobyl.mc.config.ModConfig;
 import ru.despitechernobyl.mc.radiation.RadiationZones;
 import ru.despitechernobyl.mc.sound.ModSounds;
@@ -31,7 +29,6 @@ public final class PsiSounds {
     private static final double TICK_SECONDS = 0.05;
     private static RadiationLoopSound active;
     private static int activeClip;
-    private static RadiationLevel lastLevel = RadiationLevel.NONE;
     private static int reminderTicks;
 
     private PsiSounds() {
@@ -67,7 +64,6 @@ public final class PsiSounds {
         EntityPlayerSP player = mc.player;
         if (player == null || mc.world == null) {
             stopNow();
-            lastLevel = RadiationLevel.NONE;
             return;
         }
         if (mc.isGamePaused()) {
@@ -75,11 +71,6 @@ public final class PsiSounds {
         }
 
         double dose = ClientPsiState.getDose();
-        RadiationLevel level = PlayerPsi.SETTINGS.levelFor(dose);
-        if (level.ordinal() > lastLevel.ordinal()) {
-            UiSounds.play(ModSounds.RAD_LEVEL_UP, 1.0F, level.ordinal() >= RadiationLevel.HIGH.ordinal() ? 0.8F : 0.9F);
-        }
-        lastLevel = level;
 
         if (!ModConfig.ui.psiSound) {
             stopNow();

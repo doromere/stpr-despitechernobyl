@@ -167,7 +167,7 @@ public final class PsiHud {
         regular.draw(value, 222, 70, valueSize, withAlpha(C_TEXT, fade), 2.0F);
         float valueW = regular.width(value, valueSize, 2.0F);
         float unitTop = 70 + (valueSize - unitSize) * 0.97F;
-        String unit = I18n.format("ui.despitechernobyl.psi.unit");
+        String unit = "%";
         float unitX = 222 + valueW + 14;
         regular.draw(unit, unitX, unitTop, unitSize, withAlpha(C_LABEL, fade), 2.0F);
         String intensity = I18n.format("ui.despitechernobyl.psi.intensity").toUpperCase(Locale.ROOT);
