@@ -22,7 +22,7 @@ import ru.despitechernobyl.mc.config.ModConfig;
 import ru.despitechernobyl.mc.psi.PlayerPsi;
 
 /**
- * Пси-излучение на экране: фиолетовый оттенок, виньетка по степени и «дрожание»: картинка мира слегка двоится (тусклая копия плывёт
+ * Пси-излучение на экране: жёлтая «сепия» (как на кадрах из игры), фиолетовая виньетка по степени и «дрожание»: картинка мира слегка двоится (тусклая копия плывёт
  * в стороны, как при головокружении) и по ней идёт мелкая рябь тонкими горизонтальными полосами. Чем выше доза, тем сильнее всё это,
  * с жёлтого уровня оттенок и виньетка медленно «дышат». Что и когда включается решает ядро ({@link PsiEffects}); здесь только рисование.
  * Кадр мира копируется в текстуру прямо перед рисованием интерфейса, поэтому окна и панели остаются ровными. Дозу для показа
@@ -108,16 +108,21 @@ public final class PsiEffectsRenderer {
             wobble(mc, w, h, e.getWobble() * WOBBLE_SCALE);
         }
 
-        // оттенок: умножаем цвета картинки на сиреневый (больше всего теряем зелёный), без яркого тумана
+        // оттенок: умножаем цвета картинки на жёлтый (больше всего теряем синий), сверху слабый песочный налёт: получается сепия
         double tint = e.getTint() * (0.85 + 0.15 * breath);
         if (tint > 0.002) {
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_DST_COLOR, GL11.GL_ZERO, GL11.GL_ONE, GL11.GL_ZERO);
             GlStateManager.disableTexture2D();
-            GlStateManager.color((float) (1.0 - 0.12 * tint), (float) (1.0 - 0.34 * tint), (float) (1.0 - 0.02 * tint), 1.0F);
+            GlStateManager.color((float) (1.0 - 0.08 * tint), (float) (1.0 - 0.20 * tint), (float) (1.0 - 0.55 * tint), 1.0F);
             quad(w, h);
             GlStateManager.enableTexture2D();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+            // тусклый песочный налёт сверху: цвета выцветают в жёлто-бурую «сепию», как на кадрах из игры
+            int veil = (int) Math.round(Math.min(1.0, tint * 0.16) * 255.0);
+            if (veil > 0) {
+                Gui.drawRect(0, 0, w, h, (veil << 24) | 0xC8A860);
+            }
         }
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);

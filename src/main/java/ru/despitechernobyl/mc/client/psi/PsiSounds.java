@@ -10,6 +10,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.radiation.HazardType;
+import ru.despitechernobyl.core.radiation.PsiAmbience;
 import ru.despitechernobyl.core.radiation.RadiationAmbience;
 import ru.despitechernobyl.core.radiation.RadiationReadout;
 import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
@@ -96,9 +97,9 @@ public final class PsiSounds {
         } else if (contaminated) {
             RadiationReadout r = RadiationReadout.compute(PlayerPsi.SETTINGS, 0, 0.0, dose, rating);
             clip = RadiationAmbience.clipFor(r.getTone());
-            target = RadiationAmbience.reminderVolume(r.getTone(), reminderTicks * TICK_SECONDS);
-            rise = 0.22;
-            fall = 0.40;
+            target = PsiAmbience.reminderVolume(r.getTone(), reminderTicks * TICK_SECONDS);
+            rise = 0.15;
+            fall = 0.25; // отрывки отчётливые: после каждого тишина
             reminderTicks++;
         } else {
             stopNow();
