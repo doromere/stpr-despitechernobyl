@@ -46,8 +46,8 @@ public final class ToxicHud {
     private static final int C_EDGE = 0xFF3A3A3A;
     private static final int C_LABEL = 0xFF8A8A8A;
     private static final int C_TEXT = 0xFFEDEDED;
-    private static final int C_SEG_ON = 0xFF7FA876;
-    private static final int C_SEG_TOP = 0xFFB7F0A4;
+    private static final int C_SEG_ON = 0xFFA0A0A0;
+    private static final int C_SEG_TOP = 0xFFF2F2F2;
     private static final int C_SEG_OFF = 0xFF363636;
 
     private static final SlidePanel PANEL = new SlidePanel(0.45, 4.0);
@@ -180,11 +180,12 @@ public final class ToxicHud {
         regular.draw(doseLabel, dx, 176, labelSize, withAlpha(C_LABEL, fade), 3.0F);
         dx += regular.width(doseLabel, labelSize, 3.0F) + 14;
         regular.draw(r.getDosePercent() + "%", dx, 176, labelSize, withAlpha(C_TEXT, fade), 1.0F);
-        float px = Math.max(402, dx + regular.width(r.getDosePercent() + "%", labelSize, 1.0F) + 44); // подпись длиннее радиационной: сдвигаем «Защиту»
+        // защита прижата к правому краю, как в макете
+        String protValue = r.getProtectionPercent() + "%";
         String protLabel = I18n.format("ui.despitechernobyl.tox.protection").toUpperCase(Locale.ROOT);
-        regular.draw(protLabel, px, 176, labelSize, withAlpha(C_LABEL, fade), 3.0F);
-        px += regular.width(protLabel, labelSize, 3.0F) + 14;
-        regular.draw(r.getProtectionPercent() + "%", px, 176, labelSize, withAlpha(C_TEXT, fade), 1.0F);
+        regular.drawRight(protValue, 725, 176, labelSize, withAlpha(C_TEXT, fade), 1.0F);
+        float protRight = 725 - regular.width(protValue, labelSize, 1.0F) - 14;
+        regular.drawRight(protLabel, protRight, 176, labelSize, withAlpha(C_LABEL, fade), 3.0F);
 
         GlStateManager.enableTexture2D();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);

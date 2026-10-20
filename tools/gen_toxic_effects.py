@@ -11,6 +11,6 @@ px = img.load()
 for y in range(img.height):
     for x in range(img.width):
         a = px[x, y][3]
-        px[x, y] = (14, 70, 8, a)
+        px[x, y] = (12, 36, 10, a)
 img.save(OUT)
 print("OK:", OUT)

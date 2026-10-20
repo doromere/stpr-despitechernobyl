@@ -34,6 +34,9 @@ public final class ToxicEffectsRenderer {
     private static final ResourceLocation VIGNETTE = new ResourceLocation(Reference.MOD_ID, "textures/gui/toxic_vignette.png");
     private static final double DOSE_SMOOTHING_SECONDS = 0.8;
     private static final int STRIPS = 72;
+    /** Смягчение эффектов: оттенок болотный, а не «кислотный», «таяние» и виньетка слабее. */
+    private static final double MELT_SCALE = 0.55;
+    private static final double VIGNETTE_SCALE = 0.7;
 
     private static ToxicEffects effects = ToxicEffects.NONE;
     private static double shownDose;
@@ -102,27 +105,23 @@ public final class ToxicEffectsRenderer {
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 
         if (e.getMelt() > 0.01) {
-            melt(mc, w, h, e.getMelt());
+            melt(mc, w, h, e.getMelt() * MELT_SCALE);
         }
 
-        // оттенок: умножаем цвета картинки на зелёный (теряем красный и синий), сверху чуть светлого зелёного тумана
+        // оттенок: умножаем цвета картинки на приглушённый зелёный (слегка теряем красный и синий), без яркого тумана
         double tint = e.getTint() * (0.85 + 0.15 * breath);
         if (tint > 0.002) {
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_DST_COLOR, GL11.GL_ZERO, GL11.GL_ONE, GL11.GL_ZERO);
             GlStateManager.disableTexture2D();
-            GlStateManager.color((float) (1.0 - 0.45 * tint), (float) (1.0 - 0.05 * tint), (float) (1.0 - 0.5 * tint), 1.0F);
+            GlStateManager.color((float) (1.0 - 0.26 * tint), (float) (1.0 - 0.03 * tint), (float) (1.0 - 0.30 * tint), 1.0F);
             quad(w, h);
             GlStateManager.enableTexture2D();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
-            int fog = (int) Math.round(Math.min(1.0, tint * 0.10) * 255.0);
-            if (fog > 0) {
-                Gui.drawRect(0, 0, w, h, (fog << 24) | 0x6FD64A);
-            }
         }
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
-        double vignette = Math.min(1.0, e.getVignette() * (0.85 + 0.3 * breath));
+        double vignette = Math.min(1.0, e.getVignette() * VIGNETTE_SCALE * (0.85 + 0.3 * breath));
         if (vignette > 0.002) {
             mc.getTextureManager().bindTexture(VIGNETTE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
