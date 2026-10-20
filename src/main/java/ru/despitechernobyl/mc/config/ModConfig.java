@@ -40,6 +40,9 @@ public class ModConfig {
         @Config.RangeDouble(min = 0.0, max = 2.0)
         public double soundVolume = 1.0;
 
+        @Config.Comment("Лента подбора справа над панелью здоровья: «+ Бинт ×2» и «Нет места».")
+        public boolean showPickupFeed = true;
+
         @Config.Comment("Строка с подсказками по клавишам внизу окон инвентаря и контейнера (R, ПКМ, Q, F).")
         public boolean showKeyHints = true;
 

@@ -119,5 +119,6 @@ item.despitechernobyl.nestab_anom_pribor.name=Нестабильный аном�
 ui.despitechernobyl.container.weight=Вес
 ui.despitechernobyl.hint.inventory=R — повернуть  ·  ПКМ — половина стопки  ·  Q — выбросить одну (Ctrl+Q всю)  ·  колесо — прокрутка
 ui.despitechernobyl.hint.container=R — забрать всё  ·  F или Shift+ЛКМ — быстро переложить  ·  ПКМ — половина стопки  ·  R с предметом в руке — повернуть
+ui.despitechernobyl.feed.no_space=Нет места
 ui.despitechernobyl.sort=Сортировка
 ui.despitechernobyl.container.take_all=Взять всё

@@ -119,6 +119,7 @@ item.despitechernobyl.nestab_anom_pribor.name=nestab_anompribor
 ui.despitechernobyl.container.weight=Weight
 ui.despitechernobyl.hint.inventory=R - rotate  ·  RMB - half a stack  ·  Q - drop one (Ctrl+Q all)  ·  wheel - scroll
 ui.despitechernobyl.hint.container=R - take all  ·  F or Shift+LMB - quick move  ·  RMB - half a stack  ·  R holding an item - rotate
+ui.despitechernobyl.feed.no_space=No space
 ui.despitechernobyl.sort=Sort
 ui.despitechernobyl.container.take_all=Take all
 

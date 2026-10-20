@@ -31,6 +31,7 @@ public final class ModNetwork {
         CHANNEL.registerMessage(PacketContainerClosed.Handler.class, PacketContainerClosed.class, 10, Side.CLIENT);
         CHANNEL.registerMessage(PacketQuickUse.Handler.class, PacketQuickUse.class, 11, Side.SERVER);
         CHANNEL.registerMessage(PacketQuietDrain.Handler.class, PacketQuietDrain.class, 12, Side.CLIENT);
+        CHANNEL.registerMessage(PacketPickupFeed.Handler.class, PacketPickupFeed.class, 13, Side.CLIENT);
     }
 
     /** Отправляет игроку актуальное состояние его инвентаря. */

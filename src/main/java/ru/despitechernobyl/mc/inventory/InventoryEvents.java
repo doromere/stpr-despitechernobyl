@@ -19,6 +19,7 @@ import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.inventory.InventoryCodec;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.mc.network.ModNetwork;
+import ru.despitechernobyl.mc.network.PacketPickupFeed;
 import ru.despitechernobyl.mc.sound.ModSounds;
 
 /** Подключает инвентарь-сетку к игрокам: создание, перенос при респавне, отправка клиенту. */
@@ -26,6 +27,8 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 public final class InventoryEvents {
 
     private static final ResourceLocation KEY = new ResourceLocation(Reference.MOD_ID, "player_inventory");
+
+    private static final java.util.Map<java.util.UUID, Integer> NO_SPACE_TICK = new java.util.HashMap<>();
 
     private InventoryEvents() {
     }
@@ -48,6 +51,11 @@ public final class InventoryEvents {
         if (from != null && to != null) {
             to.setInventory(InventoryCodec.decode(InventoryCodec.encode(from.getInventory()), ModItemCatalog.get()).getInventory());
         }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent event) {
+        NO_SPACE_TICK.remove(event.player.getUniqueID());
     }
 
     @SubscribeEvent
@@ -93,8 +101,15 @@ public final class InventoryEvents {
         int left = inv.getGrid().add(ModItemCatalog.get().get(id), count);
         int added = count - left;
         if (added <= 0) {
+            // предмет лежит рядом и подбирается каждый тик: сообщение «Нет места» не чаще раза в секунду
+            Integer last = NO_SPACE_TICK.get(player.getUniqueID());
+            if (last == null || player.ticksExisted - last >= 20 || player.ticksExisted < last) {
+                NO_SPACE_TICK.put(player.getUniqueID(), player.ticksExisted);
+                ModNetwork.CHANNEL.sendTo(new PacketPickupFeed("", 0), player);
+            }
             return;
         }
+        ModNetwork.CHANNEL.sendTo(new PacketPickupFeed(id, added), player);
         stack.shrink(added);
         player.onItemPickup(entity, added);
         player.world.playSound(null, player.posX, player.posY, player.posZ, ModSounds.ITEM_PICKUP,
