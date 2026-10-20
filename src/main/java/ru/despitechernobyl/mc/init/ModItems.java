@@ -45,6 +45,7 @@ public final class ModItems {
     // --- Ваши предметы: сюда скрипт tools/new_item.py добавляет новые строки (строки-маркеры в квадратных скобках не удалять) ---
     public static final Item BALLON = new ItemBase("ballon", Rarity.UNCOMMON);
     public static final Item NESTAB_ANOM_PRIBOR = new ItemBase("nestab_anom_pribor", Rarity.UNCOMMON);
+    public static final Item ANTIDOTE = new ItemBase("antidote", Rarity.UNCOMMON);
     // [new_item.py:fields]
 
     private static final Item[] ALL = {
@@ -53,6 +54,7 @@ public final class ModItems {
             MODULE_RAD_PLATE, MODULE_TITANIUM_MESH,
             BALLON,
             NESTAB_ANOM_PRIBOR,
+            ANTIDOTE,
             // [new_item.py:all]
     };
 

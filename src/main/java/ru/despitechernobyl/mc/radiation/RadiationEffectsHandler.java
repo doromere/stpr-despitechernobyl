@@ -34,6 +34,10 @@ public final class RadiationEffectsHandler {
         EntityPlayerMP player = (EntityPlayerMP) event.player;
         RadiationState state = PlayerRadiation.of(player);
         double multiplier = state == null ? 1.0 : RadiationEffects.at(PlayerRadiation.SETTINGS, state.getDose()).getSprintSpeedMultiplier();
+        RadiationState toxic = ru.despitechernobyl.mc.toxic.PlayerToxic.of(player);
+        if (toxic != null) { // радиация и яд замедляют бег вместе (множители перемножаются)
+            multiplier *= ru.despitechernobyl.core.radiation.ToxicEffects.at(ru.despitechernobyl.core.radiation.ToxicEffects.settings(), toxic.getDose()).getSprintSpeedMultiplier();
+        }
         double amount = player.isSprinting() ? multiplier - 1.0 : 0.0;
         apply(player.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED), amount);
     }

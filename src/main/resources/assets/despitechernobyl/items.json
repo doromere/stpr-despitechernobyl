@@ -1,5 +1,5 @@
 {
-  "_comment": "descRu и descEn: описание в подсказке (по желанию, можно писать несколько предложений; перенос строки \\n). nameRu и nameEn: названия предмета для русского и остальных языков (если не указаны, берётся строка из lang-файла). Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение, heal: сколько здоровья восстанавливает (20 это всё здоровье, 2 одно сердечко), foodHunger и foodSaturation: сытость (всего 20) и насыщение (применяются клавишей C (лечение) и в круговом меню (зажать C)), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости.",
+  "_comment": "descRu и descEn: описание в подсказке (по желанию, можно писать несколько предложений; перенос строки \\n). nameRu и nameEn: названия предмета для русского и остальных языков (если не указаны, берётся строка из lang-файла). Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение, toxicCure: то же для отравления химией (антидот), heal: сколько здоровья восстанавливает (20 это всё здоровье, 2 одно сердечко), foodHunger и foodSaturation: сытость (всего 20) и насыщение (применяются клавишей C (лечение) и в круговом меню (зажать C)), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости.",
   "items": [
     {
       "id": "despitechernobyl:bandage",
@@ -91,10 +91,11 @@
       "weight": 4.5,
       "slot": "ARMOR",
       "protection": {
-        "RADIATION": 100
+        "RADIATION": 100,
+        "CHEMICAL": 100
       },
-      "descRu": "Лёгкий костюм сталкера. Базовая защита от радиации.",
-      "descEn": "Light stalker suit. Basic radiation protection."
+      "descRu": "Лёгкий костюм сталкера. Базовая защита от радиации и химии.",
+      "descEn": "Light stalker suit. Basic radiation and chemical protection."
     },
     {
       "id": "despitechernobyl:suit_hazmat",
@@ -206,6 +207,19 @@
       "weight": 0.3,
       "descRu": "Нестабильный аномальный прибор. Пока без описания: впишите своё в items.json (descRu, descEn).",
       "descEn": "Unstable anomaly device. No description yet: add your own to items.json (descRu, descEn)."
+    },
+    {
+      "id": "despitechernobyl:antidote",
+      "nameRu": "Антидот",
+      "nameEn": "Antidote",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.2,
+      "descRu": "Шприц с противоядием. Выводит часть набранной дозы отравления химией.",
+      "descEn": "Antidote syringe. Removes part of the accumulated chemical poisoning dose.",
+      "toxicCure": 30.0,
+      "useSeconds": 2.0
     }
   ]
 }

@@ -65,6 +65,11 @@
           "weight": 4
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:antidote",
+          "weight": 6
+        },
+        {
           "type": "empty",
           "weight": 20
         }

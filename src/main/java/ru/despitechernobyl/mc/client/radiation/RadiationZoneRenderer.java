@@ -28,6 +28,10 @@ public final class RadiationZoneRenderer {
     private static final float[][] COLORS = {
             {0.20F, 0.90F, 0.30F}, {0.65F, 0.90F, 0.20F}, {0.95F, 0.80F, 0.15F}, {0.95F, 0.50F, 0.15F}, {0.95F, 0.20F, 0.20F}};
 
+    /** Токсичные зоны (химия) рисуются бирюзово-фиолетовым, чтобы отличать от радиации. */
+    private static final float[][] COLORS_CHEMICAL = {
+            {0.30F, 0.85F, 0.75F}, {0.35F, 0.75F, 0.90F}, {0.45F, 0.60F, 0.95F}, {0.65F, 0.45F, 0.95F}, {0.85F, 0.30F, 0.95F}};
+
     private RadiationZoneRenderer() {
     }
 
@@ -68,7 +72,7 @@ public final class RadiationZoneRenderer {
             if (dist > z.getRadius() + 256.0) {
                 continue;
             }
-            float[] c = COLORS[Math.max(0, Math.min(4, z.getLevel() - 1))];
+            float[] c = (z.getHazard() == ru.despitechernobyl.core.radiation.HazardType.CHEMICAL ? COLORS_CHEMICAL : COLORS)[Math.max(0, Math.min(4, z.getLevel() - 1))];
             sphere(cx, cy, cz, z.getRadius(), c[0], c[1], c[2], 1.0F);
             sphere(cx, cy, cz, z.getRadius() * 0.5, c[0], c[1], c[2], 0.5F);
             box(cx, cy, cz, 0.25, 1.0F, 1.0F, 1.0F, 0.9F);

@@ -27,6 +27,7 @@ import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
  *   /dc refill <радиус>   обновить лут всех контейнеров в радиусе (1..64 блоков)
  *   /dc inv ...           проверка инвентаря-сетки без экрана (см. InventoryCommands)
  *   /dc rad ...           радиация: доза, зоны заражения (см. RadiationCommands)
+ *   /dc tox ...           отравление химией: доза (см. ToxicCommands)
  */
 public class CommandDc extends CommandBase {
 
@@ -66,6 +67,9 @@ public class CommandDc extends CommandBase {
                 break;
             case "rad":
                 RadiationCommands.execute(player, args);
+                break;
+            case "tox":
+                ru.despitechernobyl.mc.toxic.ToxicCommands.execute(player, args);
                 break;
             default:
                 throw new WrongUsageException(getUsage(sender));

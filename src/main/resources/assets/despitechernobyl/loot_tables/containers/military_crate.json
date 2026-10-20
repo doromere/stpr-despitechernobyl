@@ -70,6 +70,11 @@
           ]
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:antidote",
+          "weight": 10
+        },
+        {
           "type": "empty",
           "weight": 10
         }

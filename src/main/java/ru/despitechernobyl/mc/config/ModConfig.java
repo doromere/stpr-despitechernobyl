@@ -33,6 +33,12 @@ public class ModConfig {
         @Config.Comment("Показывать окно радиации справа на экране, когда вы в зоне заражения.")
         public boolean showRadiationHud = true;
 
+        @Config.Comment("Показывать окно химии (токсичная зона) справа под окном радиации.")
+        public boolean showToxicHud = true;
+
+        @Config.Comment("Эффекты отравления на экране: зелёный оттенок, «таяние» картинки, виньетка. Выключите, если от них укачивает.")
+        public boolean toxicEffects = true;
+
         @Config.Comment("Эффекты лучевой болезни на экране: серый шум, виньетка, затемнение, покачивание, пульс. Выключите, если от них укачивает.")
         public boolean radiationEffects = true;
 
@@ -48,6 +54,9 @@ public class ModConfig {
 
         @Config.Comment("Фоновый треск счётчика в зоне заражения.")
         public boolean geigerSound = true;
+
+        @Config.Comment("Фоновый звук токсичной зоны (химия).")
+        public boolean toxicSound = true;
 
         @Config.Comment("Размер окна радиации. 0.75 по умолчанию (экран 1080p); больше значит крупнее.")
         @Config.RangeDouble(min = 0.3, max = 1.5)

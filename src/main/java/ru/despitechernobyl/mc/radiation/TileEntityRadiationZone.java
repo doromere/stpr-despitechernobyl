@@ -7,6 +7,7 @@ import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import ru.despitechernobyl.core.radiation.HazardLevels;
+import ru.despitechernobyl.core.radiation.HazardType;
 import ru.despitechernobyl.core.radiation.RadiationZone;
 
 /**
@@ -20,6 +21,7 @@ public class TileEntityRadiationZone extends TileEntity {
 
     private int radius = 10;
     private int level = 1;
+    private HazardType hazard = HazardType.RADIATION; // вид заражения: радиация или химия (токсичная зона)
     private RadiationZone zone; // готовый объект для расчётов, сбрасывается при изменении
 
     public int getRadius() {
@@ -30,10 +32,21 @@ public class TileEntityRadiationZone extends TileEntity {
         return level;
     }
 
-    /** Новые значения (обрезаются до допустимых). Только на сервере: дальше блок сам отправит их клиентам. */
+    /** Вид заражения зоны: {@link HazardType#RADIATION} (по умолчанию) или {@link HazardType#CHEMICAL} (токсичная зона). */
+    public HazardType getHazard() {
+        return hazard;
+    }
+
+    /** Новые значения (обрезаются до допустимых). Вид зоны не меняется. */
     public void configure(int newRadius, int newLevel) {
+        configure(newRadius, newLevel, hazard);
+    }
+
+    /** Новые значения и вид зоны (допустимы радиация и химия, остальное считается радиацией). Только на сервере: дальше блок сам отправит их клиентам. */
+    public void configure(int newRadius, int newLevel, HazardType newHazard) {
         radius = Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, newRadius));
         level = HazardLevels.clamp(newLevel);
+        hazard = newHazard == HazardType.CHEMICAL ? HazardType.CHEMICAL : HazardType.RADIATION;
         zone = null;
         markDirty();
         if (world != null && !world.isRemote) {
@@ -71,6 +84,7 @@ public class TileEntityRadiationZone extends TileEntity {
         super.readFromNBT(tag);
         radius = Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, tag.hasKey("radius") ? tag.getInteger("radius") : 10));
         level = HazardLevels.clamp(tag.hasKey("level") ? tag.getInteger("level") : 1);
+        hazard = "CHEMICAL".equals(tag.getString("hazard")) ? HazardType.CHEMICAL : HazardType.RADIATION; // нет записи (старые карты): радиация
         zone = null;
     }
 
@@ -79,6 +93,7 @@ public class TileEntityRadiationZone extends TileEntity {
         super.writeToNBT(tag);
         tag.setInteger("radius", radius);
         tag.setInteger("level", level);
+        tag.setString("hazard", hazard.name());
         return tag;
     }
 

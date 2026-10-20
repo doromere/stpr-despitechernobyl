@@ -13,7 +13,7 @@
   4. items.json                             названия, размер в клетках, вес, стопка и прочее
   5. названия (--ru, --en) записываются в items.json: файлы lang править не нужно
   6. loot_tables/containers/<ящик>.json     (по желанию, --loot) чтобы предмет выпадал
-Лечащие предметы (--heal), еда (--food) и антирады (--cure) применяются клавишей C (лечение) и в круговом меню (зажать C).
+Лечащие предметы (--heal), еда (--food) , антирады (--cure) и антидоты (--toxic-cure) применяются клавишей C (лечение) и в круговом меню (зажать C).
 
 Потом: gradlew build, в игре /dc inv give <имя>. Свою текстуру можно положить позже на то же место, скрипт повторно запускать не нужно.
 Параметр --dry-run показывает, что будет сделано, и ничего не меняет.
@@ -63,6 +63,7 @@ def parse_args():
     p.add_argument("--capacity-bonus", type=float, help="для рюкзаков: сколько кг добавляет к переносимому весу")
     p.add_argument("--stamina-bonus", type=float, help="для рюкзаков: сколько добавляет к запасу выносливости")
     p.add_argument("--cure", type=float, help="если предмет лечит радиацию: на сколько единиц дозы снижает (как антирад)")
+    p.add_argument("--toxic-cure", type=float, help="если предмет лечит отравление химией: на сколько единиц дозы снижает (как антидот)")
     p.add_argument("--heal", type=float, help="если предмет лечит здоровье (бинт, аптечка): сколько восстанавливает (20 это всё здоровье, 2 одно сердечко)")
     p.add_argument("--food", type=float, help="если предмет еда: на сколько единиц сытости (всего 20); насыщение берётся 0.6")
     p.add_argument("--personal", choices=("yes", "no"), help="остаётся ли при смерти: yes остаётся (квестовые вещи), no теряется; без параметра надеваемое остаётся, остальное теряется")
@@ -145,6 +146,8 @@ def plan(args):
         entry["staminaBonus"] = args.stamina_bonus
     if args.cure:
         entry["radiationCure"] = args.cure
+    if args.toxic_cure:
+        entry["toxicCure"] = args.toxic_cure
     if args.heal:
         entry["heal"] = args.heal
     if args.food:
@@ -152,7 +155,7 @@ def plan(args):
         entry["foodSaturation"] = 0.6
     if args.personal:
         entry["personal"] = args.personal == "yes"
-    if args.cure or args.heal or args.food:
+    if args.cure or args.toxic_cure or args.heal or args.food:
         entry["useSeconds"] = args.use_seconds
     data["items"].append(entry)
     files[items_path] = json.dumps(data, indent=2, ensure_ascii=False) + ("\n" if raw.endswith("\n") else "")

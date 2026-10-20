@@ -17,6 +17,24 @@
       "despitechernobyl:radiation_level_3_death"
     ]
   },
+  "bio_level_1": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:bio_level_1"
+    ]
+  },
+  "bio_level_2": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:bio_level_2"
+    ]
+  },
+  "bio_level_3_death": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:bio_level_3_death"
+    ]
+  },
   "rad_level_up": {
     "category": "player",
     "sounds": [

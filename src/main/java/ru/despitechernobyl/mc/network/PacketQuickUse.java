@@ -97,11 +97,13 @@ public class PacketQuickUse implements IMessage {
             ItemUseHandler.startFor(player, spec);
         }
 
-        /** Смертельная доза радиации: здоровье не восстанавливается, пока не принят антирад. */
+        /** Смертельная доза радиации или яда: здоровье не восстанавливается, пока не принят антирад или антидот. */
         private static boolean healingBlocked(EntityPlayerMP player) {
             net.minecraft.entity.player.EntityPlayer p = player;
             ru.despitechernobyl.core.radiation.RadiationState state = PlayerRadiation.of(p);
-            return state != null && RadiationEffects.at(PlayerRadiation.SETTINGS, state.getDose()).blocksHealing();
+            ru.despitechernobyl.core.radiation.RadiationState toxic = ru.despitechernobyl.mc.toxic.PlayerToxic.of(p);
+            return (state != null && RadiationEffects.at(PlayerRadiation.SETTINGS, state.getDose()).blocksHealing())
+                    || (toxic != null && ru.despitechernobyl.core.radiation.ToxicEffects.at(ru.despitechernobyl.core.radiation.ToxicEffects.settings(), toxic.getDose()).blocksHealing());
         }
 
         private static void say(EntityPlayerMP player, String key) {

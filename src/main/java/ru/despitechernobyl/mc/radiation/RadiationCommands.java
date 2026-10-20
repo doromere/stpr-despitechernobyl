@@ -21,7 +21,7 @@ import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
  *   /dc rad                        показать дозу и уровень
  *   /dc rad cure <число>           снизить дозу
  *   /dc rad set <число>            задать дозу (для проверки)
- *   /dc rad zone add <радиус> <уровень 1..5>   поставить маркер зоны на вашем месте (дальше его можно менять мышью)
+ *   /dc rad zone add <радиус> <уровень 1..5> [chem]   поставить маркер зоны на вашем месте; chem: токсичная зона (химия)
  *   /dc rad zone list              список загруженных маркеров
  *   /dc rad zone remove            удалить маркер, на который смотрите
  *   /dc rad zone set <радиус> <уровень>   изменить маркер, на который смотрите
@@ -64,7 +64,7 @@ public final class RadiationCommands {
         World world = player.world;
         switch (args[2]) {
             case "add": {
-                need(args, 5);
+                need(args, 5); // шестой аргумент chem делает токсичную зону (химия)
                 int radius = (int) number(args[3]);
                 int level = (int) number(args[4]);
                 if (radius < TileEntityRadiationZone.MIN_RADIUS || radius > TileEntityRadiationZone.MAX_RADIUS
@@ -82,7 +82,7 @@ public final class RadiationCommands {
                 world.setBlockState(pos, ModBlocks.RADIATION_ZONE.getDefaultState());
                 TileEntity tile = world.getTileEntity(pos);
                 if (tile instanceof TileEntityRadiationZone) {
-                    ((TileEntityRadiationZone) tile).configure(radius, level);
+                    ((TileEntityRadiationZone) tile).configure(radius, level, args.length >= 6 && "chem".equals(args[5]) ? HazardType.CHEMICAL : HazardType.RADIATION);
                 }
                 say(player, "Маркер зоны поставлен: " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + ", радиус " + radius + ", уровень " + level
                         + ". В творческом режиме его сферу видно, правый клик по маркеру открывает настройку.");
@@ -94,8 +94,8 @@ public final class RadiationCommands {
                     say(player, "Зон нет (среди загруженных)");
                 }
                 for (TileEntityRadiationZone z : all) {
-                    say(player, String.format("  (%d, %d, %d) радиус %d, уровень %d", z.getPos().getX(), z.getPos().getY(), z.getPos().getZ(),
-                            z.getRadius(), z.getLevel()));
+                    say(player, String.format("  (%d, %d, %d) %s, радиус %d, уровень %d", z.getPos().getX(), z.getPos().getY(), z.getPos().getZ(),
+                            z.getHazard() == HazardType.CHEMICAL ? "химия" : "радиация", z.getRadius(), z.getLevel()));
                 }
                 return;
             }
@@ -109,7 +109,7 @@ public final class RadiationCommands {
             case "set": {
                 need(args, 5);
                 TileEntityRadiationZone z = markerNear(player);
-                z.configure((int) number(args[3]), (int) number(args[4]));
+                z.configure((int) number(args[3]), (int) number(args[4]), args.length >= 6 ? ("chem".equals(args[5]) ? HazardType.CHEMICAL : HazardType.RADIATION) : z.getHazard());
                 say(player, "Маркер обновлён: радиус " + z.getRadius() + ", уровень " + z.getLevel());
                 return;
             }

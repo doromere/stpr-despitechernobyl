@@ -22,11 +22,14 @@ public class GuiRadiationZone extends GuiScreen {
 
     private static final int[] RADIUS_STEPS = {-10, -1, 1, 10};
     private static final int ID_LEVEL = 10;
+    private static final int ID_TYPE = 20;
     private static final int ID_CLOSE = 99;
 
     private final BlockPos pos;
     private int radius = 10;
     private int level = 1;
+    private boolean chemical;
+    private GuiButton typeButton;
 
     public GuiRadiationZone(BlockPos pos) {
         this.pos = pos;
@@ -34,6 +37,7 @@ public class GuiRadiationZone extends GuiScreen {
         if (tile instanceof TileEntityRadiationZone) {
             radius = ((TileEntityRadiationZone) tile).getRadius();
             level = ((TileEntityRadiationZone) tile).getLevel();
+            chemical = ((TileEntityRadiationZone) tile).getHazard() == ru.despitechernobyl.core.radiation.HazardType.CHEMICAL;
         }
     }
 
@@ -52,7 +56,9 @@ public class GuiRadiationZone extends GuiScreen {
         for (int l = 1; l <= 5; l++) {
             buttonList.add(new GuiButton(ID_LEVEL + l, cx - 100 + (l - 1) * 42, top + 66, 38, 20, String.valueOf(l)));
         }
-        buttonList.add(new GuiButton(ID_CLOSE, cx - 50, top + 100, 100, 20, I18n.format("gui.done")));
+        typeButton = new GuiButton(ID_TYPE, cx - 100, top + 92, 200, 20, typeLabel());
+        buttonList.add(typeButton);
+        buttonList.add(new GuiButton(ID_CLOSE, cx - 50, top + 124, 100, 20, I18n.format("gui.done")));
     }
 
     @Override
@@ -61,12 +67,19 @@ public class GuiRadiationZone extends GuiScreen {
             mc.displayGuiScreen(null);
             return;
         }
-        if (button.id >= ID_LEVEL && button.id <= ID_LEVEL + 5) {
+        if (button.id == ID_TYPE) {
+            chemical = !chemical;
+            typeButton.displayString = typeLabel();
+        } else if (button.id >= ID_LEVEL && button.id <= ID_LEVEL + 5) {
             level = button.id - ID_LEVEL;
         } else if (button.id >= 0 && button.id < RADIUS_STEPS.length) {
             radius = Math.max(TileEntityRadiationZone.MIN_RADIUS, Math.min(TileEntityRadiationZone.MAX_RADIUS, radius + RADIUS_STEPS[button.id]));
         }
-        ModNetwork.CHANNEL.sendToServer(new PacketRadiationZoneEdit(pos, radius, level));
+        ModNetwork.CHANNEL.sendToServer(new PacketRadiationZoneEdit(pos, radius, level, chemical));
+    }
+
+    private String typeLabel() {
+        return I18n.format(chemical ? "ui.despitechernobyl.zone.type.chemical" : "ui.despitechernobyl.zone.type.radiation");
     }
 
     @Override

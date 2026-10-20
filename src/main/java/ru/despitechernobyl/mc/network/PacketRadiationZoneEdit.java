@@ -9,7 +9,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import ru.despitechernobyl.mc.radiation.TileEntityRadiationZone;
 
-/** Клиент → сервер: «поменяй радиус и уровень маркера зоны». Принимается только от творческих игроков и операторов вблизи. */
+/** Клиент → сервер: «поменяй радиус, уровень и вид (радиация или химия) маркера зоны». Принимается только от творческих игроков и операторов вблизи. */
 public class PacketRadiationZoneEdit implements IMessage {
 
     private static final double MAX_DISTANCE_SQ = 12.0 * 12.0;
@@ -17,14 +17,16 @@ public class PacketRadiationZoneEdit implements IMessage {
     private long pos;
     private int radius;
     private int level;
+    private boolean chemical;
 
     public PacketRadiationZoneEdit() {
     }
 
-    public PacketRadiationZoneEdit(BlockPos pos, int radius, int level) {
+    public PacketRadiationZoneEdit(BlockPos pos, int radius, int level, boolean chemical) {
         this.pos = pos.toLong();
         this.radius = radius;
         this.level = level;
+        this.chemical = chemical;
     }
 
     @Override
@@ -32,6 +34,7 @@ public class PacketRadiationZoneEdit implements IMessage {
         pos = buf.readLong();
         radius = buf.readInt();
         level = buf.readInt();
+        chemical = buf.readBoolean();
     }
 
     @Override
@@ -39,6 +42,7 @@ public class PacketRadiationZoneEdit implements IMessage {
         buf.writeLong(pos);
         buf.writeInt(radius);
         buf.writeInt(level);
+        buf.writeBoolean(chemical);
     }
 
     public static class Handler implements IMessageHandler<PacketRadiationZoneEdit, IMessage> {
@@ -55,7 +59,8 @@ public class PacketRadiationZoneEdit implements IMessage {
                 }
                 TileEntity tile = player.world.getTileEntity(target);
                 if (tile instanceof TileEntityRadiationZone) {
-                    ((TileEntityRadiationZone) tile).configure(message.radius, message.level);
+                    ((TileEntityRadiationZone) tile).configure(message.radius, message.level,
+                            message.chemical ? ru.despitechernobyl.core.radiation.HazardType.CHEMICAL : ru.despitechernobyl.core.radiation.HazardType.RADIATION);
                 }
             });
             return null;

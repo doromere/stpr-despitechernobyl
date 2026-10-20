@@ -434,6 +434,9 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         if (spec.getRadiationCure() > 0.0) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.cure", (int) spec.getRadiationCure()));
         }
+        if (spec.getUse().getToxicCure() > 0.0) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.toxic_cure", (int) spec.getUse().getToxicCure()));
+        }
         if (spec.getHeal() > 0.0) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.heal", (int) Math.round(spec.getHeal() / 20.0 * 100.0)));
         }

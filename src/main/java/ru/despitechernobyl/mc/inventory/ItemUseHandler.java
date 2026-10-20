@@ -23,6 +23,9 @@ import ru.despitechernobyl.mc.network.PacketItemUse;
 import ru.despitechernobyl.mc.radiation.PlayerRadiation;
 import ru.despitechernobyl.mc.radiation.RadiationDamageHandler;
 import ru.despitechernobyl.mc.radiation.RadiationSync;
+import ru.despitechernobyl.mc.toxic.PlayerToxic;
+import ru.despitechernobyl.mc.toxic.ToxicDamageHandler;
+import ru.despitechernobyl.mc.toxic.ToxicSync;
 
 /**
  * Применение предметов из сетки (антирад) на сервере: запрос клиента запускает таймер, по его окончанию предмет
@@ -46,8 +49,9 @@ public final class ItemUseHandler {
     /** Самочувствие игрока сейчас: доза, здоровье, сытость (по ним решаем, нужен ли предмет). */
     public static PlayerNeeds needsOf(EntityPlayerMP player) {
         RadiationState radiation = PlayerRadiation.of(player);
-        return new PlayerNeeds(radiation == null ? 0.0 : radiation.getDose(), player.getHealth(), player.getMaxHealth(),
-                player.getFoodStats().getFoodLevel());
+        RadiationState toxic = PlayerToxic.of(player);
+        return new PlayerNeeds(radiation == null ? 0.0 : radiation.getDose(), toxic == null ? 0.0 : toxic.getDose(), player.getHealth(),
+                player.getMaxHealth(), player.getFoodStats().getFoodLevel());
     }
 
     /** Начать применение предмета {@code spec} (он должен лежать в рюкзаке). Тихо игнорируется, если нечего лечить или уже идёт другое применение. */
@@ -96,6 +100,10 @@ public final class ItemUseHandler {
         if (profile.getRadiationCure() > 0.0) {
             ItemUse.applyEffect(use.getSpec(), radiation);
         }
+        RadiationState toxic = PlayerToxic.of(player);
+        if (profile.getToxicCure() > 0.0 && toxic != null) {
+            ItemUse.applyToxicEffect(use.getSpec(), toxic);
+        }
         if (profile.getHeal() > 0.0) {
             ITEM_HEALING = true;
             try {
@@ -109,12 +117,13 @@ public final class ItemUseHandler {
         }
         ModNetwork.syncInventory(player);
         RadiationSync.send(player);
+        ToxicSync.send(player);
     }
 
     @SubscribeEvent
     public static void onHurt(LivingHurtEvent event) {
         // урон от самой радиации не должен срывать применение антирада (им как раз лечатся от неё)
-        if (event.getSource() == RadiationDamageHandler.SOURCE) {
+        if (event.getSource() == RadiationDamageHandler.SOURCE || event.getSource() == ToxicDamageHandler.SOURCE) {
             return;
         }
         if (event.getEntityLiving() instanceof EntityPlayerMP && event.getAmount() > 0.0F) {

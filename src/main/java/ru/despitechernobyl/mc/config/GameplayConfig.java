@@ -25,6 +25,10 @@ public class GameplayConfig {
     @Config.Comment("Что теряется при смерти: расходуемые предметы из сетки (аптечки, еда, лут). Личные (надетое, броня, оружие, пометка personal в items.json) остаются.")
     public static final Death death = new Death();
 
+    @Config.Name("toxic")
+    @Config.Comment("Отравление химией (токсичные зоны): урон от высоких доз.")
+    public static final Toxic toxic = new Toxic();
+
     public static class Stamina {
 
         @Config.Comment("Сколько выносливости тратит бег за секунду. При 12 с полного запаса (100) хватает примерно на 8 секунд. Больше число, быстрее устаёшь.")
@@ -55,6 +59,16 @@ public class GameplayConfig {
         public double damageScale = 1.0;
 
         @Config.Comment("Погибает ли игрок, когда доза дошла до предела (на экране 100%).")
+        public boolean deathAtMaxDose = true;
+    }
+
+    public static class Toxic {
+
+        @Config.Comment("Во сколько раз сильнее или слабее урон от отравления. 1.0 = как задумано, 0 = урона нет (смерть на 100% остаётся, если включена).")
+        @Config.RangeDouble(min = 0.0, max = 10.0)
+        public double damageScale = 1.0;
+
+        @Config.Comment("Погибает ли игрок, когда доза отравления дошла до предела (на экране 100%).")
         public boolean deathAtMaxDose = true;
     }
 

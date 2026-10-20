@@ -13,6 +13,8 @@ public class ItemUseTest {
     private static final ItemSpec ANTI_RAD = new ItemSpec("anti_rad", 1, 1, 4, 0.2, false).withUse(30.0, 2.0);
     private static final ItemSpec BANDAGE = new ItemSpec("bandage", 1, 1, 8, 0.1, false);
 
+    private static final ItemSpec ANTIDOTE = new ItemSpec("antidote", 1, 1, 4, 0.2, false).withUse(new UseProfile(0.0, 0.0, 0.0, 0.0, 2.0, 30.0));
+
     private static RadiationState state(double dose) {
         return new RadiationState(RadiationSettings.defaults(), dose);
     }
@@ -65,5 +67,22 @@ public class ItemUseTest {
         assertTrue(inv.consumeOne("anti_rad"));
         assertEquals(0, inv.getGrid().totalCount("anti_rad"));
         assertFalse(inv.consumeOne("anti_rad"));
+    }
+
+    @Test
+    public void antidoteNeedsToxicDoseAndKeepsValuesInCopies() {
+        assertTrue(ANTIDOTE.isUsable());
+        assertEquals(30.0, ANTIDOTE.withBonuses(1.0, 1.0).getToxicCure(), 1e-9);
+        assertFalse(ItemUse.canStart(ANTIDOTE, new PlayerNeeds(50.0, 0.0, 20, 20, 20)));
+        assertTrue(ItemUse.canStart(ANTIDOTE, new PlayerNeeds(0.0, 5.0, 20, 20, 20)));
+        assertFalse(ItemUse.canStart(ANTI_RAD, new PlayerNeeds(0.0, 50.0, 20, 20, 20)));
+    }
+
+    @Test
+    public void antidoteLowersToxicDoseButNotBelowZero() {
+        RadiationState toxic = state(40.0);
+        assertEquals(30.0, ItemUse.applyToxicEffect(ANTIDOTE, toxic), 1e-9);
+        assertEquals(10.0, ItemUse.applyToxicEffect(ANTIDOTE, toxic), 1e-9);
+        assertEquals(0.0, toxic.getDose(), 1e-9);
     }
 }

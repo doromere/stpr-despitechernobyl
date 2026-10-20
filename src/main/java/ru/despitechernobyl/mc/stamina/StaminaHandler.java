@@ -13,6 +13,8 @@ import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.radiation.RadiationEffects;
 import ru.despitechernobyl.core.radiation.RadiationState;
+import ru.despitechernobyl.core.radiation.ToxicEffects;
+import ru.despitechernobyl.mc.toxic.PlayerToxic;
 import ru.despitechernobyl.core.stamina.Stamina;
 import ru.despitechernobyl.core.stamina.StaminaSettings;
 import ru.despitechernobyl.mc.config.GameplayConfig;
@@ -70,6 +72,11 @@ public final class StaminaHandler {
         return rad == null ? RadiationEffects.NONE : RadiationEffects.at(PlayerRadiation.SETTINGS, rad.getDose());
     }
 
+    private static ToxicEffects toxicEffectsOf(EntityPlayerMP player) {
+        RadiationState tox = PlayerToxic.of(player);
+        return tox == null ? ToxicEffects.NONE : ToxicEffects.at(ToxicEffects.settings(), tox.getDose());
+    }
+
     private static Tracked tracked(EntityPlayerMP player, double max) {
         Tracked t = STATE.get(player.getUniqueID());
         if (t == null) {
@@ -96,11 +103,12 @@ public final class StaminaHandler {
         }
         double capacity = capacityOf(player);
         RadiationEffects effects = effectsOf(player);
-        double max = capacity * effects.getStaminaMaxMultiplier();
+        ToxicEffects toxic = toxicEffectsOf(player);
+        double max = capacity * effects.getStaminaMaxMultiplier() * toxic.getStaminaMaxMultiplier();
         Tracked t = tracked(player, max);
         boolean sprinting = player.isSprinting() && !player.capabilities.isFlying && !player.isRiding();
         t.stamina.setSettings(settings());
-        t.stamina.tick(TICK_SECONDS, sprinting, max, effects.getStaminaRegenMultiplier());
+        t.stamina.tick(TICK_SECONDS, sprinting, max, effects.getStaminaRegenMultiplier() * toxic.getStaminaRegenMultiplier());
         if (!t.stamina.canSprint() && player.isSprinting()) {
             player.setSprinting(false);
         }
