@@ -129,6 +129,6 @@ ui.despitechernobyl.zone.type.chemical=Type: chemical
 ui.despitechernobyl.zone.type.radiation=Type: radiation
 ui.despitechernobyl.tox.title=Chemical
 ui.despitechernobyl.tox.zone=Toxic zone
-ui.despitechernobyl.tox.unit=mg/m3
+ui.despitechernobyl.tox.unit=mg/m
 ui.despitechernobyl.tox.dose=Poisoning
 ui.despitechernobyl.tox.protection=Protection

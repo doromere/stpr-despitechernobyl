@@ -128,6 +128,6 @@ ui.despitechernobyl.zone.type.chemical=Вид: химия
 ui.despitechernobyl.zone.type.radiation=Вид: радиация
 ui.despitechernobyl.tox.title=Химия
 ui.despitechernobyl.tox.zone=Токсичная зона
-ui.despitechernobyl.tox.unit=мг/м³
+ui.despitechernobyl.tox.unit=мг/м
 ui.despitechernobyl.tox.dose=Отравление
 ui.despitechernobyl.tox.protection=Защита

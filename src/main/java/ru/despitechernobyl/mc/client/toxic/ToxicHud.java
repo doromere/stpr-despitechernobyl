@@ -162,7 +162,11 @@ public final class ToxicHud {
         regular.draw(value, 222, 70, valueSize, withAlpha(C_TEXT, fade), 2.0F);
         float valueW = regular.width(value, valueSize, 2.0F);
         float unitTop = 70 + (valueSize - unitSize) * 0.97F;
-        regular.draw(I18n.format("ui.despitechernobyl.tox.unit"), 222 + valueW + 14, unitTop, unitSize, withAlpha(C_LABEL, fade), 2.0F);
+        String unit = I18n.format("ui.despitechernobyl.tox.unit");
+        float unitX = 222 + valueW + 14;
+        regular.draw(unit, unitX, unitTop, unitSize, withAlpha(C_LABEL, fade), 2.0F);
+        // степень «³»: в шрифте нет такого знака, рисуем маленькую тройку над строкой
+        regular.draw("3", unitX + regular.width(unit, unitSize, 2.0F) + 1, unitTop - 5, unitSize * 0.62F, withAlpha(C_LABEL, fade), 0.0F);
 
         // шкала: 10 делений, последнее заполненное самое яркое
         int segW = 46;
