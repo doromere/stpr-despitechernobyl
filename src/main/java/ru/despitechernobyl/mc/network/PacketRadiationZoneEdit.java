@@ -17,16 +17,16 @@ public class PacketRadiationZoneEdit implements IMessage {
     private long pos;
     private int radius;
     private int level;
-    private boolean chemical;
+    private int kind; // 0 радиация, 1 химия, 2 пси-излучение
 
     public PacketRadiationZoneEdit() {
     }
 
-    public PacketRadiationZoneEdit(BlockPos pos, int radius, int level, boolean chemical) {
+    public PacketRadiationZoneEdit(BlockPos pos, int radius, int level, int kind) {
         this.pos = pos.toLong();
         this.radius = radius;
         this.level = level;
-        this.chemical = chemical;
+        this.kind = kind;
     }
 
     @Override
@@ -34,7 +34,7 @@ public class PacketRadiationZoneEdit implements IMessage {
         pos = buf.readLong();
         radius = buf.readInt();
         level = buf.readInt();
-        chemical = buf.readBoolean();
+        kind = buf.readInt();
     }
 
     @Override
@@ -42,7 +42,7 @@ public class PacketRadiationZoneEdit implements IMessage {
         buf.writeLong(pos);
         buf.writeInt(radius);
         buf.writeInt(level);
-        buf.writeBoolean(chemical);
+        buf.writeInt(kind);
     }
 
     public static class Handler implements IMessageHandler<PacketRadiationZoneEdit, IMessage> {
@@ -60,7 +60,8 @@ public class PacketRadiationZoneEdit implements IMessage {
                 TileEntity tile = player.world.getTileEntity(target);
                 if (tile instanceof TileEntityRadiationZone) {
                     ((TileEntityRadiationZone) tile).configure(message.radius, message.level,
-                            message.chemical ? ru.despitechernobyl.core.radiation.HazardType.CHEMICAL : ru.despitechernobyl.core.radiation.HazardType.RADIATION);
+                            message.kind == 1 ? ru.despitechernobyl.core.radiation.HazardType.CHEMICAL
+                                    : message.kind == 2 ? ru.despitechernobyl.core.radiation.HazardType.PSIONIC : ru.despitechernobyl.core.radiation.HazardType.RADIATION);
                 }
             });
             return null;

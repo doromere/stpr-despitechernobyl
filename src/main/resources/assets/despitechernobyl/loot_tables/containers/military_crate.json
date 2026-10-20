@@ -75,6 +75,11 @@
           "weight": 10
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:psi_blocker",
+          "weight": 8
+        },
+        {
           "type": "empty",
           "weight": 10
         }

@@ -24,6 +24,7 @@ public final class ItemUse {
         UseProfile use = spec.getUse();
         return (use.getRadiationCure() > 0.0 && needs.getDose() > 0.0)
                 || (use.getToxicCure() > 0.0 && needs.getToxicDose() > 0.0)
+                || (use.getPsiCure() > 0.0 && needs.getPsiDose() > 0.0)
                 || (use.getHeal() > 0.0 && needs.missingHealth() > 1.0e-6)
                 || (use.getFoodHunger() > 0.0 && needs.isHungry());
     }
@@ -44,6 +45,11 @@ public final class ItemUse {
     public double progress() {
         double total = spec.getUseSeconds();
         return total <= 0.0 ? 1.0 : Math.min(1.0, elapsed / total);
+    }
+
+    /** Применяет пси-блокатор к дозе пси-излучения. Возвращает, на сколько реально снизилась доза. */
+    public static double applyPsiEffect(ItemSpec spec, RadiationState psi) {
+        return psi.cure(spec.getPsiCure());
     }
 
     /** Применяет антидот к дозе отравления химией. Возвращает, на сколько реально снизилась доза. */

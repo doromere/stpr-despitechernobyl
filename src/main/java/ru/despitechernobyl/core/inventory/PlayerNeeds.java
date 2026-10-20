@@ -12,6 +12,7 @@ public final class PlayerNeeds {
 
     private final double dose;
     private final double toxicDose;
+    private final double psiDose;
     private final double health;
     private final double maxHealth;
     private final double foodLevel;
@@ -22,6 +23,12 @@ public final class PlayerNeeds {
 
     /** То же и доза отравления химией {@code toxicDose}. */
     public PlayerNeeds(double dose, double toxicDose, double health, double maxHealth, double foodLevel) {
+        this(dose, toxicDose, 0.0, health, maxHealth, foodLevel);
+    }
+
+    /** То же и доза пси-излучения {@code psiDose}. */
+    public PlayerNeeds(double dose, double toxicDose, double psiDose, double health, double maxHealth, double foodLevel) {
+        this.psiDose = Math.max(0.0, psiDose);
         this.toxicDose = Math.max(0.0, toxicDose);
         this.dose = Math.max(0.0, dose);
         this.maxHealth = Math.max(1.0, maxHealth);
@@ -35,6 +42,10 @@ public final class PlayerNeeds {
 
     public double getToxicDose() {
         return toxicDose;
+    }
+
+    public double getPsiDose() {
+        return psiDose;
     }
 
     public double getHealth() {

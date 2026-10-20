@@ -28,6 +28,7 @@ import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
  *   /dc inv ...           проверка инвентаря-сетки без экрана (см. InventoryCommands)
  *   /dc rad ...           радиация: доза, зоны заражения (см. RadiationCommands)
  *   /dc tox ...           отравление химией: доза (см. ToxicCommands)
+ *   /dc psi ...           пси-излучение: доза (см. PsiCommands)
  */
 public class CommandDc extends CommandBase {
 
@@ -70,6 +71,9 @@ public class CommandDc extends CommandBase {
                 break;
             case "tox":
                 ru.despitechernobyl.mc.toxic.ToxicCommands.execute(player, args);
+                break;
+            case "psi":
+                ru.despitechernobyl.mc.psi.PsiCommands.execute(player, args);
                 break;
             default:
                 throw new WrongUsageException(getUsage(sender));

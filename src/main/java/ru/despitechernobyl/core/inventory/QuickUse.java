@@ -50,7 +50,7 @@ public final class QuickUse {
         return weakest ? c < 0 : c > 0;
     }
 
-    /** Сначала лечащие, потом лечащие радиацию, потом антидоты, потом еда. */
+    /** Сначала лечащие, потом лечащие радиацию, потом антидоты, потом пси-блокаторы, потом еда. */
     static int category(ItemSpec spec) {
         if (spec.getHeal() > 0.0) {
             return 0;
@@ -61,7 +61,10 @@ public final class QuickUse {
         if (spec.getToxicCure() > 0.0) {
             return 2;
         }
-        return 3;
+        if (spec.getPsiCure() > 0.0) {
+            return 3;
+        }
+        return 4;
     }
 
     /**

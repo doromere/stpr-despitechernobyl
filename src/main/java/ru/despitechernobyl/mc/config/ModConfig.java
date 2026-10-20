@@ -39,6 +39,12 @@ public class ModConfig {
         @Config.Comment("Эффекты отравления на экране: зелёный оттенок, «таяние» картинки, виньетка. Выключите, если от них укачивает.")
         public boolean toxicEffects = true;
 
+        @Config.Comment("Показывать окно пси-излучения (пси-поле) справа под окнами радиации и химии.")
+        public boolean showPsiHud = true;
+
+        @Config.Comment("Эффекты пси-излучения на экране: фиолетовый оттенок, двоение и дрожание картинки, виньетка. Выключите, если от них укачивает.")
+        public boolean psiEffects = true;
+
         @Config.Comment("Эффекты лучевой болезни на экране: серый шум, виньетка, затемнение, покачивание, пульс. Выключите, если от них укачивает.")
         public boolean radiationEffects = true;
 
@@ -54,6 +60,9 @@ public class ModConfig {
 
         @Config.Comment("Фоновый треск счётчика в зоне заражения.")
         public boolean geigerSound = true;
+
+        @Config.Comment("Фоновый звук пси-зоны.")
+        public boolean psiSound = true;
 
         @Config.Comment("Фоновый звук токсичной зоны (химия).")
         public boolean toxicSound = true;

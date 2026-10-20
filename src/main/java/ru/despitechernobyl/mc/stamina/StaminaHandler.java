@@ -13,7 +13,9 @@ import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.radiation.RadiationEffects;
 import ru.despitechernobyl.core.radiation.RadiationState;
+import ru.despitechernobyl.core.radiation.PsiEffects;
 import ru.despitechernobyl.core.radiation.ToxicEffects;
+import ru.despitechernobyl.mc.psi.PlayerPsi;
 import ru.despitechernobyl.mc.toxic.PlayerToxic;
 import ru.despitechernobyl.core.stamina.Stamina;
 import ru.despitechernobyl.core.stamina.StaminaSettings;
@@ -77,6 +79,11 @@ public final class StaminaHandler {
         return tox == null ? ToxicEffects.NONE : ToxicEffects.at(ToxicEffects.settings(), tox.getDose());
     }
 
+    private static PsiEffects psiEffectsOf(EntityPlayerMP player) {
+        RadiationState psi = PlayerPsi.of(player);
+        return psi == null ? PsiEffects.NONE : PsiEffects.at(PsiEffects.settings(), psi.getDose());
+    }
+
     private static Tracked tracked(EntityPlayerMP player, double max) {
         Tracked t = STATE.get(player.getUniqueID());
         if (t == null) {
@@ -104,11 +111,13 @@ public final class StaminaHandler {
         double capacity = capacityOf(player);
         RadiationEffects effects = effectsOf(player);
         ToxicEffects toxic = toxicEffectsOf(player);
-        double max = capacity * effects.getStaminaMaxMultiplier() * toxic.getStaminaMaxMultiplier();
+        PsiEffects psi = psiEffectsOf(player);
+        double max = capacity * effects.getStaminaMaxMultiplier() * toxic.getStaminaMaxMultiplier() * psi.getStaminaMaxMultiplier();
         Tracked t = tracked(player, max);
         boolean sprinting = player.isSprinting() && !player.capabilities.isFlying && !player.isRiding();
         t.stamina.setSettings(settings());
-        t.stamina.tick(TICK_SECONDS, sprinting, max, effects.getStaminaRegenMultiplier() * toxic.getStaminaRegenMultiplier());
+        t.stamina.tick(TICK_SECONDS, sprinting, max, effects.getStaminaRegenMultiplier() * toxic.getStaminaRegenMultiplier()
+                * psi.getStaminaRegenMultiplier());
         if (!t.stamina.canSprint() && player.isSprinting()) {
             player.setSprinting(false);
         }

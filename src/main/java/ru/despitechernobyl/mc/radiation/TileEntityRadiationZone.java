@@ -32,9 +32,23 @@ public class TileEntityRadiationZone extends TileEntity {
         return level;
     }
 
-    /** Вид заражения зоны: {@link HazardType#RADIATION} (по умолчанию) или {@link HazardType#CHEMICAL} (токсичная зона). */
+    /** Вид заражения зоны: {@link HazardType#RADIATION} (по умолчанию) или {@link HazardType#CHEMICAL} (токсичная зона) или {@link HazardType#PSIONIC} (пси-зона). */
     public HazardType getHazard() {
         return hazard;
+    }
+
+    /** Допустимый вид зоны: химия и пси-излучение остаются, всё остальное считается радиацией. */
+    public static HazardType kindOf(HazardType type) {
+        return type == HazardType.CHEMICAL || type == HazardType.PSIONIC ? type : HazardType.RADIATION;
+    }
+
+    private static HazardType kindOf(String name) {
+        for (HazardType t : new HazardType[] {HazardType.CHEMICAL, HazardType.PSIONIC}) {
+            if (t.name().equals(name)) {
+                return t;
+            }
+        }
+        return HazardType.RADIATION;
     }
 
     /** Новые значения (обрезаются до допустимых). Вид зоны не меняется. */
@@ -42,11 +56,11 @@ public class TileEntityRadiationZone extends TileEntity {
         configure(newRadius, newLevel, hazard);
     }
 
-    /** Новые значения и вид зоны (допустимы радиация и химия, остальное считается радиацией). Только на сервере: дальше блок сам отправит их клиентам. */
+    /** Новые значения и вид зоны (допустимы радиация, химия и пси-излучение, остальное считается радиацией). Только на сервере: дальше блок сам отправит их клиентам. */
     public void configure(int newRadius, int newLevel, HazardType newHazard) {
         radius = Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, newRadius));
         level = HazardLevels.clamp(newLevel);
-        hazard = newHazard == HazardType.CHEMICAL ? HazardType.CHEMICAL : HazardType.RADIATION;
+        hazard = kindOf(newHazard);
         zone = null;
         markDirty();
         if (world != null && !world.isRemote) {
@@ -84,7 +98,7 @@ public class TileEntityRadiationZone extends TileEntity {
         super.readFromNBT(tag);
         radius = Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, tag.hasKey("radius") ? tag.getInteger("radius") : 10));
         level = HazardLevels.clamp(tag.hasKey("level") ? tag.getInteger("level") : 1);
-        hazard = "CHEMICAL".equals(tag.getString("hazard")) ? HazardType.CHEMICAL : HazardType.RADIATION; // нет записи (старые карты): радиация
+        hazard = kindOf(tag.getString("hazard")); // нет записи (старые карты): радиация
         zone = null;
     }
 

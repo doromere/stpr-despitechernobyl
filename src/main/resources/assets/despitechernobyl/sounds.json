@@ -35,6 +35,24 @@
       "despitechernobyl:bio_level_3_death"
     ]
   },
+  "psi_level_1": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:psi_level_1"
+    ]
+  },
+  "psi_level_2": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:psi_level_2"
+    ]
+  },
+  "psi_level_3_death": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:psi_level_3_death"
+    ]
+  },
   "rad_level_up": {
     "category": "player",
     "sounds": [

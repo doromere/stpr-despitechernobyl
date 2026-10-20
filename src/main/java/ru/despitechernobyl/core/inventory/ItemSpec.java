@@ -88,7 +88,7 @@ public final class ItemSpec {
 
     /** Копия, которую можно применить (антирад): одно применение снижает дозу на {@code radiationCure} и длится {@code useSeconds}. */
     public ItemSpec withUse(double radiationCure, double useSeconds) {
-        return withUse(new UseProfile(radiationCure, use.getHeal(), use.getFoodHunger(), use.getFoodSaturation(), useSeconds, use.getToxicCure()));
+        return withUse(new UseProfile(radiationCure, use.getHeal(), use.getFoodHunger(), use.getFoodSaturation(), useSeconds, use.getToxicCure(), use.getPsiCure()));
     }
 
     /** Копия с полным описанием применения (лечение радиации, здоровья, еда и время). */
@@ -125,6 +125,11 @@ public final class ItemSpec {
     /** На сколько единиц дозы снижает отравление химией одно применение (0, если не антидот). */
     public double getToxicCure() {
         return use.getToxicCure();
+    }
+
+    /** На сколько единиц дозы снижает пси-излучение одно применение (0, если не пси-блокатор). */
+    public double getPsiCure() {
+        return use.getPsiCure();
     }
 
     /** Сколько здоровья восстанавливает одно применение (0, если не лечит). */

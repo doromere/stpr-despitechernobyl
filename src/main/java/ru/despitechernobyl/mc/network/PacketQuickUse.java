@@ -97,13 +97,15 @@ public class PacketQuickUse implements IMessage {
             ItemUseHandler.startFor(player, spec);
         }
 
-        /** Смертельная доза радиации или яда: здоровье не восстанавливается, пока не принят антирад или антидот. */
+        /** Смертельная доза радиации, яда или пси-излучения: здоровье не восстанавливается, пока не принят антирад, антидот или пси-блокатор. */
         private static boolean healingBlocked(EntityPlayerMP player) {
             net.minecraft.entity.player.EntityPlayer p = player;
             ru.despitechernobyl.core.radiation.RadiationState state = PlayerRadiation.of(p);
             ru.despitechernobyl.core.radiation.RadiationState toxic = ru.despitechernobyl.mc.toxic.PlayerToxic.of(p);
+            ru.despitechernobyl.core.radiation.RadiationState psi = ru.despitechernobyl.mc.psi.PlayerPsi.of(p);
             return (state != null && RadiationEffects.at(PlayerRadiation.SETTINGS, state.getDose()).blocksHealing())
-                    || (toxic != null && ru.despitechernobyl.core.radiation.ToxicEffects.at(ru.despitechernobyl.core.radiation.ToxicEffects.settings(), toxic.getDose()).blocksHealing());
+                    || (toxic != null && ru.despitechernobyl.core.radiation.ToxicEffects.at(ru.despitechernobyl.core.radiation.ToxicEffects.settings(), toxic.getDose()).blocksHealing())
+                    || (psi != null && ru.despitechernobyl.core.radiation.PsiEffects.at(ru.despitechernobyl.core.radiation.PsiEffects.settings(), psi.getDose()).blocksHealing());
         }
 
         private static void say(EntityPlayerMP player, String key) {

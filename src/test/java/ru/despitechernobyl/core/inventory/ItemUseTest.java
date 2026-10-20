@@ -15,6 +15,9 @@ public class ItemUseTest {
 
     private static final ItemSpec ANTIDOTE = new ItemSpec("antidote", 1, 1, 4, 0.2, false).withUse(new UseProfile(0.0, 0.0, 0.0, 0.0, 2.0, 30.0));
 
+    private static final ItemSpec PSI_BLOCKER = new ItemSpec("psi_blocker", 1, 1, 4, 0.2, false)
+            .withUse(new UseProfile(0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 30.0));
+
     private static RadiationState state(double dose) {
         return new RadiationState(RadiationSettings.defaults(), dose);
     }
@@ -84,5 +87,18 @@ public class ItemUseTest {
         assertEquals(30.0, ItemUse.applyToxicEffect(ANTIDOTE, toxic), 1e-9);
         assertEquals(10.0, ItemUse.applyToxicEffect(ANTIDOTE, toxic), 1e-9);
         assertEquals(0.0, toxic.getDose(), 1e-9);
+    }
+
+    @Test
+    public void psiBlockerNeedsPsiDoseAndLowersIt() {
+        assertTrue(PSI_BLOCKER.isUsable());
+        assertEquals(30.0, PSI_BLOCKER.withBonuses(1.0, 1.0).getPsiCure(), 1e-9);
+        assertFalse(ItemUse.canStart(PSI_BLOCKER, new PlayerNeeds(50.0, 50.0, 0.0, 20, 20, 20)));
+        assertTrue(ItemUse.canStart(PSI_BLOCKER, new PlayerNeeds(0.0, 0.0, 5.0, 20, 20, 20)));
+        assertFalse(ItemUse.canStart(ANTIDOTE, new PlayerNeeds(0.0, 0.0, 50.0, 20, 20, 20)));
+        RadiationState psi = state(40.0);
+        assertEquals(30.0, ItemUse.applyPsiEffect(PSI_BLOCKER, psi), 1e-9);
+        assertEquals(10.0, ItemUse.applyPsiEffect(PSI_BLOCKER, psi), 1e-9);
+        assertEquals(0.0, psi.getDose(), 1e-9);
     }
 }

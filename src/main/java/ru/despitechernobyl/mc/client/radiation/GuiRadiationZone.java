@@ -28,7 +28,7 @@ public class GuiRadiationZone extends GuiScreen {
     private final BlockPos pos;
     private int radius = 10;
     private int level = 1;
-    private boolean chemical;
+    private int kind; // 0 радиация, 1 химия, 2 пси-излучение
     private GuiButton typeButton;
 
     public GuiRadiationZone(BlockPos pos) {
@@ -37,7 +37,8 @@ public class GuiRadiationZone extends GuiScreen {
         if (tile instanceof TileEntityRadiationZone) {
             radius = ((TileEntityRadiationZone) tile).getRadius();
             level = ((TileEntityRadiationZone) tile).getLevel();
-            chemical = ((TileEntityRadiationZone) tile).getHazard() == ru.despitechernobyl.core.radiation.HazardType.CHEMICAL;
+            ru.despitechernobyl.core.radiation.HazardType hazard = ((TileEntityRadiationZone) tile).getHazard();
+            kind = hazard == ru.despitechernobyl.core.radiation.HazardType.CHEMICAL ? 1 : hazard == ru.despitechernobyl.core.radiation.HazardType.PSIONIC ? 2 : 0;
         }
     }
 
@@ -68,18 +69,18 @@ public class GuiRadiationZone extends GuiScreen {
             return;
         }
         if (button.id == ID_TYPE) {
-            chemical = !chemical;
+            kind = (kind + 1) % 3;
             typeButton.displayString = typeLabel();
         } else if (button.id >= ID_LEVEL && button.id <= ID_LEVEL + 5) {
             level = button.id - ID_LEVEL;
         } else if (button.id >= 0 && button.id < RADIUS_STEPS.length) {
             radius = Math.max(TileEntityRadiationZone.MIN_RADIUS, Math.min(TileEntityRadiationZone.MAX_RADIUS, radius + RADIUS_STEPS[button.id]));
         }
-        ModNetwork.CHANNEL.sendToServer(new PacketRadiationZoneEdit(pos, radius, level, chemical));
+        ModNetwork.CHANNEL.sendToServer(new PacketRadiationZoneEdit(pos, radius, level, kind));
     }
 
     private String typeLabel() {
-        return I18n.format(chemical ? "ui.despitechernobyl.zone.type.chemical" : "ui.despitechernobyl.zone.type.radiation");
+        return I18n.format(kind == 1 ? "ui.despitechernobyl.zone.type.chemical" : kind == 2 ? "ui.despitechernobyl.zone.type.psi" : "ui.despitechernobyl.zone.type.radiation");
     }
 
     @Override

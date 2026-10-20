@@ -46,6 +46,7 @@ public final class ModItems {
     public static final Item BALLON = new ItemBase("ballon", Rarity.UNCOMMON);
     public static final Item NESTAB_ANOM_PRIBOR = new ItemBase("nestab_anom_pribor", Rarity.UNCOMMON);
     public static final Item ANTIDOTE = new ItemBase("antidote", Rarity.UNCOMMON);
+    public static final Item PSI_BLOCKER = new ItemBase("psi_blocker", Rarity.RARE);
     // [new_item.py:fields]
 
     private static final Item[] ALL = {
@@ -55,6 +56,7 @@ public final class ModItems {
             BALLON,
             NESTAB_ANOM_PRIBOR,
             ANTIDOTE,
+            PSI_BLOCKER,
             // [new_item.py:all]
     };
 

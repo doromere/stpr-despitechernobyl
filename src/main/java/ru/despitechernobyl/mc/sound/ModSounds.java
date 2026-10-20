@@ -21,6 +21,9 @@ public final class ModSounds {
     public static final SoundEvent BIO_LEVEL_1 = create("bio_level_1");
     public static final SoundEvent BIO_LEVEL_2 = create("bio_level_2");
     public static final SoundEvent BIO_LEVEL_3_DEATH = create("bio_level_3_death");
+    public static final SoundEvent PSI_LEVEL_1 = create("psi_level_1");
+    public static final SoundEvent PSI_LEVEL_2 = create("psi_level_2");
+    public static final SoundEvent PSI_LEVEL_3_DEATH = create("psi_level_3_death");
     public static final SoundEvent RADIATION_PULSE = create("radiation_pulse");
     public static final SoundEvent RAD_LEVEL_UP = create("rad_level_up");
     public static final SoundEvent RAD_ZONE_ENTER = create("rad_zone_enter");
@@ -33,7 +36,7 @@ public final class ModSounds {
     public static final SoundEvent ITEM_DROP = create("item_drop");
 
     private static final SoundEvent[] ALL = {
-            RADIATION_LEVEL_1, RADIATION_LEVEL_2, RADIATION_LEVEL_3_DEATH, BIO_LEVEL_1, BIO_LEVEL_2, BIO_LEVEL_3_DEATH, RADIATION_PULSE, RAD_LEVEL_UP, RAD_ZONE_ENTER, UI_OPEN, UI_CLOSE, ITEM_PICKUP, ITEM_MOVE, ITEM_EQUIP, ITEM_UNEQUIP, ITEM_DROP
+            RADIATION_LEVEL_1, RADIATION_LEVEL_2, RADIATION_LEVEL_3_DEATH, BIO_LEVEL_1, BIO_LEVEL_2, BIO_LEVEL_3_DEATH, PSI_LEVEL_1, PSI_LEVEL_2, PSI_LEVEL_3_DEATH, RADIATION_PULSE, RAD_LEVEL_UP, RAD_ZONE_ENTER, UI_OPEN, UI_CLOSE, ITEM_PICKUP, ITEM_MOVE, ITEM_EQUIP, ITEM_UNEQUIP, ITEM_DROP
     };
 
     private ModSounds() {

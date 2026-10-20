@@ -7,10 +7,11 @@ package ru.despitechernobyl.core.inventory;
  */
 public final class UseProfile {
 
-    public static final UseProfile NONE = new UseProfile(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    public static final UseProfile NONE = new UseProfile(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 
     private final double radiationCure;
     private final double toxicCure;
+    private final double psiCure;
     private final double heal;
     private final double foodHunger;
     private final double foodSaturation;
@@ -29,13 +30,20 @@ public final class UseProfile {
 
     /** То же и {@code toxicCure}: на сколько единиц дозы снижается отравление химией (антидот). */
     public UseProfile(double radiationCure, double heal, double foodHunger, double foodSaturation, double seconds, double toxicCure) {
-        for (double v : new double[] {radiationCure, heal, foodHunger, foodSaturation, seconds, toxicCure}) {
+        this(radiationCure, heal, foodHunger, foodSaturation, seconds, toxicCure, 0.0);
+    }
+
+    /** То же и {@code psiCure}: на сколько единиц дозы снижается пси-излучение (пси-блокатор). */
+    public UseProfile(double radiationCure, double heal, double foodHunger, double foodSaturation, double seconds, double toxicCure,
+                      double psiCure) {
+        for (double v : new double[] {radiationCure, heal, foodHunger, foodSaturation, seconds, toxicCure, psiCure}) {
             if (v < 0 || Double.isNaN(v) || Double.isInfinite(v)) {
                 throw new IllegalArgumentException("bad use values");
             }
         }
         this.radiationCure = radiationCure;
         this.toxicCure = toxicCure;
+        this.psiCure = psiCure;
         this.heal = heal;
         this.foodHunger = foodHunger;
         this.foodSaturation = foodSaturation;
@@ -48,6 +56,10 @@ public final class UseProfile {
 
     public double getToxicCure() {
         return toxicCure;
+    }
+
+    public double getPsiCure() {
+        return psiCure;
     }
 
     public double getHeal() {
@@ -68,6 +80,6 @@ public final class UseProfile {
 
     /** Есть ли хоть один эффект: предмет можно применить. */
     public boolean hasEffect() {
-        return radiationCure > 0.0 || toxicCure > 0.0 || heal > 0.0 || foodHunger > 0.0;
+        return radiationCure > 0.0 || toxicCure > 0.0 || psiCure > 0.0 || heal > 0.0 || foodHunger > 0.0;
     }
 }

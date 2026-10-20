@@ -29,6 +29,10 @@ public class GameplayConfig {
     @Config.Comment("Отравление химией (токсичные зоны): урон от высоких доз.")
     public static final Toxic toxic = new Toxic();
 
+    @Config.Name("psi")
+    @Config.Comment("Пси-излучение (пси-зоны): урон от высоких доз.")
+    public static final Psi psi = new Psi();
+
     public static class Stamina {
 
         @Config.Comment("Сколько выносливости тратит бег за секунду. При 12 с полного запаса (100) хватает примерно на 8 секунд. Больше число, быстрее устаёшь.")
@@ -69,6 +73,16 @@ public class GameplayConfig {
         public double damageScale = 1.0;
 
         @Config.Comment("Погибает ли игрок, когда доза отравления дошла до предела (на экране 100%).")
+        public boolean deathAtMaxDose = true;
+    }
+
+    public static class Psi {
+
+        @Config.Comment("Во сколько раз сильнее или слабее урон от пси-излучения. 1.0 = как задумано, 0 = урона нет (смерть на 100% остаётся, если включена).")
+        @Config.RangeDouble(min = 0.0, max = 10.0)
+        public double damageScale = 1.0;
+
+        @Config.Comment("Погибает ли игрок, когда доза пси-излучения дошла до предела (на экране 100%).")
         public boolean deathAtMaxDose = true;
     }
 
