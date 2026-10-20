@@ -23,3 +23,7 @@ bin/
 Thumbs.db
 
 __pycache__/
+
+# Временный тест оружия: файлы из чужой модели остаются только у вас на компьютере
+src/main/resources/assets/despitechernobyl/weapon_test/
+src/main/resources/assets/despitechernobyl/textures/weapon_test/

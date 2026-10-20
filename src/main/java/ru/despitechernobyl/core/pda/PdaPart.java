@@ -10,9 +10,16 @@ public final class PdaPart {
     public final float[] uvs;       // u, v на вершину
     public final int[] indices;     // по три на треугольник
     public final RigidTrack track;
+    /** Однотонный цвет r, g, b (0..1) для частей без текстуры; null, если у части есть текстура. */
+    public final float[] color;
 
     public PdaPart(String name, String texture, float[] positions, float[] normals, float[] uvs, int[] indices,
                    RigidTrack track) {
+        this(name, texture, positions, normals, uvs, indices, track, null);
+    }
+
+    public PdaPart(String name, String texture, float[] positions, float[] normals, float[] uvs, int[] indices,
+                   RigidTrack track, float[] color) {
         int vertices = positions.length / 3;
         if (positions.length % 3 != 0 || normals.length != vertices * 3 || uvs.length != vertices * 2
                 || indices.length % 3 != 0) {
@@ -30,5 +37,6 @@ public final class PdaPart {
         this.uvs = uvs;
         this.indices = indices;
         this.track = track;
+        this.color = color == null ? null : color.clone();
     }
 }
