@@ -256,6 +256,14 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         return (float) (1.0 / Math.max(0.2, cs * sf));
     }
 
+    /** Строка подсказок по клавишам по центру внизу холста (серым, мелко); выключается настройкой ui.showKeyHints. */
+    protected void drawKeyHints(String langKey) {
+        if (!ModConfig.ui.showKeyHints) {
+            return;
+        }
+        textCentered(up(langKey), (float) (CANVAS_W / 2.0), 1012, 11, 0xFF707070, 2.0F, false, (float) (CANVAS_W - 200));
+    }
+
     /** Небольшая кнопка с подписью (как «Взять всё» в окне контейнера, но без значка клавиши). */
     protected void drawSmallButton(int[] r, String label, boolean hover) {
         box(r[0], r[1], r[2], r[3], hover ? 0xFF262626 : 0xFF1E1E1E, hover ? 0xFF8A8A8A : 0xFF4A4A4A);

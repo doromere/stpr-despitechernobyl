@@ -419,6 +419,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         drawModulesPanel(inv);
         drawEquipPanel(inv);
         drawPackPanel(inv);
+        drawKeyHints("ui.despitechernobyl.hint.inventory");
         drawPreview(inv);
         drawHeld(dmx, dmy);
         drawTooltip(inv, dmx, dmy);

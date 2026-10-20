@@ -40,6 +40,9 @@ public class ModConfig {
         @Config.RangeDouble(min = 0.0, max = 2.0)
         public double soundVolume = 1.0;
 
+        @Config.Comment("Строка с подсказками по клавишам внизу окон инвентаря и контейнера (R, ПКМ, Q, F).")
+        public boolean showKeyHints = true;
+
         @Config.Comment("Фоновый треск счётчика в зоне заражения.")
         public boolean geigerSound = true;
 

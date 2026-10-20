@@ -383,6 +383,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         drawChestPanel();
         drawPackPanel();
         drawArrows();
+        drawKeyHints("ui.despitechernobyl.hint.container");
         drawPreview();
         drawHeld(dmx, dmy);
         drawTooltip(dmx, dmy);

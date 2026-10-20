@@ -117,5 +117,7 @@ ui.despitechernobyl.hud.ammo_type=ПАТР
 item.despitechernobyl.ballon.name=Баллон
 item.despitechernobyl.nestab_anom_pribor.name=Нестабильный аномальный прибор
 ui.despitechernobyl.container.weight=Вес
+ui.despitechernobyl.hint.inventory=R — повернуть  ·  ПКМ — половина стопки  ·  Q — выбросить одну (Ctrl+Q всю)  ·  колесо — прокрутка
+ui.despitechernobyl.hint.container=R — забрать всё  ·  F или Shift+ЛКМ — быстро переложить  ·  ПКМ — половина стопки  ·  R с предметом в руке — повернуть
 ui.despitechernobyl.sort=Сортировка
 ui.despitechernobyl.container.take_all=Взять всё
