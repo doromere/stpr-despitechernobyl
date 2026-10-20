@@ -1,54 +1,27 @@
 #!/usr/bin/env python3
-"""Рисует значок биоопасности 256x256 (три крючковатых «когтя» и кольцо в центре): белый на прозрачном, цвет задаёт игра.
+"""Делает значок биоопасности 256x256 из картинки автора art/ui/biohazard-reference.png: белый на прозрачном, цвет задаёт игра.
+Картинку-образец (серый значок на тёмном фоне) обрезаем по значку, увеличиваем, сглаживаем края и сжимаем до 256x256.
 Запуск из корня репозитория: python tools/gen_toxic_icon.py
 """
-import math
-from PIL import Image, ImageDraw
+from PIL import Image, ImageFilter
 
+SRC = "art/ui/biohazard-reference.png"
 OUT = "src/main/resources/assets/despitechernobyl/textures/gui/toxic_biohazard.png"
-S = 1024  # рисуем крупно, потом уменьшаем: края получаются гладкими
-c = S / 2
-R = S * 0.46
-W = 255
+THRESHOLD = 95  # яркость между фоном (около 40) и значком (около 145)
 
-
-def disc(img, cx, cy, r, value):
-    """Круг на слое-маске: value 255 рисует, 0 стирает."""
-    d = ImageDraw.Draw(img)
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=value)
-
-
-def at(angle_deg, dist):
-    a = math.radians(angle_deg)
-    return c + math.cos(a) * dist, c - math.sin(a) * dist
-
-
-mask = Image.new("L", (S, S), 0)
-for k in range(3):
-    ang = 90 + 120 * k
-    # коготь: большой круг минус круг, сдвинутый к центру, получается полумесяц, вогнутый к центру значка
-    cx, cy = at(ang, R * 0.42)
-    disc(mask, cx, cy, R * 0.56, W)
-for k in range(3):
-    ang = 90 + 120 * k
-    ix, iy = at(ang, R * 0.30)
-    disc(mask, ix, iy, R * 0.51, 0)
-# просвет между когтями и кольцом
-disc(mask, c, c, R * 0.27, 0)
-# центральное кольцо и точка
-disc(mask, c, c, R * 0.22, W)
-disc(mask, c, c, R * 0.145, 0)
-disc(mask, c, c, R * 0.065, W)
-# три тонкие прорези от кольца между когтями, чтобы «когти» читались отдельными
-for k in range(3):
-    ang = math.radians(30 + 120 * k)
-    d = ImageDraw.Draw(mask)
-    d.line([c, c, c + math.cos(ang) * R * 1.2, c - math.sin(ang) * R * 1.2], fill=0, width=int(R * 0.09))
-disc(mask, c, c, R * 0.22, W)
-disc(mask, c, c, R * 0.145, 0)
-disc(mask, c, c, R * 0.065, W)
-
-img = Image.new("RGBA", (S, S), (255, 255, 255, 0))
-img.putalpha(mask)
-img.resize((256, 256), Image.LANCZOS).save(OUT)
+src = Image.open(SRC).convert("L")
+# справа в образце видна линия края окна: отрезаем полосу
+src = src.crop((0, 0, src.width - 12, src.height))
+big = src.resize((src.width * 8, src.height * 8), Image.LANCZOS).filter(ImageFilter.GaussianBlur(6))
+mask = big.point(lambda v: 255 if v > THRESHOLD else 0).filter(ImageFilter.GaussianBlur(3))
+box = mask.getbbox()
+mask = mask.crop(box)
+side = max(mask.size)
+pad = int(side * 0.04)
+canvas = Image.new("L", (side + 2 * pad, side + 2 * pad), 0)
+canvas.paste(mask, ((canvas.width - mask.width) // 2, (canvas.height - mask.height) // 2))
+canvas = canvas.resize((256, 256), Image.LANCZOS)
+img = Image.new("RGBA", (256, 256), (255, 255, 255, 0))
+img.putalpha(canvas)
+img.save(OUT)
 print("OK:", OUT)
