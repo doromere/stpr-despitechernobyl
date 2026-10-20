@@ -111,11 +111,11 @@ public final class ToxicEffectsRenderer {
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_DST_COLOR, GL11.GL_ZERO, GL11.GL_ONE, GL11.GL_ZERO);
             GlStateManager.disableTexture2D();
-            GlStateManager.color((float) (1.0 - 0.55 * tint), (float) (1.0 - 0.08 * tint), (float) (1.0 - 0.62 * tint), 1.0F);
+            GlStateManager.color((float) (1.0 - 0.45 * tint), (float) (1.0 - 0.05 * tint), (float) (1.0 - 0.5 * tint), 1.0F);
             quad(w, h);
             GlStateManager.enableTexture2D();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
-            int fog = (int) Math.round(Math.min(1.0, tint * 0.16) * 255.0);
+            int fog = (int) Math.round(Math.min(1.0, tint * 0.10) * 255.0);
             if (fog > 0) {
                 Gui.drawRect(0, 0, w, h, (fog << 24) | 0x6FD64A);
             }

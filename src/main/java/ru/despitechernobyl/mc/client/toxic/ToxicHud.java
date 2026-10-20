@@ -180,7 +180,7 @@ public final class ToxicHud {
         regular.draw(doseLabel, dx, 176, labelSize, withAlpha(C_LABEL, fade), 3.0F);
         dx += regular.width(doseLabel, labelSize, 3.0F) + 14;
         regular.draw(r.getDosePercent() + "%", dx, 176, labelSize, withAlpha(C_TEXT, fade), 1.0F);
-        float px = 402;
+        float px = Math.max(402, dx + regular.width(r.getDosePercent() + "%", labelSize, 1.0F) + 44); // подпись длиннее радиационной: сдвигаем «Защиту»
         String protLabel = I18n.format("ui.despitechernobyl.tox.protection").toUpperCase(Locale.ROOT);
         regular.draw(protLabel, px, 176, labelSize, withAlpha(C_LABEL, fade), 3.0F);
         px += regular.width(protLabel, labelSize, 3.0F) + 14;
