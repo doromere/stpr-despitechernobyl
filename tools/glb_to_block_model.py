@@ -8,8 +8,10 @@
 Что делает:
   1. Читает сетку и текстуру из .glb. Если у модели есть скелет (X-Ray), применяет позу покоя, чтобы форма была правильной.
   2. Ставит модель по центру блока (x и z) и низом на пол (y = 0). Единица glTF это один блок (метр).
-  3. Пишет assets/despitechernobyl/models/block/<имя>.obj, .mtl и текстуру textures/blocks/<имя>.png (без прозрачности, уменьшена до --max-texture).
-  4. Печатает границы модели в блоке: их можно записать в игру для столкновений и выделения блока.
+  3. Если развёртка (UV) выходит за квадрат 0..1 (текстура повторяется, как у моделей X-Ray), треугольники режутся по границам
+     повторов и каждый кусок переносится внутрь 0..1: загрузчик OBJ в Minecraft 1.12 иначе отказывается читать модель.
+  4. Пишет assets/despitechernobyl/models/block/<имя>.obj, .mtl и текстуру textures/blocks/<имя>.png (без прозрачности, уменьшена до --max-texture, квадратная).
+  5. Печатает границы модели в блоке: их можно записать в игру для столкновений и выделения блока.
 Блокстейт и Java правятся отдельно (см. docs/13-3d-models-guide.md). Анимации не читаются: модель статичная.
 """
 import argparse
@@ -119,12 +121,53 @@ def apply_dir(m, p):
             m[2] * p[0] + m[6] * p[1] + m[10] * p[2]]
 
 
+def lerp_vertex(a, b, t):
+    return [a[i] + (b[i] - a[i]) * t for i in range(len(a))]
+
+
+def clip_polygon(poly, axis, lo, hi):
+    """Обрезает выпуклый многоугольник вершин [x, y, z, nx, ny, nz, u, v] по полосе lo <= координата UV <= hi (axis 6 это u, 7 это v)."""
+    for bound, keep_above in ((lo, True), (hi, False)):
+        out = []
+        for i in range(len(poly)):
+            cur = poly[i]
+            prev = poly[i - 1]
+            cur_in = cur[axis] >= bound - 1e-9 if keep_above else cur[axis] <= bound + 1e-9
+            prev_in = prev[axis] >= bound - 1e-9 if keep_above else prev[axis] <= bound + 1e-9
+            if cur_in != prev_in:
+                denom = cur[axis] - prev[axis]
+                t = (bound - prev[axis]) / denom if abs(denom) > 1e-12 else 0.0
+                out.append(lerp_vertex(prev, cur, t))
+            if cur_in:
+                out.append(cur)
+        poly = out
+        if not poly:
+            break
+    return poly
+
+
+def split_by_uv_cells(tri):
+    """Режет треугольник по целым границам UV; возвращает список (многоугольник, сдвиг_u, сдвиг_v) с UV внутри клетки."""
+    us = [v[6] for v in tri]
+    vs = [v[7] for v in tri]
+    pieces = []
+    for iu in range(math.floor(min(us) + 1e-9), math.ceil(max(us) - 1e-9)):
+        for iv in range(math.floor(min(vs) + 1e-9), math.ceil(max(vs) - 1e-9)):
+            poly = clip_polygon(tri, 6, iu, iu + 1)
+            poly = clip_polygon(poly, 7, iv, iv + 1) if poly else poly
+            if len(poly) >= 3:
+                pieces.append((poly, iu, iv))
+    if not pieces:  # вырожденный случай: вся развёртка на границе клетки
+        pieces.append((tri, math.floor(min(us)), math.floor(min(vs))))
+    return pieces
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("glb")
     ap.add_argument("name")
     ap.add_argument("--scale", type=float, default=1.0)
-    ap.add_argument("--max-texture", type=int, default=1024)
+    ap.add_argument("--max-texture", type=int, default=512)
     args = ap.parse_args()
 
     js, blob = load_glb(args.glb)
@@ -191,21 +234,36 @@ def main():
     os.makedirs(os.path.dirname(out_obj), exist_ok=True)
     os.makedirs(os.path.dirname(out_png), exist_ok=True)
 
-    lines = ["# %s: из .glb (tools/glb_to_block_model.py)" % args.name, "mtllib %s.mtl" % args.name, "o %s" % args.name]
-    for p in pos:
-        lines.append("v %.5f %.5f %.5f" % tuple(p))
-    for t in uv:
-        lines.append("vt %.5f %.5f" % (t[0], 1.0 - t[1]))  # в OBJ вертикаль снизу вверх; блокстейт переворачивает обратно (flip-v)
-    if nor:
-        for n in nor:
-            ln = math.sqrt(sum(c * c for c in n)) or 1.0
-            lines.append("vn %.5f %.5f %.5f" % (n[0] / ln, n[1] / ln, n[2] / ln))
-    lines.append("usemtl Mat")
+    # вершины с атрибутами; режем по клеткам UV, чтобы все UV оказались внутри 0..1
+    if nor is None:
+        nor = [[0.0, 1.0, 0.0]] * len(pos)
+    out_tris = 0
+    cut_from = len(idx) // 3
+    verts, texs, norms, faces = [], [], [], []
     for i in range(0, len(idx) - 2, 3):
-        face = []
+        tri = []
         for k in (idx[i], idx[i + 1], idx[i + 2]):
-            face.append("%d/%d/%d" % (k + 1, k + 1, k + 1) if nor else "%d/%d" % (k + 1, k + 1))
-        lines.append("f " + " ".join(face))
+            n = nor[k]
+            ln = math.sqrt(sum(c * c for c in n)) or 1.0
+            tri.append([pos[k][0], pos[k][1], pos[k][2], n[0] / ln, n[1] / ln, n[2] / ln, uv[k][0], uv[k][1]])
+        for poly, iu, iv in split_by_uv_cells(tri):
+            face = []
+            for v in poly:
+                u = min(1.0, max(0.0, v[6] - iu))
+                w = min(1.0, max(0.0, v[7] - iv))
+                verts.append("v %.5f %.5f %.5f" % (v[0], v[1], v[2]))
+                texs.append("vt %.5f %.5f" % (u, 1.0 - w))  # в OBJ вертикаль снизу вверх; блокстейт переворачивает обратно (flip-v)
+                norms.append("vn %.5f %.5f %.5f" % (v[3], v[4], v[5]))
+                face.append(len(verts))
+            for t in range(1, len(face) - 1):  # веер из многоугольника
+                faces.append("f %d/%d/%d %d/%d/%d %d/%d/%d" % (face[0], face[0], face[0], face[t], face[t], face[t], face[t + 1], face[t + 1], face[t + 1]))
+                out_tris += 1
+    lines = ["# %s: из .glb (tools/glb_to_block_model.py)" % args.name, "mtllib %s.mtl" % args.name, "o %s" % args.name]
+    lines += verts + texs + norms + ["usemtl Mat"] + faces
+    pos = verts  # для печати числа вершин
+    idx = list(range(out_tris * 3))
+    if out_tris != cut_from:
+        print("    развёртка выходила за 0..1: треугольников было %d, стало %d (разрезаны по границам повторов)" % (cut_from, out_tris))
     open(out_obj, "w", encoding="utf-8").write("\n".join(lines) + "\n")
     open(out_mtl, "w", encoding="utf-8").write("newmtl Mat\nKd 1.000 1.000 1.000\nmap_Kd %s:blocks/%s\n" % (MOD, args.name))
 
@@ -216,6 +274,11 @@ def main():
     if max(tex.size) > args.max_texture:
         k = args.max_texture / max(tex.size)
         tex = tex.resize((max(1, round(tex.width * k)), max(1, round(tex.height * k))), Image.LANCZOS)
+    if tex.width != tex.height:
+        # Minecraft считает неквадратную текстуру блока анимацией из кадров и без описания анимации показывает «фиолетовую клетку».
+        # Растягиваем до квадрата: развёртка нормированная (0..1), поэтому картинка на модели не меняется.
+        side = max(tex.size)
+        tex = tex.resize((side, side), Image.LANCZOS)
     tex.save(out_png, optimize=True)
 
     print("OK:", out_obj)
