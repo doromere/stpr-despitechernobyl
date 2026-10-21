@@ -230,19 +230,19 @@ public final class PsiHud {
         float cb;
         switch (r.getTone()) {
             case GREEN:
-                cr = 0.66F;
-                cg = 0.60F;
-                cb = 0.92F;
+                cr = 0.36F;
+                cg = 0.80F;
+                cb = 0.42F;
                 break;
             case YELLOW:
-                cr = 0.88F;
-                cg = 0.55F;
-                cb = 0.92F;
+                cr = 0.92F;
+                cg = 0.78F;
+                cb = 0.24F;
                 break;
             default:
-                cr = 0.96F;
-                cg = 0.30F;
-                cb = 0.55F;
+                cr = 0.90F;
+                cg = 0.28F;
+                cb = 0.24F;
                 break;
         }
         Minecraft.getMinecraft().getTextureManager().bindTexture(PSI_ICON);

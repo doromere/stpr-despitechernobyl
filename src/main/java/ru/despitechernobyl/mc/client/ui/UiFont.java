@@ -249,6 +249,12 @@ public final class UiFont {
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
+    /** Расстояние от верха строки до базовой линии (на ней стоят буквы и цифры) при размере {@code size}. Нужно, чтобы выровнять тексты разного размера по одной линии. */
+    public float baselineOffset(float size) {
+        ensureBuilt();
+        return ascent * size / GLYPH_PX;
+    }
+
     /**
      * Рисует текст так, чтобы заглавные буквы и цифры были по центру по вертикали вокруг {@code yMiddle}
      * (и по горизонтали вокруг {@code xCenter}). Нужно для значков и цифр в рамках.

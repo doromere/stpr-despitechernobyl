@@ -123,6 +123,15 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         return w;
     }
 
+    /** Рисует текст так, чтобы его базовая линия (низ букв и цифр) была на {@code baseline}: тексты разного размера в одной строке встают ровно. */
+    protected float textOnBaseline(String text, float x, float baseline, float size, int color, float spacing, boolean bold) {
+        UiFont f = bold ? UiFont.bold() : UiFont.regular();
+        float sz = size * ts();
+        float w = f.width(text, sz, spacing);
+        f.draw(text, x, baseline - f.baselineOffset(sz), sz, color, spacing);
+        return w;
+    }
+
     protected void text(String text, float x, float y, float size, int color) {
         text(text, x, y, size, color, 0.0F, false, 0.0F);
     }
@@ -383,14 +392,16 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         double perKg = (x1 - x0) / scaleMax;
         Encumbrance state = inv.encumbrance();
 
-        text(up("ui.despitechernobyl.load"), x0, labelY, 13, C_LABEL, 2.0F, false, 0.0F);
+        // подпись, число и предел стоят на одной базовой линии (раньше большое число «съезжало» ниже подписи)
+        float baseline = labelY + UiFont.regular().baselineOffset(13 * ts());
+        textOnBaseline(up("ui.despitechernobyl.load"), x0, baseline, 13, C_LABEL, 2.0F, false);
         String cap = " / " + String.format(Locale.ROOT, "%.1f", capacity) + " " + up("ui.despitechernobyl.kg");
         float capW = textWidth(cap, 14, 0.0F, false);
-        text(cap, x1 - capW, labelY + 2, 14, C_LABEL, 0.0F, false, 0.0F);
+        textOnBaseline(cap, x1 - capW, baseline, 14, C_LABEL, 0.0F, false);
         String value = String.format(Locale.ROOT, "%.1f", weight);
         int valueColor = state.getLevel() == Encumbrance.Level.NORMAL ? C_TEXT : C_RED;
         float valueW = textWidth(value, 19, 0.0F, true);
-        text(value, x1 - capW - valueW - 4, labelY - 2, 19, valueColor, 0.0F, true, 0.0F);
+        textOnBaseline(value, x1 - capW - valueW - 4, baseline, 19, valueColor, 0.0F, true);
 
         int barY = 803;
         drawRect(x0, barY, x1, barY + 3, 0xFF2A2A2A);
