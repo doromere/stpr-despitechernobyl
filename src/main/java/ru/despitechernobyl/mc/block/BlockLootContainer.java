@@ -1,9 +1,11 @@
 package ru.despitechernobyl.mc.block;
 
+import javax.annotation.Nullable;
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.properties.PropertyDirection;
 import net.minecraft.block.material.Material;
+import net.minecraft.block.state.BlockFaceShape;
 import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.EntityLivingBase;
@@ -12,13 +14,18 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.inventory.InventoryHelper;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.BlockRenderLayer;
 import net.minecraft.util.EnumBlockRenderType;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.Mirror;
 import net.minecraft.util.Rotation;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.ContainerType;
 import ru.despitechernobyl.mc.container.ContainerSessions;
@@ -36,9 +43,24 @@ public class BlockLootContainer extends BlockContainer {
 
     private final ContainerType type;
 
+    /** Коробка модели при повороте на юг/север (null: целый куб, обычный блок с текстурами по граням). Для запада и востока x и z меняются местами. */
+    @Nullable
+    private final AxisAlignedBB bounds;
+
+    /** Контейнер в виде целого куба (текстуры по граням, json-модель). */
     public BlockLootContainer(ContainerType type) {
+        this(type, null);
+    }
+
+    /**
+     * Контейнер с 3D-моделью (OBJ): {@code bounds} это коробка модели в блоке {@code {x0, y0, z0, x1, y1, z1}} (её печатает
+     * tools/glb_to_block_model.py), по ней считаются столкновения и выделение. Модель стоит по центру блока, поэтому поворот на 90 градусов
+     * это обмен x и z.
+     */
+    public BlockLootContainer(ContainerType type, @Nullable double[] bounds) {
         super(Material.WOOD);
         this.type = type;
+        this.bounds = bounds == null ? null : new AxisAlignedBB(bounds[0], bounds[1], bounds[2], bounds[3], bounds[4], bounds[5]);
         setRegistryName(Reference.MOD_ID, type.getName());
         setUnlocalizedName(Reference.MOD_ID + "." + type.getName());
         setCreativeTab(ModCreativeTab.TAB);
@@ -87,6 +109,41 @@ public class BlockLootContainer extends BlockContainer {
     @Override
     public TileEntity createNewTileEntity(World world, int meta) {
         return new TileEntityLootContainer(type);
+    }
+
+    // Модель не заполняет весь куб, поэтому соседние грани нельзя «прятать».
+    @Override
+    public boolean isOpaqueCube(IBlockState state) {
+        return bounds == null;
+    }
+
+    @Override
+    public boolean isFullCube(IBlockState state) {
+        return bounds == null;
+    }
+
+    @Override
+    public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
+        if (bounds == null) {
+            return FULL_BLOCK_AABB;
+        }
+        EnumFacing facing = state.getValue(FACING);
+        if (facing == EnumFacing.EAST || facing == EnumFacing.WEST) {
+            return new AxisAlignedBB(bounds.minZ, bounds.minY, bounds.minX, bounds.maxZ, bounds.maxY, bounds.maxX);
+        }
+        return bounds;
+    }
+
+    /** К контейнеру-модели нельзя прикрепить факел, табличку и т.п. */
+    @Override
+    public BlockFaceShape getBlockFaceShape(IBlockAccess world, IBlockState state, BlockPos pos, EnumFacing face) {
+        return bounds == null ? BlockFaceShape.SOLID : BlockFaceShape.UNDEFINED;
+    }
+
+    @SideOnly(Side.CLIENT)
+    @Override
+    public BlockRenderLayer getBlockLayer() {
+        return bounds == null ? BlockRenderLayer.SOLID : BlockRenderLayer.CUTOUT;
     }
 
     @Override

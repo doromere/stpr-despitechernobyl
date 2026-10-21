@@ -29,9 +29,12 @@ import ru.despitechernobyl.core.ContainerType;
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID)
 public final class ModBlocks {
 
-    public static final Block WOODEN_CRATE = new BlockLootContainer(ContainerType.WOODEN_CRATE);
-    public static final Block METAL_LOCKER = new BlockLootContainer(ContainerType.METAL_LOCKER);
-    public static final Block MILITARY_CRATE = new BlockLootContainer(ContainerType.MILITARY_CRATE);
+    public static final Block WOODEN_CRATE = new BlockLootContainer(ContainerType.WOODEN_CRATE,
+            new double[] {0.280, 0.0, 0.060, 0.720, 0.240, 0.940}); // модель box_1 (коробка из tools/glb_to_block_model.py)
+    public static final Block METAL_LOCKER = new BlockLootContainer(ContainerType.METAL_LOCKER,
+            new double[] {0.258, 0.0, 0.288, 0.742, 0.225, 0.712}); // модель box_3 (синий металлический ящик)
+    public static final Block MILITARY_CRATE = new BlockLootContainer(ContainerType.MILITARY_CRATE,
+            new double[] {0.079, 0.0, 0.060, 0.921, 0.806, 0.940}); // модель box_4 (большой военный деревянный ящик)
     public static final Block RADIATION_ZONE = new ru.despitechernobyl.mc.block.BlockRadiationZone();
 
     private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);

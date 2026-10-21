@@ -1,19 +1,31 @@
 {
+  "forge_marker": 1,
+  "defaults": {
+    "model": "despitechernobyl:metal_locker.obj",
+    "textures": {
+      "#Mat": "despitechernobyl:blocks/metal_locker",
+      "particle": "despitechernobyl:blocks/metal_locker"
+    },
+    "custom": {
+      "flip-v": true
+    },
+    "transform": "forge:default-block"
+  },
   "variants": {
-    "facing=north": {
-      "model": "despitechernobyl:metal_locker"
+    "facing": {
+      "south": {},
+      "west": {
+        "y": 90
+      },
+      "north": {
+        "y": 180
+      },
+      "east": {
+        "y": 270
+      }
     },
-    "facing=east": {
-      "model": "despitechernobyl:metal_locker",
-      "y": 90
-    },
-    "facing=south": {
-      "model": "despitechernobyl:metal_locker",
-      "y": 180
-    },
-    "facing=west": {
-      "model": "despitechernobyl:metal_locker",
-      "y": 270
-    }
+    "inventory": [
+      {}
+    ]
   }
 }

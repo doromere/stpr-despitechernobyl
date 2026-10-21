@@ -1,19 +1,31 @@
 {
+  "forge_marker": 1,
+  "defaults": {
+    "model": "despitechernobyl:military_crate.obj",
+    "textures": {
+      "#Mat": "despitechernobyl:blocks/military_crate",
+      "particle": "despitechernobyl:blocks/military_crate"
+    },
+    "custom": {
+      "flip-v": true
+    },
+    "transform": "forge:default-block"
+  },
   "variants": {
-    "facing=north": {
-      "model": "despitechernobyl:military_crate"
+    "facing": {
+      "south": {},
+      "west": {
+        "y": 90
+      },
+      "north": {
+        "y": 180
+      },
+      "east": {
+        "y": 270
+      }
     },
-    "facing=east": {
-      "model": "despitechernobyl:military_crate",
-      "y": 90
-    },
-    "facing=south": {
-      "model": "despitechernobyl:military_crate",
-      "y": 180
-    },
-    "facing=west": {
-      "model": "despitechernobyl:military_crate",
-      "y": 270
-    }
+    "inventory": [
+      {}
+    ]
   }
 }
