@@ -162,12 +162,65 @@ def split_by_uv_cells(tri):
     return pieces
 
 
+BLOCKSTATE = """{
+  "forge_marker": 1,
+  "defaults": {
+    "model": "despitechernobyl:%(n)s.obj",
+    "textures": {
+      "#Mat": "despitechernobyl:blocks/%(n)s",
+      "particle": "despitechernobyl:blocks/%(n)s"
+    },
+    "custom": {
+      "flip-v": true
+    },
+    "transform": "forge:default-block"
+  },
+  "variants": {
+    "facing": {
+      "south": {},
+      "west": {
+        "y": 90
+      },
+      "north": {
+        "y": 180
+      },
+      "east": {
+        "y": 270
+      }
+    },
+    "edited": {
+      "false": {},
+      "true": {
+        "model": "despitechernobyl:empty"
+      }
+    },
+    "inventory": [
+      {}
+    ]
+  }
+}
+"""
+
+
+def write_blockstate(name):
+    """blockstate контейнера: поворот лицом к игроку; edited=true это пустая модель (такой ящик рисует редактор объектов)."""
+    path = os.path.join(ASSETS, "blockstates", name + ".json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w", encoding="utf-8").write(BLOCKSTATE % {"n": name})
+    empty = os.path.join(ASSETS, "models", "block", "empty.json")
+    if not os.path.exists(empty):
+        open(empty, "w", encoding="utf-8").write('{\n  "textures": {\n    "particle": "despitechernobyl:blocks/%s"\n  },\n  "elements": []\n}\n' % name)
+    print("     blockstate:", path)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("glb")
     ap.add_argument("name")
     ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--max-texture", type=int, default=512)
+    ap.add_argument("--blockstate", action="store_true",
+                    help="создать и blockstate для контейнера с лутом (поворот лицом к игроку и поддержка редактора объектов)")
     args = ap.parse_args()
 
     js, blob = load_glb(args.glb)
@@ -281,6 +334,8 @@ def main():
         tex = tex.resize((side, side), Image.LANCZOS)
     tex.save(out_png, optimize=True)
 
+    if args.blockstate:
+        write_blockstate(args.name)
     print("OK:", out_obj)
     print("    ", out_png, tex.size)
     print("     вершин %d, треугольников %d" % (len(pos), len(idx) // 3))
