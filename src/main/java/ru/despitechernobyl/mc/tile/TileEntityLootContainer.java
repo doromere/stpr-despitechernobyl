@@ -95,6 +95,16 @@ public class TileEntityLootContainer extends TileEntity {
         return RespawnClock.ticksUntil(world.getTotalWorldTime(), nextRefillTick);
     }
 
+    /**
+     * Блок меняет состояние (редактор переключает {@code edited}, поворот), а ящик с лутом и настройками модели остаётся прежним.
+     * По умолчанию Forge пересоздаёт TileEntity мода при любой смене состояния и всё содержимое пропадает, поэтому обновляем только при смене самого блока.
+     */
+    @Override
+    public boolean shouldRefresh(net.minecraft.world.World world, net.minecraft.util.math.BlockPos pos, net.minecraft.block.state.IBlockState oldState,
+                                 net.minecraft.block.state.IBlockState newState) {
+        return oldState.getBlock() != newState.getBlock();
+    }
+
     public ObjectTransform getTransform() {
         return transform;
     }
