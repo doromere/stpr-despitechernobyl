@@ -61,7 +61,9 @@ public class GuiModelEditor extends GuiScreen implements GuiSlider.ISlider {
             int gy = top + 22 + row[item[1]] * 24 + (i >= 6 && item[1] == 0 ? 6 : 0);
             row[item[1]]++;
             GuiSlider s = new GuiSlider(i, gx, gy, col, 20, I18n.format("ui.despitechernobyl.editor." + KEYS[i]) + ": ", SUFFIX[i],
-                    MIN[i], MAX[i], values[i], i < 3 || i >= 6 ? true : false, true, this);
+                    MIN[i], MAX[i], round(values[i], i), true, true, this);
+            s.precision = i >= 3 && i < 6 ? 1 : 2; // углы с десятой долей градуса, размер и смещение с сотыми
+            s.updateSlider();
             sliders[i] = s;
             buttonList.add(s);
         }
@@ -69,6 +71,11 @@ public class GuiModelEditor extends GuiScreen implements GuiSlider.ISlider {
         buttonList.add(linkButton);
         buttonList.add(new GuiButton(ID_RESET, left, height / 2 + 82, 100, 20, I18n.format("ui.despitechernobyl.editor.reset")));
         buttonList.add(new GuiButton(ID_DONE, cx + 56, height / 2 + 82, 100, 20, I18n.format("gui.done")));
+    }
+
+    private static double round(double v, int index) {
+        double k = index >= 3 && index < 6 ? 10.0 : 100.0;
+        return Math.round(v * k) / k;
     }
 
     private String linkLabel() {
@@ -143,9 +150,9 @@ public class GuiModelEditor extends GuiScreen implements GuiSlider.ISlider {
         int cx = width / 2;
         int top = height / 2 - 96;
         drawRect(cx - 164, top - 6, cx + 164, height / 2 + 108, 0xA0101010);
-        drawCenteredString(fontRenderer, I18n.format("ui.despitechernobyl.editor.title"), cx, top + 2, 0xFFFFFF);
-        drawString(fontRenderer, I18n.format("ui.despitechernobyl.editor.col_size"), cx - 156, top + 12, 0xAAAAAA);
-        drawString(fontRenderer, I18n.format("ui.despitechernobyl.editor.col_rotation"), cx + 6, top + 12, 0xAAAAAA);
+        drawCenteredString(fontRenderer, I18n.format("ui.despitechernobyl.editor.title"), cx, top - 3, 0xFFFFFF);
+        drawString(fontRenderer, I18n.format("ui.despitechernobyl.editor.col_size"), cx - 156, top + 11, 0xAAAAAA);
+        drawString(fontRenderer, I18n.format("ui.despitechernobyl.editor.col_rotation"), cx + 6, top + 11, 0xAAAAAA);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 }
