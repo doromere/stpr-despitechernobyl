@@ -6,9 +6,12 @@ import net.minecraft.inventory.ItemStackHelper;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.NonNullList;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.storage.loot.LootContext;
 import net.minecraft.world.storage.loot.LootTable;
@@ -18,6 +21,7 @@ import ru.despitechernobyl.core.RespawnClock;
 import ru.despitechernobyl.core.inventory.GridCodec;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
 import ru.despitechernobyl.core.inventory.PlacedItem;
+import ru.despitechernobyl.core.props.ObjectTransform;
 import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 
 /**
@@ -33,6 +37,9 @@ public class TileEntityLootContainer extends TileEntity {
     private InventoryGrid grid;
     /** Тик мира, начиная с которого лут можно обновить. -1 = ещё ни разу не заполнялся. */
     private long nextRefillTick = RespawnClock.NEVER_FILLED;
+
+    /** Размер, поворот и смещение модели, заданные редактором объектов (по умолчанию ничего не изменено). */
+    private ObjectTransform transform = ObjectTransform.IDENTITY;
 
     /** Нужен Minecraft'у для загрузки из файла сохранения: тип восстановится из NBT. */
     public TileEntityLootContainer() {
@@ -88,6 +95,67 @@ public class TileEntityLootContainer extends TileEntity {
         return RespawnClock.ticksUntil(world.getTotalWorldTime(), nextRefillTick);
     }
 
+    public ObjectTransform getTransform() {
+        return transform;
+    }
+
+    /** Новые настройки модели. На сервере вызывайте через {@link ru.despitechernobyl.mc.block.BlockLootContainer#applyTransform}: он ещё переключит способ рисования и разошлёт клиентам. */
+    public void setTransform(ObjectTransform newTransform) {
+        transform = newTransform == null ? ObjectTransform.IDENTITY : newTransform;
+        markDirty();
+    }
+
+    private static NBTTagCompound transformToNbt(ObjectTransform t) {
+        NBTTagCompound tag = new NBTTagCompound();
+        double[] v = t.toArray();
+        String[] names = {"sx", "sy", "sz", "yaw", "pitch", "roll", "ox", "oy", "oz"};
+        for (int i = 0; i < v.length; i++) {
+            tag.setFloat(names[i], (float) v[i]);
+        }
+        return tag;
+    }
+
+    private static ObjectTransform transformFromNbt(NBTTagCompound tag) {
+        String[] names = {"sx", "sy", "sz", "yaw", "pitch", "roll", "ox", "oy", "oz"};
+        double[] v = ObjectTransform.IDENTITY.toArray();
+        for (int i = 0; i < v.length; i++) {
+            if (tag.hasKey(names[i])) {
+                v[i] = tag.getFloat(names[i]);
+            }
+        }
+        return ObjectTransform.fromArray(v);
+    }
+
+    // --- Синхронизация с клиентами: только настройки модели (содержимое ящика клиентам не отправляется) ---
+
+    @Override
+    public NBTTagCompound getUpdateTag() {
+        NBTTagCompound tag = super.writeToNBT(new NBTTagCompound()); // только тип блока и координаты
+        tag.setTag("Xf", transformToNbt(transform));
+        return tag;
+    }
+
+    @Override
+    public SPacketUpdateTileEntity getUpdatePacket() {
+        return new SPacketUpdateTileEntity(pos, 0, getUpdateTag());
+    }
+
+    @Override
+    public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity packet) {
+        handleUpdateTag(packet.getNbtCompound());
+    }
+
+    @Override
+    public void handleUpdateTag(NBTTagCompound tag) {
+        transform = tag.hasKey("Xf") ? transformFromNbt(tag.getCompoundTag("Xf")) : ObjectTransform.IDENTITY;
+    }
+
+    /** Модель может торчать за пределы блока (увеличенная или сдвинутая): рисуем и в соседних блоках. */
+    @Override
+    public AxisAlignedBB getRenderBoundingBox() {
+        return new AxisAlignedBB(pos).grow(3.0);
+    }
+
     public ContainerType getContainerType() {
         return type;
     }
@@ -126,6 +194,7 @@ public class TileEntityLootContainer extends TileEntity {
             }
         }
         setType(loaded);
+        transform = compound.hasKey("Xf") ? transformFromNbt(compound.getCompoundTag("Xf")) : ObjectTransform.IDENTITY;
         nextRefillTick = compound.hasKey("NextRefill") ? compound.getLong("NextRefill") : RespawnClock.NEVER_FILLED;
         if (compound.hasKey("Grid")) {
             try {
@@ -153,6 +222,9 @@ public class TileEntityLootContainer extends TileEntity {
         compound.setString("DcType", type.getName());
         compound.setLong("NextRefill", nextRefillTick);
         compound.setByteArray("Grid", GridCodec.encode(grid));
+        if (!transform.isIdentity()) {
+            compound.setTag("Xf", transformToNbt(transform));
+        }
         return compound;
     }
 }

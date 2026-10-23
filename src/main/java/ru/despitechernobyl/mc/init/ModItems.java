@@ -47,6 +47,8 @@ public final class ModItems {
     public static final Item NESTAB_ANOM_PRIBOR = new ItemBase("nestab_anom_pribor", Rarity.UNCOMMON);
     public static final Item ANTIDOTE = new ItemBase("antidote", Rarity.UNCOMMON);
     public static final Item PSI_BLOCKER = new ItemBase("psi_blocker", Rarity.RARE);
+    /** Инструмент операторов и строителей: размер и поворот моделей (ящиков) в мире. */
+    public static final Item MODEL_EDITOR = new ru.despitechernobyl.mc.item.ItemModelEditor();
     // [new_item.py:fields]
 
     private static final Item[] ALL = {
@@ -57,6 +59,7 @@ public final class ModItems {
             NESTAB_ANOM_PRIBOR,
             ANTIDOTE,
             PSI_BLOCKER,
+            MODEL_EDITOR,
             // [new_item.py:all]
     };
 

@@ -34,6 +34,7 @@ public final class ModNetwork {
         CHANNEL.registerMessage(PacketPickupFeed.Handler.class, PacketPickupFeed.class, 13, Side.CLIENT);
         CHANNEL.registerMessage(PacketToxicDose.Handler.class, PacketToxicDose.class, 14, Side.CLIENT);
         CHANNEL.registerMessage(PacketPsiDose.Handler.class, PacketPsiDose.class, 15, Side.CLIENT);
+        CHANNEL.registerMessage(PacketModelEdit.Handler.class, PacketModelEdit.class, 16, Side.SERVER);
     }
 
     /** Отправляет игроку актуальное состояние его инвентаря. */

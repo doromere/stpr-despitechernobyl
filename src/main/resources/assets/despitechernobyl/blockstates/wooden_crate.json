@@ -24,6 +24,12 @@
         "y": 270
       }
     },
+    "edited": {
+      "false": {},
+      "true": {
+        "model": "despitechernobyl:empty"
+      }
+    },
     "inventory": [
       {}
     ]

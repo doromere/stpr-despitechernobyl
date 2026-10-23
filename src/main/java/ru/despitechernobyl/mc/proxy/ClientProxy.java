@@ -30,6 +30,11 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void openEditorGui(net.minecraft.util.math.BlockPos pos) {
+        net.minecraft.client.Minecraft.getMinecraft().displayGuiScreen(new ru.despitechernobyl.mc.client.editor.GuiModelEditor(pos));
+    }
+
+    @Override
     public String language() {
         return net.minecraft.client.Minecraft.getMinecraft().gameSettings.language;
     }
@@ -40,6 +45,8 @@ public class ClientProxy extends CommonProxy {
         // Клавиши регистрируются при загрузке мода, до чтения настроек управления игрока.
         CameraHandler.registerKeys();
         PdaHandler.init();
+        net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntitySpecialRenderer(ru.despitechernobyl.mc.tile.TileEntityLootContainer.class,
+                new ru.despitechernobyl.mc.client.editor.TesrLootContainer());
         InventoryScreenHandler.init();
         ru.despitechernobyl.mc.client.quickuse.QuickUseKey.init();
         ClientCommandHandler.instance.registerCommand(new CommandPda());

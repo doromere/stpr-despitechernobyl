@@ -30,6 +30,10 @@ public class CommonProxy {
     public void openZoneGui(net.minecraft.util.math.BlockPos pos) {
     }
 
+    /** Открыть редактор объекта (только клиент). */
+    public void openEditorGui(net.minecraft.util.math.BlockPos pos) {
+    }
+
     /** Язык игрока для названий из items.json: на сервере английский, на клиенте язык из настроек игры. */
     public String language() {
         return "en_us";
