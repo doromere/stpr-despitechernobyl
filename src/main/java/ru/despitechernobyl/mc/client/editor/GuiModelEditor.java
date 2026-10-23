@@ -63,7 +63,9 @@ public class GuiModelEditor extends GuiScreen implements GuiSlider.ISlider {
             GuiSlider s = new GuiSlider(i, gx, gy, col, 20, I18n.format("ui.despitechernobyl.editor." + KEYS[i]) + ": ", SUFFIX[i],
                     MIN[i], MAX[i], round(values[i], i), true, true, this);
             s.precision = i >= 3 && i < 6 ? 1 : 2; // углы с десятой долей градуса, размер и смещение с сотыми
+            updating = true; // updateSlider() вызывает обработчик: при создании окна он не должен ничего менять
             s.updateSlider();
+            updating = false;
             sliders[i] = s;
             buttonList.add(s);
         }
