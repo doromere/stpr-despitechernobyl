@@ -213,12 +213,49 @@ def write_blockstate(name):
     print("     blockstate:", path)
 
 
+def write_prop(name, bounds, title, title_en):
+    """Блок-декорация (BlockProp): blockstate с поворотом лицом к игроку, запись в props.json (квадратные границы) и названия в lang."""
+    import json
+    state = json.loads(BLOCKSTATE % {"n": name})
+    del state["variants"]["edited"]  # у декора нет «изменённого» вида: редактор для него будет следующим шагом
+    path = os.path.join(ASSETS, "blockstates", name + ".json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(state, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    props_path = os.path.join(ASSETS, "props.json")
+    data = {"props": []}
+    if os.path.exists(props_path):
+        data = json.load(open(props_path, encoding="utf-8"))
+    half = min(0.5, max(bounds[3] - bounds[0], bounds[5] - bounds[2]) / 2)  # квадратное основание, чтобы не ломаться при поворотах
+    top = min(max(bounds[4], 0.0625), 1.0)
+    entry = {"name": name, "bounds": [round(0.5 - half, 4), 0.0, round(0.5 - half, 4), round(0.5 + half, 4), round(top, 4), round(0.5 + half, 4)]}
+    data["props"] = [p for p in data.get("props", []) if p.get("name") != name] + [entry]
+    with open(props_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    en = title_en or name.replace("_", " ").title()
+    for fname, text in (("en_us.lang", en), ("ru_ru.lang", title or en)):
+        lang = os.path.join(ASSETS, "lang", fname)
+        key = "tile.%s.%s.name" % (MOD, name)
+        existing = open(lang, encoding="utf-8").read() if os.path.exists(lang) else ""
+        lines = [l for l in existing.splitlines() if not l.startswith(key + "=")]
+        lines.append("%s=%s" % (key, text))
+        with open(lang, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(lines) + "\n")
+    print("     блок-декорация записана: props.json, blockstate, lang. Название в игре: «%s»" % (title or en))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("glb")
     ap.add_argument("name")
     ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--max-texture", type=int, default=512)
+    ap.add_argument("--prop", action="store_true",
+                    help="сделать блок-декорацию без лута: blockstate, запись в props.json и названия в lang (одной командой, больше ничего править не надо)")
+    ap.add_argument("--title", default="", help="название блока по-русски (для --prop)")
+    ap.add_argument("--title-en", default="", help="название блока по-английски (для --prop)")
     ap.add_argument("--blockstate", action="store_true",
                     help="создать и blockstate для контейнера с лутом (поворот лицом к игроку и поддержка редактора объектов)")
     args = ap.parse_args()
@@ -336,6 +373,8 @@ def main():
 
     if args.blockstate:
         write_blockstate(args.name)
+    if args.prop:
+        write_prop(args.name, bounds, args.title, args.title_en)
     print("OK:", out_obj)
     print("    ", out_png, tex.size)
     print("     вершин %d, треугольников %d" % (len(pos), len(idx) // 3))
