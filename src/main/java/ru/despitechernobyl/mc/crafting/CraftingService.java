@@ -1,0 +1,266 @@
+package ru.despitechernobyl.mc.crafting;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.crafting.CraftJob;
+import ru.despitechernobyl.core.crafting.Crafting;
+import ru.despitechernobyl.core.crafting.Recipe;
+import ru.despitechernobyl.core.crafting.RecipeBook;
+import ru.despitechernobyl.core.crafting.RecipeCatalog;
+import ru.despitechernobyl.core.inventory.InventoryGrid;
+import ru.despitechernobyl.core.inventory.PlacedItem;
+import ru.despitechernobyl.core.inventory.PlayerInventory;
+import ru.despitechernobyl.mc.init.ModBlocks;
+import ru.despitechernobyl.mc.inventory.ModItemCatalog;
+import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
+import ru.despitechernobyl.mc.network.ModNetwork;
+import ru.despitechernobyl.mc.network.PacketWorkbenchState;
+
+/**
+ * Крафт на сервере: принимает запросы окна верстака, держит идущий крафт каждого игрока и выдаёт результат.
+ * Компоненты списываются в начале; крафт отменяется (компоненты возвращаются), если игрок отошёл от верстака, умер, вышел или отменил.
+ * Все проверки здесь, на сервере: окно только просит и показывает, что ему прислали.
+ */
+@Mod.EventBusSubscriber(modid = Reference.MOD_ID)
+public final class CraftingService {
+
+    /** Ответы окну (код в пакете состояния). */
+    public static final int NOTICE_NONE = 0;
+    public static final int NOTICE_MISSING = 1;
+    public static final int NOTICE_UNKNOWN = 2;
+    public static final int NOTICE_FAR = 3;
+    public static final int NOTICE_BUSY = 4;
+    public static final int NOTICE_DROPPED = 5;
+    public static final int NOTICE_LEARNED = 6;
+    public static final int NOTICE_CANCELLED = 7;
+
+    /** Дальше этого от верстака крафт отменяется (в блоках). */
+    private static final double MAX_DISTANCE = 8.0;
+    /** Дальше этого окно не может запросить крафт у верстака. */
+    private static final double MAX_START_DISTANCE = 6.5;
+
+    private static final class Session {
+        final Recipe recipe;
+        final CraftJob job;
+        final BlockPos station; // null: крафт без верстака
+
+        Session(Recipe recipe, BlockPos station) {
+            this.recipe = recipe;
+            this.job = new CraftJob(recipe);
+            this.station = station;
+        }
+    }
+
+    private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+
+    private CraftingService() {
+    }
+
+    private static RecipeCatalog catalog() {
+        return ModRecipeCatalog.get();
+    }
+
+    public static boolean isCrafting(EntityPlayerMP player) {
+        return SESSIONS.containsKey(player.getUniqueID());
+    }
+
+    /** Окно просит актуальное состояние (знания игрока и идущий крафт). */
+    public static void refresh(EntityPlayerMP player) {
+        sendState(player, NOTICE_NONE);
+    }
+
+    /** Начать крафт. {@code station}: блок верстака, у которого стоит игрок, или null для простого рецепта без верстака. */
+    public static void start(EntityPlayerMP player, String recipeId, BlockPos station) {
+        if (SESSIONS.containsKey(player.getUniqueID())) {
+            sendState(player, NOTICE_BUSY);
+            return;
+        }
+        Recipe recipe = catalog().get(recipeId);
+        RecipeBook book = PlayerRecipes.of(player);
+        PlayerInventory inv = PlayerInventoryHolder.of(player);
+        if (recipe == null || book == null || inv == null || !book.knows(recipe)) {
+            sendState(player, NOTICE_UNKNOWN);
+            return;
+        }
+        if (station != null) {
+            if (!nearWorkbench(player, station, MAX_START_DISTANCE)) {
+                sendState(player, NOTICE_FAR);
+                return;
+            }
+        } else if (!recipe.isSimple()) {
+            sendState(player, NOTICE_FAR); // рецепт требует верстака
+            return;
+        }
+        if (!Crafting.takeIngredients(inv.getGrid(), recipe)) {
+            sendState(player, NOTICE_MISSING);
+            return;
+        }
+        ModNetwork.syncInventory(player);
+        Session session = new Session(recipe, station);
+        SESSIONS.put(player.getUniqueID(), session);
+        if (session.job.advance(0.0)) { // мгновенный рецепт
+            finish(player, session);
+            return;
+        }
+        sendState(player, NOTICE_NONE);
+    }
+
+    /** Отменить идущий крафт: компоненты возвращаются. */
+    public static void cancel(EntityPlayerMP player, int notice) {
+        Session session = SESSIONS.remove(player.getUniqueID());
+        if (session == null) {
+            sendState(player, notice);
+            return;
+        }
+        PlayerInventory inv = PlayerInventoryHolder.of(player);
+        if (inv != null) {
+            // возвращаем компоненты: что не влезло, выбросится рядом
+            for (ru.despitechernobyl.core.crafting.Ingredient in : session.recipe.getIngredients()) {
+                int left = inv.getGrid().add(ModItemCatalog.get().get(in.getItemId()), in.getCount());
+                dropStack(player, in.getItemId(), left);
+            }
+            ModNetwork.syncInventory(player);
+        }
+        sendState(player, notice);
+    }
+
+    /** Изучить чертёж: расходуется один предмет-чертёж из рюкзака, рецепт навсегда в книге игрока. */
+    public static void learn(EntityPlayerMP player, String recipeId) {
+        Recipe recipe = catalog().get(recipeId);
+        RecipeBook book = PlayerRecipes.of(player);
+        PlayerInventory inv = PlayerInventoryHolder.of(player);
+        if (recipe == null || book == null || inv == null || recipe.isStarter() || book.knows(recipe)) {
+            sendState(player, NOTICE_UNKNOWN);
+            return;
+        }
+        if (!inv.consumeOne(recipe.getBlueprint())) {
+            sendState(player, NOTICE_MISSING);
+            return;
+        }
+        book.learn(recipe.getId());
+        ModNetwork.syncInventory(player);
+        sendState(player, NOTICE_LEARNED);
+    }
+
+    private static boolean nearWorkbench(EntityPlayerMP player, BlockPos pos, double distance) {
+        World world = player.world;
+        if (!world.isBlockLoaded(pos)) {
+            return false;
+        }
+        net.minecraft.block.Block block = world.getBlockState(pos).getBlock();
+        if (block != ModBlocks.WORKBENCH && block != ModBlocks.WORKBENCH_PART) {
+            return false;
+        }
+        return player.getDistanceSq(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= distance * distance;
+    }
+
+    private static void finish(EntityPlayerMP player, Session session) {
+        SESSIONS.remove(player.getUniqueID());
+        PlayerInventory inv = PlayerInventoryHolder.of(player);
+        int notice = NOTICE_NONE;
+        if (inv != null) {
+            int left = Crafting.deliver(inv.getGrid(), session.recipe, ModItemCatalog.get());
+            if (left > 0) {
+                dropStack(player, session.recipe.getResult().getItemId(), left);
+                notice = NOTICE_DROPPED;
+            }
+            ModNetwork.syncInventory(player);
+        }
+        sendState(player, notice);
+    }
+
+    /** Выбрасывает предмет у ног игрока (когда в рюкзаке нет места). */
+    private static void dropStack(EntityPlayerMP player, String itemId, int count) {
+        if (count < 1) {
+            return;
+        }
+        Item item = Item.REGISTRY.getObject(new ResourceLocation(itemId));
+        if (item == null) {
+            return;
+        }
+        ItemStack stack = new ItemStack(item, count);
+        EntityItem drop = player.dropItem(stack, false);
+        if (drop != null) {
+            drop.setPickupDelay(20);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof EntityPlayerMP)) {
+            return;
+        }
+        EntityPlayerMP player = (EntityPlayerMP) event.player;
+        Session session = SESSIONS.get(player.getUniqueID());
+        if (session == null) {
+            return;
+        }
+        if (player.isDead || player.getHealth() <= 0.0F) {
+            cancel(player, NOTICE_CANCELLED);
+            return;
+        }
+        if (session.station != null && !nearWorkbench(player, session.station, MAX_DISTANCE)) {
+            cancel(player, NOTICE_FAR);
+            return;
+        }
+        if (session.job.advance(1.0 / 20.0)) {
+            finish(player, session);
+        } else if (player.ticksExisted % 4 == 0) {
+            sendState(player, NOTICE_NONE);
+        }
+    }
+
+    /** Игрок вышел из игры во время крафта: возвращаем компоненты, чтобы они не пропали. */
+    @SubscribeEvent
+    public static void onLogout(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.player instanceof EntityPlayerMP && SESSIONS.containsKey(event.player.getUniqueID())) {
+            cancel((EntityPlayerMP) event.player, NOTICE_CANCELLED);
+        }
+    }
+
+    /** Рецепты не пропадают после смерти. */
+    @SubscribeEvent
+    public static void onClone(PlayerEvent.Clone event) {
+        PlayerRecipes from = PlayerRecipes.holder(event.getOriginal());
+        PlayerRecipes to = PlayerRecipes.holder(event.getEntityPlayer());
+        if (from != null && to != null) {
+            to.setBook(new RecipeBook(from.getBook().learnedIds()));
+        }
+    }
+
+    @SubscribeEvent
+    public static void attach(net.minecraftforge.event.AttachCapabilitiesEvent<Entity> event) {
+        if (event.getObject() instanceof EntityPlayer) {
+            event.addCapability(new ResourceLocation(Reference.MOD_ID, "player_recipes"), new PlayerRecipes());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogin(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.player instanceof EntityPlayerMP) {
+            sendState(((EntityPlayerMP) event.player), NOTICE_NONE);
+        }
+    }
+
+    private static void sendState(EntityPlayerMP player, int notice) {
+        RecipeBook book = PlayerRecipes.of(player);
+        Session session = SESSIONS.get(player.getUniqueID());
+        ModNetwork.CHANNEL.sendTo(new PacketWorkbenchState(book == null ? new java.util.ArrayList<String>() : new java.util.ArrayList<>(book.learnedIds()),
+                session == null ? "" : session.recipe.getId(), session == null ? 0.0F : (float) session.job.progress(), notice), player);
+    }
+}

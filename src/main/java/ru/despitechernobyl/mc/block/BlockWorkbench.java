@@ -17,11 +17,11 @@ import net.minecraft.util.Mirror;
 import net.minecraft.util.Rotation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
+import ru.despitechernobyl.DespiteChernobyl;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.mc.init.ModBlocks;
 import ru.despitechernobyl.mc.init.ModCreativeTab;
@@ -112,9 +112,8 @@ public class BlockWorkbench extends Block {
     @Override
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing facing,
                                     float hitX, float hitY, float hitZ) {
-        if (!world.isRemote && hand == EnumHand.MAIN_HAND) {
-            // окно крафта появится следующим шагом (docs/22-crafting-design.md)
-            player.sendStatusMessage(new TextComponentTranslation("msg.despitechernobyl.workbench.soon"), true);
+        if (world.isRemote && hand == EnumHand.MAIN_HAND) {
+            DespiteChernobyl.proxy.openWorkbenchGui(pos); // окно открывается на клиенте, все проверки потом делает сервер
         }
         return true;
     }

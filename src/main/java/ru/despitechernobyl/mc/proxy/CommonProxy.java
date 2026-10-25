@@ -25,11 +25,16 @@ public class CommonProxy {
                 new ResourceLocation(Reference.MOD_ID, "radiation_zone"));
         GameRegistry.registerTileEntity(ru.despitechernobyl.mc.anomaly.TileEntityAnomaly.class,
                 new ResourceLocation(Reference.MOD_ID, "anomaly_springboard"));
+        ru.despitechernobyl.mc.crafting.PlayerRecipes.register();
         ModNetwork.register();
     }
 
     /** Открыть окно настройки маркера зоны (только клиент). */
     public void openZoneGui(net.minecraft.util.math.BlockPos pos) {
+    }
+
+    /** Открыть окно верстака (только клиент): {@code station} это блок верстака, null для крафта без верстака. */
+    public void openWorkbenchGui(net.minecraft.util.math.BlockPos station) {
     }
 
     /** Открыть редактор объекта (только клиент). */

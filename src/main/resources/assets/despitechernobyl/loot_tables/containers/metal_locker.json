@@ -85,6 +85,31 @@
           "weight": 5
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:cloth",
+          "weight": 15
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:reagent",
+          "weight": 18
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:electronics",
+          "weight": 14
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:blueprint_medkit",
+          "weight": 4
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:blueprint_antidote",
+          "weight": 4
+        },
+        {
           "type": "empty",
           "weight": 15
         }

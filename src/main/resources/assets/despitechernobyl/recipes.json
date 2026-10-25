@@ -1,0 +1,52 @@
+{
+  "_comment": "Рецепты верстака. id: имя рецепта (латиница, цифры, _). ingredients: что тратится (item и count). result: что получается. seconds: сколько секунд идёт крафт. simple: true значит, что рецепт можно сделать и без верстака, из рюкзака (клавиша крафта); по умолчанию нужен верстак. blueprint: id предмета-чертежа (без despitechernobyl:), который открывает рецепт; без blueprint рецепт стартовый (известен всем). Числа и состав можно менять без пересборки кода.",
+  "recipes": [
+    {
+      "id": "bandage",
+      "ingredients": [ { "item": "despitechernobyl:cloth", "count": 2 } ],
+      "result": { "item": "despitechernobyl:bandage", "count": 2 },
+      "seconds": 2.0,
+      "simple": true
+    },
+    {
+      "id": "anti_rad",
+      "ingredients": [ { "item": "despitechernobyl:reagent", "count": 2 }, { "item": "despitechernobyl:cloth", "count": 1 } ],
+      "result": { "item": "despitechernobyl:anti_rad", "count": 1 },
+      "seconds": 4.0
+    },
+    {
+      "id": "gas_mask_filter",
+      "ingredients": [ { "item": "despitechernobyl:cloth", "count": 2 }, { "item": "despitechernobyl:reagent", "count": 1 }, { "item": "despitechernobyl:scrap_metal", "count": 1 } ],
+      "result": { "item": "despitechernobyl:gas_mask_filter", "count": 1 },
+      "seconds": 5.0
+    },
+    {
+      "id": "medkit",
+      "ingredients": [ { "item": "despitechernobyl:bandage", "count": 3 }, { "item": "despitechernobyl:reagent", "count": 1 } ],
+      "result": { "item": "despitechernobyl:medkit", "count": 1 },
+      "seconds": 6.0,
+      "blueprint": "despitechernobyl:blueprint_medkit"
+    },
+    {
+      "id": "antidote",
+      "ingredients": [ { "item": "despitechernobyl:reagent", "count": 3 }, { "item": "despitechernobyl:cloth", "count": 1 } ],
+      "result": { "item": "despitechernobyl:antidote", "count": 1 },
+      "seconds": 5.0,
+      "blueprint": "despitechernobyl:blueprint_antidote"
+    },
+    {
+      "id": "psi_blocker",
+      "ingredients": [ { "item": "despitechernobyl:reagent", "count": 2 }, { "item": "despitechernobyl:electronics", "count": 2 } ],
+      "result": { "item": "despitechernobyl:psi_blocker", "count": 1 },
+      "seconds": 8.0,
+      "blueprint": "despitechernobyl:blueprint_psi_blocker"
+    },
+    {
+      "id": "microchip",
+      "ingredients": [ { "item": "despitechernobyl:electronics", "count": 3 }, { "item": "despitechernobyl:scrap_metal", "count": 2 } ],
+      "result": { "item": "despitechernobyl:microchip", "count": 1 },
+      "seconds": 10.0,
+      "blueprint": "despitechernobyl:blueprint_microchip"
+    }
+  ]
+}

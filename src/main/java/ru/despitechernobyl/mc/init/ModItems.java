@@ -49,6 +49,13 @@ public final class ModItems {
     public static final Item PSI_BLOCKER = new ItemBase("psi_blocker", Rarity.RARE);
     /** Инструмент операторов и строителей: размер и поворот моделей (ящиков) в мире. */
     public static final Item MODEL_EDITOR = new ru.despitechernobyl.mc.item.ItemModelEditor();
+    public static final Item CLOTH = new ItemBase("cloth", Rarity.COMMON);
+    public static final Item REAGENT = new ItemBase("reagent", Rarity.UNCOMMON);
+    public static final Item ELECTRONICS = new ItemBase("electronics", Rarity.UNCOMMON);
+    public static final Item BLUEPRINT_MEDKIT = new ItemBase("blueprint_medkit", Rarity.RARE);
+    public static final Item BLUEPRINT_ANTIDOTE = new ItemBase("blueprint_antidote", Rarity.RARE);
+    public static final Item BLUEPRINT_PSI_BLOCKER = new ItemBase("blueprint_psi_blocker", Rarity.EPIC);
+    public static final Item BLUEPRINT_MICROCHIP = new ItemBase("blueprint_microchip", Rarity.EPIC);
     // [new_item.py:fields]
 
     private static final Item[] ALL = {
@@ -60,6 +67,13 @@ public final class ModItems {
             ANTIDOTE,
             PSI_BLOCKER,
             MODEL_EDITOR,
+            CLOTH,
+            REAGENT,
+            ELECTRONICS,
+            BLUEPRINT_MEDKIT,
+            BLUEPRINT_ANTIDOTE,
+            BLUEPRINT_PSI_BLOCKER,
+            BLUEPRINT_MICROCHIP,
             // [new_item.py:all]
     };
 

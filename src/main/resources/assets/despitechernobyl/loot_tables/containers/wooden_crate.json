@@ -75,6 +75,21 @@
           "weight": 3
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:cloth",
+          "weight": 25
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:reagent",
+          "weight": 10
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:electronics",
+          "weight": 4
+        },
+        {
           "type": "empty",
           "weight": 20
         }

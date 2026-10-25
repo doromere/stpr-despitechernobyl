@@ -234,6 +234,83 @@
       "descEn": "Blocker injector. Lowers the accumulated psi radiation dose and restores sanity.",
       "psiCure": 30.0,
       "useSeconds": 2.0
+    },
+    {
+      "id": "despitechernobyl:cloth",
+      "nameRu": "Ткань",
+      "nameEn": "Cloth",
+      "width": 1,
+      "height": 1,
+      "maxStack": 16,
+      "weight": 0.1,
+      "descRu": "Чистая ткань и обрезки. Идёт на бинты и фильтры.",
+      "descEn": "Clean cloth and scraps. Used for bandages and filters."
+    },
+    {
+      "id": "despitechernobyl:reagent",
+      "nameRu": "Реагент",
+      "nameEn": "Reagent",
+      "width": 1,
+      "height": 1,
+      "maxStack": 8,
+      "weight": 0.15,
+      "descRu": "Пузырёк с химическим реагентом. Основа лекарств и противоядий.",
+      "descEn": "A vial of chemical reagent. The base of medicines and antidotes."
+    },
+    {
+      "id": "despitechernobyl:electronics",
+      "nameRu": "Электроника",
+      "nameEn": "Electronics",
+      "width": 1,
+      "height": 1,
+      "maxStack": 8,
+      "weight": 0.2,
+      "descRu": "Платы, провода и детали приборов.",
+      "descEn": "Boards, wires and instrument parts."
+    },
+    {
+      "id": "despitechernobyl:blueprint_medkit",
+      "nameRu": "Чертёж: аптечка",
+      "nameEn": "Blueprint: Medkit",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.05,
+      "descRu": "Схема сборки аптечки. Изучается на верстаке, при изучении чертёж расходуется.",
+      "descEn": "A medkit assembly diagram. Learned at the workbench; the blueprint is used up."
+    },
+    {
+      "id": "despitechernobyl:blueprint_antidote",
+      "nameRu": "Чертёж: антидот",
+      "nameEn": "Blueprint: Antidote",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.05,
+      "descRu": "Схема приготовления антидота. Изучается на верстаке, при изучении чертёж расходуется.",
+      "descEn": "An antidote recipe diagram. Learned at the workbench; the blueprint is used up."
+    },
+    {
+      "id": "despitechernobyl:blueprint_psi_blocker",
+      "nameRu": "Чертёж: пси-блокатор",
+      "nameEn": "Blueprint: Psi blocker",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.05,
+      "descRu": "Схема сборки пси-блокатора. Изучается на верстаке, при изучении чертёж расходуется.",
+      "descEn": "A psi blocker assembly diagram. Learned at the workbench; the blueprint is used up."
+    },
+    {
+      "id": "despitechernobyl:blueprint_microchip",
+      "nameRu": "Чертёж: микросхема",
+      "nameEn": "Blueprint: Microchip",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.05,
+      "descRu": "Схема сборки микросхемы. Изучается на верстаке, при изучении чертёж расходуется.",
+      "descEn": "A microchip assembly diagram. Learned at the workbench; the blueprint is used up."
     }
   ]
 }
