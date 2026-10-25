@@ -241,6 +241,31 @@
           "weight": 4
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:upgrade_kit_armor_light",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:upgrade_kit_armor_medium",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:upgrade_kit_armor_heavy",
+          "weight": 1
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:mod_impregnation_1",
+          "weight": 3
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:mod_polymer_plating",
+          "weight": 2
+        },
+        {
           "type": "empty",
           "weight": 15
         }

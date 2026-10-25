@@ -15,7 +15,7 @@ import java.util.Map;
  */
 public final class InventoryCodec {
 
-    private static final int VERSION = 2; // 2: состояние в процентах у предметов сетки и надетых; версия 1 читается как 100%
+    private static final int VERSION = 3; // 2: состояние в процентах; 3: ступень улучшения и модификации; старые версии читаются как 100% без улучшений
     private static final int MAX_STACKS = 4096;
 
     private InventoryCodec() {
@@ -56,7 +56,7 @@ public final class InventoryCodec {
                 out.writeByte(item.getX());
                 out.writeByte(item.getY());
                 out.writeBoolean(item.isRotated());
-                out.writeFloat(item.getCondition());
+                StateCodec.write(out, item.getState());
             }
             int equipped = 0;
             for (SlotKind kind : SlotKind.values()) {
@@ -74,7 +74,7 @@ public final class InventoryCodec {
                         out.writeUTF(kind.name());
                         out.writeByte(i);
                         out.writeUTF(spec.getId());
-                        out.writeFloat(inv.getLoadout().getCondition(kind, i));
+                        StateCodec.write(out, inv.getLoadout().getState(kind, i));
                     }
                 }
             }
@@ -107,17 +107,17 @@ public final class InventoryCodec {
                 int x = in.readUnsignedByte();
                 int y = in.readUnsignedByte();
                 boolean rotated = in.readBoolean();
-                float condition = version >= 2 ? in.readFloat() : Condition.MAX;
+                ItemState state = StateCodec.read(in, version);
                 ItemSpec spec = catalog.get(id);
                 if (count < 1) {
                     continue;
                 }
                 // Точное прежнее место, если стопка помещается; иначе обычное авторазмещение.
                 int remaining;
-                if (count <= spec.getMaxStack() && inv.getGrid().place(spec, count, x, y, rotated, condition)) {
+                if (count <= spec.getMaxStack() && inv.getGrid().place(spec, count, x, y, rotated, state)) {
                     remaining = 0;
                 } else {
-                    remaining = inv.getGrid().add(spec, count, condition);
+                    remaining = inv.getGrid().add(spec, count, state);
                 }
                 if (remaining > 0) {
                     lost.merge(id, remaining, Integer::sum);
@@ -131,11 +131,11 @@ public final class InventoryCodec {
                 SlotKind kind = SlotKind.valueOf(in.readUTF());
                 int index = in.readUnsignedByte();
                 String id = in.readUTF();
-                float condition = version >= 2 ? in.readFloat() : Condition.MAX;
+                ItemState state = StateCodec.read(in, version);
                 ItemSpec spec = catalog.get(id);
-                if (!inv.getLoadout().equip(spec, kind, index, condition)) {
+                if (!inv.getLoadout().equip(spec, kind, index, state)) {
                     // Каталог изменился (предмет больше не подходит слоту): возвращаем в сетку, а если нет места, считаем потерянным.
-                    if (inv.getGrid().add(spec, 1, condition) > 0) {
+                    if (inv.getGrid().add(spec, 1, state) > 0) {
                         lost.merge(id, 1, Integer::sum);
                     }
                 }

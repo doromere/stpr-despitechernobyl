@@ -78,7 +78,7 @@ public class TileEntityLootContainer extends TileEntity {
             if (stack.isEmpty() || stack.getItem().getRegistryName() == null) {
                 continue;
             }
-            grid.add(ModItemCatalog.get().get(stack.getItem().getRegistryName().toString()), stack.getCount(), ItemCondition.read(stack));
+            grid.add(ModItemCatalog.get().get(stack.getItem().getRegistryName().toString()), stack.getCount(), ItemCondition.readState(stack));
         }
     }
 

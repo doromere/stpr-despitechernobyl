@@ -3,6 +3,7 @@ package ru.despitechernobyl.core.inventory;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import ru.despitechernobyl.core.upgrade.ArmorStats;
 
 /**
  * Инвентарь-сетка: предмет занимает прямоугольник клеток (ширина × высота), стопки одинаковых предметов объединяются.
@@ -75,13 +76,18 @@ public final class InventoryGrid {
 
     /** То же с состоянием в процентах (у предметов без износа оно игнорируется). */
     public boolean place(ItemSpec spec, int count, int x, int y, boolean rotated, float condition) {
+        return place(spec, count, x, y, rotated, ItemState.of(condition));
+    }
+
+    /** То же с полным состоянием (износ, ступень, модификации). */
+    public boolean place(ItemSpec spec, int count, int x, int y, boolean rotated, ItemState state) {
         if (spec == null || count < 1 || count > spec.getMaxStack() || !rotationValid(spec, rotated)) {
             return false;
         }
         if (!canPlace(spec, x, y, rotated)) {
             return false;
         }
-        insert(new PlacedItem(spec, count, x, y, rotated, condition));
+        insert(new PlacedItem(spec, count, x, y, rotated, state));
         return true;
     }
 
@@ -116,6 +122,11 @@ public final class InventoryGrid {
      * (предметы с износом одиночные, поэтому на деле каждый занимает своё место).
      */
     public int add(ItemSpec spec, int count, float condition) {
+        return add(spec, count, ItemState.of(condition));
+    }
+
+    /** То же с полным состоянием предмета. */
+    public int add(ItemSpec spec, int count, ItemState state) {
         if (spec == null || count < 1) {
             return Math.max(count, 0);
         }
@@ -124,7 +135,7 @@ public final class InventoryGrid {
             if (left == 0) {
                 break;
             }
-            if (sameItem(item, spec, condition) && item.getCount() < spec.getMaxStack()) {
+            if (sameItem(item, spec, state) && item.getCount() < spec.getMaxStack()) {
                 int add = Math.min(left, spec.getMaxStack() - item.getCount());
                 replace(item, item.withCount(item.getCount() + add));
                 left -= add;
@@ -136,7 +147,7 @@ public final class InventoryGrid {
                 break;
             }
             int put = Math.min(left, spec.getMaxStack());
-            insert(new PlacedItem(spec, put, p.x, p.y, p.rotated, condition));
+            insert(new PlacedItem(spec, put, p.x, p.y, p.rotated, state));
             left -= put;
         }
         return left;
@@ -169,7 +180,7 @@ public final class InventoryGrid {
         }
         PlacedItem target = cells[toX][toY];
         if (target != null && target != item) {
-            if (sameItem(target, item.getSpec(), item.getCondition()) && target.getCount() < item.getSpec().getMaxStack()) {
+            if (sameItem(target, item.getSpec(), item.getState()) && target.getCount() < item.getSpec().getMaxStack()) {
                 int room = item.getSpec().getMaxStack() - target.getCount();
                 int moved = Math.min(room, item.getCount());
                 replace(target, target.withCount(target.getCount() + moved));
@@ -207,7 +218,7 @@ public final class InventoryGrid {
             return MoveResult.BLOCKED;
         }
         if (target != null) {
-            if (!sameItem(target, item.getSpec(), item.getCondition()) || target.getCount() >= item.getSpec().getMaxStack()) {
+            if (!sameItem(target, item.getSpec(), item.getState()) || target.getCount() >= item.getSpec().getMaxStack()) {
                 return MoveResult.BLOCKED;
             }
             int moved = Math.min(count, item.getSpec().getMaxStack() - target.getCount());
@@ -219,7 +230,7 @@ public final class InventoryGrid {
             return MoveResult.BLOCKED;
         }
         replace(item, item.withCount(item.getCount() - count));
-        insert(new PlacedItem(item.getSpec(), count, toX, toY, rotated, item.getCondition()));
+        insert(new PlacedItem(item.getSpec(), count, toX, toY, rotated, item.getState()));
         return MoveResult.MOVED;
     }
 
@@ -256,7 +267,17 @@ public final class InventoryGrid {
         if (item == null || !item.getSpec().isDurable()) {
             return false;
         }
-        replace(item, item.withCondition(condition));
+        replace(item, item.withState(item.getState().withCondition(condition)));
+        return true;
+    }
+
+    /** Заменяет состояние предмета в клетке (x, y) целиком (износ, ступень, модификации). false, если там пусто. */
+    public boolean setState(int x, int y, ItemState state) {
+        PlacedItem item = itemAt(x, y);
+        if (item == null) {
+            return false;
+        }
+        replace(item, item.withState(state));
         return true;
     }
 
@@ -264,7 +285,7 @@ public final class InventoryGrid {
     public double totalWeight() {
         double sum = 0.0;
         for (PlacedItem item : items) {
-            sum += item.getSpec().getWeight() * item.getCount();
+            sum += item.getSpec().getWeight() * item.getCount() * ArmorStats.weightFactor(item.getSpec(), item.getState());
         }
         return sum;
     }
@@ -294,9 +315,8 @@ public final class InventoryGrid {
         return x >= 0 && y >= 0 && x < width && y < height;
     }
 
-    private static boolean sameItem(PlacedItem item, ItemSpec spec, float condition) {
-        float wanted = spec.isDurable() ? Condition.clamp(condition) : Condition.MAX;
-        return item.getSpec().getId().equals(spec.getId()) && Float.compare(item.getCondition(), wanted) == 0;
+    private static boolean sameItem(PlacedItem item, ItemSpec spec, ItemState state) {
+        return item.getSpec().getId().equals(spec.getId()) && item.getState().equals(state.normalizedFor(spec));
     }
 
     private boolean canPlaceIgnoring(ItemSpec spec, int x, int y, boolean rotated, PlacedItem ignore) {

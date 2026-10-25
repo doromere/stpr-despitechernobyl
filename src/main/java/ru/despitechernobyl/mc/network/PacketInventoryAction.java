@@ -74,7 +74,7 @@ public class PacketInventoryAction implements IMessage {
                 return; // пусто или такого предмета нет в игре: стопка остаётся в сетке
             }
             PlacedItem taken = inv.takeStack(action.getCellX(), action.getCellY(), action.getDropCount());
-            player.dropItem(ItemCondition.write(new ItemStack(item, taken.getCount()), taken.getCondition()), false, true);
+            player.dropItem(ItemCondition.writeState(new ItemStack(item, taken.getCount()), taken.getState()), false, true);
         }
     }
 }

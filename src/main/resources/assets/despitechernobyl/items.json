@@ -1,5 +1,5 @@
 {
-  "_comment": "descRu и descEn: описание в подсказке (по желанию, можно писать несколько предложений; перенос строки \\n). nameRu и nameEn: названия предмета для русского и остальных языков (если не указаны, берётся строка из lang-файла). Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение, toxicCure: то же для отравления химией (антидот), psiCure: то же для пси-излучения (пси-блокатор), heal: сколько здоровья восстанавливает (20 это всё здоровье, 2 одно сердечко), foodHunger и foodSaturation: сытость (всего 20) и насыщение (применяются клавишей C (лечение) и в круговом меню (зажать C)), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости. durable: есть ли у предмета состояние в процентах (по умолчанию броня и оружие). repairClass: у брони и оружия какой ремнабор нужен (armor_light, armor_medium, armor_heavy, pistol, smg, mg, rifle), у ремнабора какой класс он чинит; repairUses: сколько использований в ремнаборе (одно возвращает 100/использований процентов), repairSeconds: сколько секунд длится одно использование.",
+  "_comment": "descRu и descEn: описание в подсказке (по желанию, можно писать несколько предложений; перенос строки \\n). nameRu и nameEn: названия предмета для русского и остальных языков (если не указаны, берётся строка из lang-файла). Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение, toxicCure: то же для отравления химией (антидот), psiCure: то же для пси-излучения (пси-блокатор), heal: сколько здоровья восстанавливает (20 это всё здоровье, 2 одно сердечко), foodHunger и foodSaturation: сытость (всего 20) и насыщение (применяются клавишей C (лечение) и в круговом меню (зажать C)), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости. durable: есть ли у предмета состояние в процентах (по умолчанию броня и оружие). repairClass: у брони и оружия какой ремнабор нужен (armor_light, armor_medium, armor_heavy, pistol, smg, mg, rifle), у ремнабора какой класс он чинит; repairUses: сколько использований в ремнаборе (одно возвращает 100/использований процентов), repairSeconds: сколько секунд длится одно использование. bulletResist: базовая пулестойкость брони в процентах (насколько режется урон от пуль и снарядов), улучшения и модификации задаются в upgrades.json.",
   "items": [
     {
       "id": "despitechernobyl:bandage",
@@ -85,6 +85,7 @@
     },
     {
       "id": "despitechernobyl:suit_stalker",
+      "bulletResist": 8,
       "repairClass": "armor_light",
       "width": 3,
       "height": 3,
@@ -101,6 +102,7 @@
     },
     {
       "id": "despitechernobyl:suit_hazmat",
+      "bulletResist": 12,
       "repairClass": "armor_heavy",
       "width": 4,
       "height": 4,
@@ -543,6 +545,116 @@
       "weight": 0.4,
       "descRu": "Стальной шомпол для чистки ствола. Для ремнаборов оружия.",
       "descEn": "Steel cleaning rod for the barrel. For weapon repair kits."
+    },
+    {
+      "id": "despitechernobyl:upgrade_kit_armor_light",
+      "nameRu": "Набор улучшения лёгких костюмов",
+      "nameEn": "Upgrade kit: light suits",
+      "width": 2,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.8,
+      "descRu": "Инструменты и фурнитура для улучшения лёгких костюмов. Тратится на каждую попытку.",
+      "descEn": "Tools and fittings for upgrading light suits. Used up on every attempt."
+    },
+    {
+      "id": "despitechernobyl:upgrade_kit_armor_medium",
+      "nameRu": "Набор улучшения средних костюмов",
+      "nameEn": "Upgrade kit: medium suits",
+      "width": 2,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.8,
+      "descRu": "Инструменты и фурнитура для улучшения средних костюмов. Тратится на каждую попытку.",
+      "descEn": "Tools and fittings for upgrading medium suits. Used up on every attempt."
+    },
+    {
+      "id": "despitechernobyl:upgrade_kit_armor_heavy",
+      "nameRu": "Набор улучшения тяжёлых костюмов",
+      "nameEn": "Upgrade kit: heavy suits",
+      "width": 2,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.8,
+      "descRu": "Инструменты и фурнитура для улучшения тяжёлых костюмов. Тратится на каждую попытку.",
+      "descEn": "Tools and fittings for upgrading heavy suits. Used up on every attempt."
+    },
+    {
+      "id": "despitechernobyl:mod_ceramic_panels",
+      "nameRu": "Керамические бронепанели",
+      "nameEn": "Ceramic armor panels",
+      "width": 2,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 1.5,
+      "descRu": "Модификация: керамические пластины в карманы костюма. Хорошо держат пули, но добавляют вес.",
+      "descEn": "Modification: ceramic plates for the suit pockets. They stop bullets well but add weight."
+    },
+    {
+      "id": "despitechernobyl:mod_impregnation_1",
+      "nameRu": "Пропитка составом I",
+      "nameEn": "Impregnation I",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.3,
+      "descRu": "Модификация: защитная пропитка ткани от радиации. На костюм ставится одна пропитка.",
+      "descEn": "Modification: protective fabric impregnation against radiation. One impregnation per suit."
+    },
+    {
+      "id": "despitechernobyl:mod_impregnation_2",
+      "nameRu": "Пропитка составом II",
+      "nameEn": "Impregnation II",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.3,
+      "descRu": "Модификация: усиленная пропитка ткани от радиации. На костюм ставится одна пропитка.",
+      "descEn": "Modification: improved impregnation against radiation. One impregnation per suit."
+    },
+    {
+      "id": "despitechernobyl:mod_thermal_inserts",
+      "nameRu": "Термозащитные вставки",
+      "nameEn": "Thermal protection inserts",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.5,
+      "descRu": "Модификация: теплоотражающие вставки против жара и огня.",
+      "descEn": "Modification: heat-reflecting inserts against heat and fire."
+    },
+    {
+      "id": "despitechernobyl:mod_psi_shield",
+      "nameRu": "Пси-экранирование",
+      "nameEn": "Psi shielding",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.4,
+      "descRu": "Модификация: экранирующий слой против пси-излучения.",
+      "descEn": "Modification: a shielding layer against psi radiation."
+    },
+    {
+      "id": "despitechernobyl:mod_polymer_plating",
+      "nameRu": "Полимерные материалы",
+      "nameEn": "Polymer materials",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.3,
+      "descRu": "Модификация: лёгкие полимеры вместо тяжёлых деталей. Костюм становится легче.",
+      "descEn": "Modification: light polymers instead of heavy parts. The suit gets lighter."
+    },
+    {
+      "id": "despitechernobyl:mod_clotting_system",
+      "nameRu": "Система стимуляции свёртывания крови",
+      "nameEn": "Blood clotting stimulation system",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.4,
+      "descRu": "Модификация: встроенный инъектор. Медленно восстанавливает здоровье, пока костюм цел.",
+      "descEn": "Modification: a built-in injector. Slowly restores health while the suit is intact."
     }
   ]
 }

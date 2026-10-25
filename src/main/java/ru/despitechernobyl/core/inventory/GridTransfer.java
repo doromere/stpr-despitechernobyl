@@ -34,7 +34,7 @@ public final class GridTransfer {
         ItemSpec spec = item.getSpec();
         int want = count < 1 || count > item.getCount() ? item.getCount() : count;
         if (toX == AUTO || toY == AUTO) {
-            int left = to.add(spec, want, item.getCondition());
+            int left = to.add(spec, want, item.getState());
             int moved = want - left;
             if (moved == 0) {
                 return MoveResult.BLOCKED;
@@ -47,13 +47,13 @@ public final class GridTransfer {
         }
         PlacedItem target = to.itemAt(toX, toY);
         if (target != null) {
-            if (!target.getSpec().getId().equals(spec.getId()) || Float.compare(target.getCondition(), item.getCondition()) != 0
+            if (!target.getSpec().getId().equals(spec.getId()) || !target.getState().equals(item.getState())
                     || target.getCount() >= spec.getMaxStack()) {
                 return MoveResult.BLOCKED;
             }
             int moved = Math.min(spec.getMaxStack() - target.getCount(), want);
             // доливаем через add: он сам найдёт неполную стопку этого предмета
-            int left = to.add(spec, moved, item.getCondition());
+            int left = to.add(spec, moved, item.getState());
             moved -= left;
             if (moved == 0) {
                 return MoveResult.BLOCKED;
@@ -61,7 +61,7 @@ public final class GridTransfer {
             from.remove(item.getX(), item.getY(), moved);
             return moved == item.getCount() ? MoveResult.MERGED : MoveResult.PARTIAL;
         }
-        if (!to.place(spec, want, toX, toY, rotated, item.getCondition())) {
+        if (!to.place(spec, want, toX, toY, rotated, item.getState())) {
             return MoveResult.BLOCKED;
         }
         from.remove(item.getX(), item.getY(), want);

@@ -98,7 +98,7 @@ public final class InventoryEvents {
             return;
         }
         int count = stack.getCount();
-        int left = inv.getGrid().add(ModItemCatalog.get().get(id), count, ItemCondition.read(stack));
+        int left = inv.getGrid().add(ModItemCatalog.get().get(id), count, ItemCondition.readState(stack));
         int added = count - left;
         if (added <= 0) {
             // предмет лежит рядом и подбирается каждый тик: сообщение «Нет места» не чаще раза в секунду

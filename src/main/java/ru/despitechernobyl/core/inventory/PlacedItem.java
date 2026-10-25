@@ -11,14 +11,18 @@ public final class PlacedItem {
     private final int x;
     private final int y;
     private final boolean rotated;
-    private final float condition; // состояние в процентах; у предметов без износа всегда 100
+    private final ItemState state; // износ, ступень улучшения и модификации; у предметов без них значения по умолчанию
 
     PlacedItem(ItemSpec spec, int count, int x, int y, boolean rotated) {
         this(spec, count, x, y, rotated, Condition.MAX);
     }
 
     PlacedItem(ItemSpec spec, int count, int x, int y, boolean rotated, float condition) {
-        this.condition = spec.isDurable() ? Condition.clamp(condition) : Condition.MAX;
+        this(spec, count, x, y, rotated, ItemState.of(condition));
+    }
+
+    PlacedItem(ItemSpec spec, int count, int x, int y, boolean rotated, ItemState state) {
+        this.state = state.normalizedFor(spec);
         this.spec = spec;
         this.count = count;
         this.x = x;
@@ -48,7 +52,17 @@ public final class PlacedItem {
 
     /** Состояние в процентах (100 новый, 0 сломан). У предметов без износа всегда 100. */
     public float getCondition() {
-        return condition;
+        return state.getCondition();
+    }
+
+    /** Ступень улучшения (0 без улучшений). */
+    public int getGrade() {
+        return state.getGrade();
+    }
+
+    /** Полное состояние: износ, ступень, модификации. */
+    public ItemState getState() {
+        return state;
     }
 
     /** Ширина в клетках с учётом поворота. */
@@ -66,14 +80,14 @@ public final class PlacedItem {
     }
 
     PlacedItem withCount(int newCount) {
-        return new PlacedItem(spec, newCount, x, y, rotated, condition);
+        return new PlacedItem(spec, newCount, x, y, rotated, state);
     }
 
-    PlacedItem withCondition(float newCondition) {
-        return new PlacedItem(spec, count, x, y, rotated, newCondition);
+    PlacedItem withState(ItemState newState) {
+        return new PlacedItem(spec, count, x, y, rotated, newState);
     }
 
     PlacedItem movedTo(int newX, int newY, boolean newRotated) {
-        return new PlacedItem(spec, count, newX, newY, newRotated, condition);
+        return new PlacedItem(spec, count, newX, newY, newRotated, state);
     }
 }

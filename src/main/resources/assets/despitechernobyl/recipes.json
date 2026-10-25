@@ -89,6 +89,66 @@
       "ingredients": [ { "item": "despitechernobyl:degreaser", "count": 1 }, { "item": "despitechernobyl:grease", "count": 2 }, { "item": "despitechernobyl:cleaning_tips", "count": 1 }, { "item": "despitechernobyl:cleaning_rod", "count": 1 } ],
       "result": { "item": "despitechernobyl:repair_kit_mg", "count": 1 },
       "seconds": 8.0
+    },
+    {
+      "id": "upgrade_kit_armor_light",
+      "ingredients": [ { "item": "despitechernobyl:sewing_kit", "count": 1 }, { "item": "despitechernobyl:scrap_metal", "count": 2 }, { "item": "despitechernobyl:textile_glue", "count": 1 } ],
+      "result": { "item": "despitechernobyl:upgrade_kit_armor_light", "count": 1 },
+      "seconds": 6.0
+    },
+    {
+      "id": "upgrade_kit_armor_medium",
+      "ingredients": [ { "item": "despitechernobyl:sewing_kit", "count": 1 }, { "item": "despitechernobyl:scrap_metal", "count": 2 }, { "item": "despitechernobyl:polyurethane_glue", "count": 1 }, { "item": "despitechernobyl:electronics", "count": 1 } ],
+      "result": { "item": "despitechernobyl:upgrade_kit_armor_medium", "count": 1 },
+      "seconds": 8.0
+    },
+    {
+      "id": "upgrade_kit_armor_heavy",
+      "ingredients": [ { "item": "despitechernobyl:sewing_kit", "count": 1 }, { "item": "despitechernobyl:scrap_metal", "count": 3 }, { "item": "despitechernobyl:dismacol_glue", "count": 1 }, { "item": "despitechernobyl:electronics", "count": 2 } ],
+      "result": { "item": "despitechernobyl:upgrade_kit_armor_heavy", "count": 1 },
+      "seconds": 10.0
+    },
+    {
+      "id": "mod_ceramic_panels",
+      "ingredients": [ { "item": "despitechernobyl:scrap_metal", "count": 3 }, { "item": "despitechernobyl:synthetic_fabric", "count": 1 }, { "item": "despitechernobyl:dismacol_glue", "count": 1 } ],
+      "result": { "item": "despitechernobyl:mod_ceramic_panels", "count": 1 },
+      "seconds": 10.0
+    },
+    {
+      "id": "mod_impregnation_1",
+      "ingredients": [ { "item": "despitechernobyl:reagent", "count": 2 }, { "item": "despitechernobyl:cloth", "count": 1 } ],
+      "result": { "item": "despitechernobyl:mod_impregnation_1", "count": 1 },
+      "seconds": 6.0
+    },
+    {
+      "id": "mod_impregnation_2",
+      "ingredients": [ { "item": "despitechernobyl:reagent", "count": 4 }, { "item": "despitechernobyl:cloth", "count": 1 }, { "item": "despitechernobyl:synthetic_fabric", "count": 1 } ],
+      "result": { "item": "despitechernobyl:mod_impregnation_2", "count": 1 },
+      "seconds": 8.0
+    },
+    {
+      "id": "mod_thermal_inserts",
+      "ingredients": [ { "item": "despitechernobyl:reinforced_fabric", "count": 2 }, { "item": "despitechernobyl:scrap_metal", "count": 2 }, { "item": "despitechernobyl:polyurethane_glue", "count": 1 } ],
+      "result": { "item": "despitechernobyl:mod_thermal_inserts", "count": 1 },
+      "seconds": 8.0
+    },
+    {
+      "id": "mod_psi_shield",
+      "ingredients": [ { "item": "despitechernobyl:electronics", "count": 2 }, { "item": "despitechernobyl:reagent", "count": 2 }, { "item": "despitechernobyl:reinforced_fabric", "count": 1 } ],
+      "result": { "item": "despitechernobyl:mod_psi_shield", "count": 1 },
+      "seconds": 10.0
+    },
+    {
+      "id": "mod_polymer_plating",
+      "ingredients": [ { "item": "despitechernobyl:synthetic_fabric", "count": 2 }, { "item": "despitechernobyl:polyurethane_glue", "count": 1 } ],
+      "result": { "item": "despitechernobyl:mod_polymer_plating", "count": 1 },
+      "seconds": 8.0
+    },
+    {
+      "id": "mod_clotting_system",
+      "ingredients": [ { "item": "despitechernobyl:reagent", "count": 3 }, { "item": "despitechernobyl:electronics", "count": 1 }, { "item": "despitechernobyl:bandage", "count": 2 } ],
+      "result": { "item": "despitechernobyl:mod_clotting_system", "count": 1 },
+      "seconds": 10.0
     }
   ]
 }

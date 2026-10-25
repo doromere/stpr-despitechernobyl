@@ -87,6 +87,9 @@ public final class ModItemCatalog {
                                 ? spec.withRepairKit(o.get("repairClass").getAsString(), uses, o.has("repairSeconds") ? o.get("repairSeconds").getAsDouble() : 4.0)
                                 : spec.withRepairClass(o.get("repairClass").getAsString());
                     }
+                    if (o.has("bulletResist")) {
+                        spec = spec.withBulletResist(o.get("bulletResist").getAsDouble());
+                    }
                     if (o.has("durable")) {
                         spec = spec.withDurable(o.get("durable").getAsBoolean());
                     }

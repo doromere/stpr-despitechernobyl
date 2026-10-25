@@ -270,6 +270,56 @@
           "weight": 7
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:upgrade_kit_armor_light",
+          "weight": 3
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:upgrade_kit_armor_medium",
+          "weight": 3
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:upgrade_kit_armor_heavy",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:mod_ceramic_panels",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:mod_impregnation_1",
+          "weight": 3
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:mod_impregnation_2",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:mod_thermal_inserts",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:mod_psi_shield",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:mod_polymer_plating",
+          "weight": 3
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:mod_clotting_system",
+          "weight": 2
+        },
+        {
           "type": "empty",
           "weight": 10
         }

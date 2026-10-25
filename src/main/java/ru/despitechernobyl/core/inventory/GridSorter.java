@@ -22,10 +22,10 @@ public final class GridSorter {
         // группы «предмет + состояние»: предметы с разным износом в одну стопку не собираются
         Map<String, Group> groups = new LinkedHashMap<>();
         for (PlacedItem item : grid.items()) {
-            String key = item.getSpec().getId() + "|" + item.getCondition();
+            String key = item.getSpec().getId() + "|" + item.getState();
             Group g = groups.get(key);
             if (g == null) {
-                g = new Group(item.getSpec(), item.getCondition());
+                g = new Group(item.getSpec(), item.getState());
                 groups.put(key, g);
             }
             g.total += item.getCount();
@@ -41,12 +41,12 @@ public final class GridSorter {
                     return byArea;
                 }
                 int byId = sa.getId().compareTo(sb.getId());
-                return byId != 0 ? byId : Float.compare(b.condition, a.condition); // сначала целые, потом изношенные
+                return byId != 0 ? byId : compareState(b.state, a.state); // сначала целые и улучшенные, потом изношенные
             }
         });
         InventoryGrid fresh = new InventoryGrid(grid.getWidth(), grid.getHeight(), grid.isRotationAllowed());
         for (Group g : order) {
-            if (fresh.add(g.spec, g.total, g.condition) > 0) {
+            if (fresh.add(g.spec, g.total, g.state) > 0) {
                 return false;
             }
         }
@@ -59,13 +59,18 @@ public final class GridSorter {
 
     private static final class Group {
         final ItemSpec spec;
-        final float condition;
+        final ItemState state;
         int total;
 
-        Group(ItemSpec spec, float condition) {
+        Group(ItemSpec spec, ItemState state) {
             this.spec = spec;
-            this.condition = condition;
+            this.state = state;
         }
+    }
+
+    private static int compareState(ItemState a, ItemState b) {
+        int byCondition = Float.compare(a.getCondition(), b.getCondition());
+        return byCondition != 0 ? byCondition : Integer.compare(a.getGrade(), b.getGrade());
     }
 
     private static boolean sameLayout(InventoryGrid a, InventoryGrid b) {
@@ -78,7 +83,7 @@ public final class GridSorter {
             PlacedItem other = b.itemAt(item.getX(), item.getY());
             if (other == null || other.getX() != item.getX() || other.getY() != item.getY() || other.isRotated() != item.isRotated()
                     || other.getCount() != item.getCount() || !other.getSpec().getId().equals(item.getSpec().getId())
-                    || Float.compare(other.getCondition(), item.getCondition()) != 0) {
+                    || !other.getState().equals(item.getState())) {
                 return false;
             }
         }

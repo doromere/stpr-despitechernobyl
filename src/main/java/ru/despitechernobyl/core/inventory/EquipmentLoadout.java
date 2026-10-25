@@ -3,6 +3,7 @@ package ru.despitechernobyl.core.inventory;
 import java.util.EnumMap;
 import java.util.Map;
 import ru.despitechernobyl.core.radiation.HazardType;
+import ru.despitechernobyl.core.upgrade.ArmorStats;
 
 /**
  * Экипировка игрока: слоты по видам. По одному слоту на каждый вид, кроме приборов (по умолчанию три).
@@ -15,7 +16,7 @@ public final class EquipmentLoadout {
     public static final int DEFAULT_DEVICE_SLOTS = 5;
 
     private final Map<SlotKind, ItemSpec[]> slots = new EnumMap<>(SlotKind.class);
-    private final Map<SlotKind, float[]> conditions = new EnumMap<>(SlotKind.class); // состояние надетого в процентах, параллельно slots
+    private final Map<SlotKind, ItemState[]> states = new EnumMap<>(SlotKind.class); // состояние надетого (износ, ступень, модификации), параллельно slots
 
     public EquipmentLoadout() {
         this(DEFAULT_DEVICE_SLOTS);
@@ -29,7 +30,7 @@ public final class EquipmentLoadout {
             if (kind != SlotKind.ARTIFACT_CONTAINER) { // делит слот с рюкзаком
                 int n = kind == SlotKind.DEVICE ? deviceSlots : 1;
                 slots.put(kind, new ItemSpec[n]);
-                conditions.put(kind, new float[n]);
+                states.put(kind, new ItemState[n]);
             }
         }
     }
@@ -52,17 +53,31 @@ public final class EquipmentLoadout {
 
     /** Состояние надетого предмета в процентах (100, если слот пуст или предмет не изнашивается). */
     public float getCondition(SlotKind kind, int index) {
-        float[] arr = conditions.get(kind);
-        return get(kind, index) != null && arr != null ? arr[index] : Condition.MAX;
+        return getState(kind, index).getCondition();
     }
 
-    /** Меняет состояние надетого предмета (износ, ремонт). false, если слот пуст или предмет не изнашивается. */
+    /** Полное состояние надетого предмета (новое, если слот пуст). */
+    public ItemState getState(SlotKind kind, int index) {
+        ItemState[] arr = states.get(kind);
+        return get(kind, index) != null && arr != null && arr[index] != null ? arr[index] : ItemState.NEW;
+    }
+
+    /** Меняет износ надетого предмета (износ, ремонт). false, если слот пуст или предмет не изнашивается. */
     public boolean setCondition(SlotKind kind, int index, float condition) {
         ItemSpec spec = get(kind, index);
         if (spec == null || !spec.isDurable()) {
             return false;
         }
-        conditions.get(kind)[index] = Condition.clamp(condition);
+        return setState(kind, index, getState(kind, index).withCondition(condition));
+    }
+
+    /** Заменяет состояние надетого предмета целиком. false, если слот пуст. */
+    public boolean setState(SlotKind kind, int index, ItemState state) {
+        ItemSpec spec = get(kind, index);
+        if (spec == null) {
+            return false;
+        }
+        states.get(kind)[index] = state.normalizedFor(spec);
         return true;
     }
 
@@ -79,11 +94,16 @@ public final class EquipmentLoadout {
 
     /** То же с состоянием в процентах (у предметов без износа оно игнорируется). */
     public boolean equip(ItemSpec spec, SlotKind kind, int index, float condition) {
+        return equip(spec, kind, index, ItemState.of(condition));
+    }
+
+    /** То же с полным состоянием (износ, ступень, модификации). */
+    public boolean equip(ItemSpec spec, SlotKind kind, int index, ItemState state) {
         if (!canEquip(spec, kind, index)) {
             return false;
         }
         slots.get(kind)[index] = spec;
-        conditions.get(kind)[index] = spec.isDurable() ? Condition.clamp(condition) : Condition.MAX;
+        states.get(kind)[index] = state.normalizedFor(spec);
         return true;
     }
 
@@ -96,7 +116,7 @@ public final class EquipmentLoadout {
         for (int i = 0; i < arr.length; i++) {
             if (arr[i] == null) {
                 arr[i] = spec;
-                conditions.get(slotFor(spec.getSlotKind()))[i] = Condition.MAX;
+                states.get(slotFor(spec.getSlotKind()))[i] = ItemState.NEW;
                 return i;
             }
         }
@@ -111,7 +131,7 @@ public final class EquipmentLoadout {
         }
         ItemSpec old = arr[index];
         arr[index] = null;
-        conditions.get(kind)[index] = Condition.MAX;
+        states.get(kind)[index] = ItemState.NEW;
         return old;
     }
 
@@ -141,15 +161,42 @@ public final class EquipmentLoadout {
         return sum;
     }
 
-    /** Суммарный рейтинг защиты от опасности со всех надетых предметов (костюм плюс модули), с поправкой на износ: защита пропорциональна состоянию. */
+    /** Суммарный рейтинг защиты от опасности со всех надетых предметов (костюм плюс модули), с поправкой на износ и модификации. */
     public double totalProtection(HazardType type) {
         double sum = 0.0;
         for (Map.Entry<SlotKind, ItemSpec[]> e : slots.entrySet()) {
             ItemSpec[] arr = e.getValue();
-            float[] cond = conditions.get(e.getKey());
             for (int i = 0; i < arr.length; i++) {
                 if (arr[i] != null) {
-                    sum += arr[i].getProtection(type) * (arr[i].isDurable() ? Condition.effectiveness(cond[i]) : 1.0);
+                    sum += ArmorStats.protection(arr[i], getState(e.getKey(), i), type);
+                }
+            }
+        }
+        return sum;
+    }
+
+    /** Суммарная пулестойкость надетого в процентах (не больше {@link ArmorStats#MAX_BULLET_RESIST}). */
+    public double totalBulletResistance() {
+        double sum = 0.0;
+        for (Map.Entry<SlotKind, ItemSpec[]> e : slots.entrySet()) {
+            ItemSpec[] arr = e.getValue();
+            for (int i = 0; i < arr.length; i++) {
+                if (arr[i] != null) {
+                    sum += ArmorStats.bulletResist(arr[i], getState(e.getKey(), i));
+                }
+            }
+        }
+        return Math.min(ArmorStats.MAX_BULLET_RESIST, sum);
+    }
+
+    /** Сколько здоровья в секунду возвращает надетое (модификации вроде стимуляции свёртывания крови). */
+    public double totalRegenPerSecond() {
+        double sum = 0.0;
+        for (Map.Entry<SlotKind, ItemSpec[]> e : slots.entrySet()) {
+            ItemSpec[] arr = e.getValue();
+            for (int i = 0; i < arr.length; i++) {
+                if (arr[i] != null) {
+                    sum += ArmorStats.regenPerSecond(arr[i], getState(e.getKey(), i));
                 }
             }
         }
@@ -159,10 +206,11 @@ public final class EquipmentLoadout {
     /** Вес надетого (экипировка тоже тяжёлая). */
     public double totalWeight() {
         double sum = 0.0;
-        for (ItemSpec[] arr : slots.values()) {
-            for (ItemSpec spec : arr) {
-                if (spec != null) {
-                    sum += spec.getWeight();
+        for (Map.Entry<SlotKind, ItemSpec[]> e : slots.entrySet()) {
+            ItemSpec[] arr = e.getValue();
+            for (int i = 0; i < arr.length; i++) {
+                if (arr[i] != null) {
+                    sum += arr[i].getWeight() * ArmorStats.weightFactor(arr[i], getState(e.getKey(), i));
                 }
             }
         }

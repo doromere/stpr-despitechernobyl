@@ -1,0 +1,35 @@
+{
+  "_comment": "Улучшения брони на верстаке (вкладки «Улучшение» и «Модификации»). Правится без изменения кода, после правки игру нужно перезапустить. Гайд: docs/24-upgrades-guide.md. maxGrade: максимальная ступень (+10). Таблицы ниже идут по ступеням от +1 до +N: bulletBonus это накопленная прибавка к пулестойкости (проценты) на этой ступени, failChance шанс срыва попытки улучшить ДО этой ступени (проценты; при срыве набор и материалы пропадают, ступень падает на 1), materialMultiplier во сколько раз больше материалов на этой ступени. gradeSeconds и modSeconds: сколько секунд идёт улучшение и установка модификации. classes: для каждого класса брони набор улучшения (kit, тратится на каждую попытку), число слотов модификаций (slots) и материалы одной ступени (materials, дальше умножаются на materialMultiplier). mods: модификации. id: имя, item: предмет, который тратится при установке, group: из одной группы на костюме можно поставить одну (две пропитки нельзя), bullet: прибавка к пулестойкости (проценты), protect: прибавка к рейтингу защиты по видам (RADIATION, CHEMICAL, PSIONIC, THERMAL), weightPercent: изменение веса костюма в процентах (минус облегчает), regen: сколько здоровья в секунду возвращает, classes: каким классам подходит (нет поля: всем).",
+  "maxGrade": 10,
+  "bulletBonus": [0.5, 1.2, 2.2, 3.5, 5, 7, 9.5, 12.5, 16, 20],
+  "failChance": [5, 10, 15, 20, 25, 30, 40, 50, 60, 70],
+  "materialMultiplier": [1, 1, 1, 2, 2, 2, 3, 3, 3, 4],
+  "gradeSeconds": 6.0,
+  "modSeconds": 5.0,
+  "classes": {
+    "armor_light": {
+      "kit": "despitechernobyl:upgrade_kit_armor_light",
+      "slots": 2,
+      "materials": [ { "item": "despitechernobyl:tarpaulin_sheet", "count": 1 }, { "item": "despitechernobyl:textile_glue", "count": 1 } ]
+    },
+    "armor_medium": {
+      "kit": "despitechernobyl:upgrade_kit_armor_medium",
+      "slots": 3,
+      "materials": [ { "item": "despitechernobyl:reinforced_fabric", "count": 1 }, { "item": "despitechernobyl:polyurethane_glue", "count": 1 } ]
+    },
+    "armor_heavy": {
+      "kit": "despitechernobyl:upgrade_kit_armor_heavy",
+      "slots": 4,
+      "materials": [ { "item": "despitechernobyl:synthetic_fabric", "count": 1 }, { "item": "despitechernobyl:dismacol_glue", "count": 1 } ]
+    }
+  },
+  "mods": [
+    { "id": "ceramic_panels", "item": "despitechernobyl:mod_ceramic_panels", "group": "plating", "bullet": 10, "weightPercent": 10 },
+    { "id": "impregnation_1", "item": "despitechernobyl:mod_impregnation_1", "group": "impregnation", "protect": { "RADIATION": 5 } },
+    { "id": "impregnation_2", "item": "despitechernobyl:mod_impregnation_2", "group": "impregnation", "protect": { "RADIATION": 10 } },
+    { "id": "thermal_inserts", "item": "despitechernobyl:mod_thermal_inserts", "group": "thermal", "protect": { "THERMAL": 30 } },
+    { "id": "psi_shield", "item": "despitechernobyl:mod_psi_shield", "group": "psi", "protect": { "PSIONIC": 30 } },
+    { "id": "polymer_plating", "item": "despitechernobyl:mod_polymer_plating", "group": "weight", "weightPercent": -15 },
+    { "id": "clotting_system", "item": "despitechernobyl:mod_clotting_system", "group": "stimulation", "regen": 0.1 }
+  ]
+}

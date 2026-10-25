@@ -12,7 +12,7 @@ import java.io.IOException;
  */
 public final class GridCodec {
 
-    private static final int VERSION = 2; // 2: у каждой стопки добавилось состояние в процентах; версия 1 читается как 100%
+    private static final int VERSION = 3; // 2: состояние в процентах; 3: ступень улучшения и модификации; старые версии читаются как 100% без улучшений
     private static final int MAX_STACKS = 4096;
 
     private GridCodec() {
@@ -31,7 +31,7 @@ public final class GridCodec {
                 out.writeByte(item.getX());
                 out.writeByte(item.getY());
                 out.writeBoolean(item.isRotated());
-                out.writeFloat(item.getCondition());
+                StateCodec.write(out, item.getState());
             }
             out.flush();
             return bytes.toByteArray();
@@ -62,13 +62,13 @@ public final class GridCodec {
                 int x = in.readUnsignedByte();
                 int y = in.readUnsignedByte();
                 boolean rotated = in.readBoolean();
-                float condition = version >= 2 ? in.readFloat() : Condition.MAX;
+                ItemState state = StateCodec.read(in, version);
                 if (count < 1) {
                     continue;
                 }
                 ItemSpec spec = catalog.get(id);
-                if (!(count <= spec.getMaxStack() && grid.place(spec, count, x, y, rotated, condition))) {
-                    grid.add(spec, count, condition);
+                if (!(count <= spec.getMaxStack() && grid.place(spec, count, x, y, rotated, state))) {
+                    grid.add(spec, count, state);
                 }
             }
             return grid;

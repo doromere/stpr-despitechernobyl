@@ -73,7 +73,7 @@ public final class PlayerInventory {
         }
         int n = count < 1 || count >= item.getCount() ? item.getCount() : count;
         grid.remove(x, y, n);
-        return new PlacedItem(item.getSpec(), n, item.getX(), item.getY(), item.isRotated(), item.getCondition());
+        return new PlacedItem(item.getSpec(), n, item.getX(), item.getY(), item.isRotated(), item.getState());
     }
 
     /** Расходует одну штуку предмета {@code id} из первой найденной стопки. false, если такого предмета в сетке нет. */
@@ -94,7 +94,7 @@ public final class PlayerInventory {
             return false;
         }
         grid.remove(cellX, cellY, 1);
-        return loadout.equip(placed.getSpec(), kind, slotIndex, placed.getCondition());
+        return loadout.equip(placed.getSpec(), kind, slotIndex, placed.getState());
     }
 
     /** Снимает предмет в сетку. Если в сетке нет места, остаётся надетым (false). */
@@ -103,9 +103,9 @@ public final class PlayerInventory {
         if (spec == null || grid.findSpace(spec) == null) {
             return false;
         }
-        float condition = loadout.getCondition(kind, slotIndex);
+        ItemState state = loadout.getState(kind, slotIndex);
         loadout.unequip(kind, slotIndex);
-        return grid.add(spec, 1, condition) == 0;
+        return grid.add(spec, 1, state) == 0;
     }
 
     /** Вместимость и выносливость: тело плюс бонусы всей надетой экипировки (рюкзак, модули). */
@@ -127,6 +127,11 @@ public final class PlayerInventory {
     /** Рейтинг защиты от опасности со всей экипировки. */
     public double protectionRating(HazardType type) {
         return loadout.totalProtection(type);
+    }
+
+    /** Пулестойкость всей надетой брони в процентах (снижение урона от пуль и снарядов). */
+    public double bulletResistance() {
+        return loadout.totalBulletResistance();
     }
 
     public Encumbrance encumbrance() {

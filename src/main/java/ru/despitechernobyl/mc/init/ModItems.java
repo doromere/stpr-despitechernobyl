@@ -75,6 +75,16 @@ public final class ModItems {
     public static final Item GREASE = new ItemBase("grease", Rarity.UNCOMMON);
     public static final Item CLEANING_TIPS = new ItemBase("cleaning_tips", Rarity.UNCOMMON);
     public static final Item CLEANING_ROD = new ItemBase("cleaning_rod", Rarity.UNCOMMON);
+    public static final Item UPGRADE_KIT_ARMOR_LIGHT = new ItemBase("upgrade_kit_armor_light", Rarity.UNCOMMON);
+    public static final Item UPGRADE_KIT_ARMOR_MEDIUM = new ItemBase("upgrade_kit_armor_medium", Rarity.UNCOMMON);
+    public static final Item UPGRADE_KIT_ARMOR_HEAVY = new ItemBase("upgrade_kit_armor_heavy", Rarity.RARE);
+    public static final Item MOD_CERAMIC_PANELS = new ItemBase("mod_ceramic_panels", Rarity.RARE);
+    public static final Item MOD_IMPREGNATION_1 = new ItemBase("mod_impregnation_1", Rarity.UNCOMMON);
+    public static final Item MOD_IMPREGNATION_2 = new ItemBase("mod_impregnation_2", Rarity.RARE);
+    public static final Item MOD_THERMAL_INSERTS = new ItemBase("mod_thermal_inserts", Rarity.RARE);
+    public static final Item MOD_PSI_SHIELD = new ItemBase("mod_psi_shield", Rarity.RARE);
+    public static final Item MOD_POLYMER_PLATING = new ItemBase("mod_polymer_plating", Rarity.UNCOMMON);
+    public static final Item MOD_CLOTTING_SYSTEM = new ItemBase("mod_clotting_system", Rarity.RARE);
     // [new_item.py:fields]
 
     private static final Item[] ALL = {
@@ -112,6 +122,16 @@ public final class ModItems {
             GREASE,
             CLEANING_TIPS,
             CLEANING_ROD,
+            UPGRADE_KIT_ARMOR_LIGHT,
+            UPGRADE_KIT_ARMOR_MEDIUM,
+            UPGRADE_KIT_ARMOR_HEAVY,
+            MOD_CERAMIC_PANELS,
+            MOD_IMPREGNATION_1,
+            MOD_IMPREGNATION_2,
+            MOD_THERMAL_INSERTS,
+            MOD_PSI_SHIELD,
+            MOD_POLYMER_PLATING,
+            MOD_CLOTTING_SYSTEM,
             // [new_item.py:all]
     };
 

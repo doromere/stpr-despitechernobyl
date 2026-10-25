@@ -6,6 +6,7 @@ import ru.despitechernobyl.core.inventory.Condition;
 import ru.despitechernobyl.core.inventory.EquipmentLoadout;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
 import ru.despitechernobyl.core.inventory.ItemSpec;
+import ru.despitechernobyl.core.inventory.ItemState;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.inventory.SlotKind;
@@ -76,12 +77,12 @@ public final class Repair {
     public static final class Candidate {
         private final Target target;
         private final ItemSpec spec;
-        private final float condition;
+        private final ItemState state;
 
-        Candidate(Target target, ItemSpec spec, float condition) {
+        Candidate(Target target, ItemSpec spec, ItemState state) {
             this.target = target;
             this.spec = spec;
-            this.condition = condition;
+            this.state = state;
         }
 
         public Target getTarget() {
@@ -93,7 +94,11 @@ public final class Repair {
         }
 
         public float getCondition() {
-            return condition;
+            return state.getCondition();
+        }
+
+        public ItemState getState() {
+            return state;
         }
     }
 
@@ -101,19 +106,19 @@ public final class Repair {
     public static final class Ticket {
         private final Target target;
         private final ItemSpec gear;
-        private final float gearCondition;
+        private final ItemState gearState;
         private final ItemSpec kit;
-        private final float kitCondition;
+        private final ItemState kitState;
         private final int kitX;
         private final int kitY;
         private double elapsed;
 
-        Ticket(Target target, ItemSpec gear, float gearCondition, ItemSpec kit, float kitCondition, int kitX, int kitY) {
+        Ticket(Target target, ItemSpec gear, ItemState gearState, ItemSpec kit, ItemState kitState, int kitX, int kitY) {
             this.target = target;
             this.gear = gear;
-            this.gearCondition = gearCondition;
+            this.gearState = gearState;
             this.kit = kit;
-            this.kitCondition = kitCondition;
+            this.kitState = kitState;
             this.kitX = kitX;
             this.kitY = kitY;
         }
@@ -147,25 +152,30 @@ public final class Repair {
             return getSeconds() <= 0.0 ? 1.0 : Math.min(1.0, elapsed / getSeconds());
         }
 
-        /** Состояние предмета после ремонта. */
+        /** Износ предмета после ремонта в процентах. */
         public float repairedCondition() {
-            return Condition.repaired(gearCondition, amountPerUse(kit));
+            return Condition.repaired(gearState.getCondition(), amountPerUse(kit));
+        }
+
+        /** Состояние предмета после ремонта: ступень и модификации сохраняются. */
+        ItemState repairedState() {
+            return gearState.withCondition(repairedCondition());
         }
 
         /** Состояние ремнабора после одного использования (0: израсходован). */
         public float kitAfter() {
-            return remainingAfterUse(kitCondition, kit);
+            return remainingAfterUse(kitState.getCondition(), kit);
         }
     }
 
     /** Предмет, который не поместился при возврате и должен быть выброшен у игрока. */
     public static final class Leftover {
         private final ItemSpec spec;
-        private final float condition;
+        private final ItemState state;
 
-        Leftover(ItemSpec spec, float condition) {
+        public Leftover(ItemSpec spec, ItemState state) {
             this.spec = spec;
-            this.condition = condition;
+            this.state = state;
         }
 
         public ItemSpec getSpec() {
@@ -173,7 +183,11 @@ public final class Repair {
         }
 
         public float getCondition() {
-            return condition;
+            return state.getCondition();
+        }
+
+        public ItemState getState() {
+            return state;
         }
     }
 
@@ -211,13 +225,13 @@ public final class Repair {
             for (int i = 0; i < loadout.slotCount(kind); i++) {
                 ItemSpec spec = loadout.get(kind, i);
                 if (spec != null && spec.isRepairable()) {
-                    result.add(new Candidate(Target.equipped(kind, i), spec, loadout.getCondition(kind, i)));
+                    result.add(new Candidate(Target.equipped(kind, i), spec, loadout.getState(kind, i)));
                 }
             }
         }
         for (PlacedItem item : inv.getGrid().items()) {
             if (item.getSpec().isRepairable()) {
-                result.add(new Candidate(Target.grid(item.getX(), item.getY()), item.getSpec(), item.getCondition()));
+                result.add(new Candidate(Target.grid(item.getX(), item.getY()), item.getSpec(), item.getState()));
             }
         }
         return result;
@@ -245,26 +259,26 @@ public final class Repair {
      */
     public static Ticket begin(PlayerInventory inv, Target target, Failure[] failure) {
         ItemSpec gear;
-        float condition;
+        ItemState state;
         if (target.isEquipped()) {
             gear = inv.getLoadout().get(target.getKind(), target.getIndex());
-            condition = inv.getLoadout().getCondition(target.getKind(), target.getIndex());
+            state = inv.getLoadout().getState(target.getKind(), target.getIndex());
         } else {
             PlacedItem placed = inv.getGrid().itemAt(target.getX(), target.getY());
             gear = placed == null ? null : placed.getSpec();
-            condition = placed == null ? 0.0F : placed.getCondition();
+            state = placed == null ? ItemState.NEW : placed.getState();
         }
         if (gear == null || !gear.isRepairable()) {
             return fail(failure, Failure.NO_TARGET);
         }
-        if (condition >= Condition.MAX) {
+        if (state.getCondition() >= Condition.MAX) {
             return fail(failure, Failure.FULL);
         }
         PlacedItem kitItem = findKit(inv, gear);
         if (kitItem == null) {
             return fail(failure, Failure.NO_KIT);
         }
-        Ticket ticket = new Ticket(target, gear, condition, kitItem.getSpec(), kitItem.getCondition(), kitItem.getX(), kitItem.getY());
+        Ticket ticket = new Ticket(target, gear, state, kitItem.getSpec(), kitItem.getState(), kitItem.getX(), kitItem.getY());
         inv.getGrid().remove(kitItem.getX(), kitItem.getY(), 1);
         if (target.isEquipped()) {
             inv.getLoadout().unequip(target.getKind(), target.getIndex());
@@ -283,29 +297,29 @@ public final class Repair {
 
     /** Заканчивает ремонт: возвращает предмет починенным и ремнабор с одним использованием меньше. Что не поместилось, в списке. */
     public static List<Leftover> finish(PlayerInventory inv, Ticket ticket) {
-        return give(inv, ticket, ticket.repairedCondition(), ticket.kitAfter());
+        return give(inv, ticket, ticket.repairedState(), ticket.kitState.withCondition(ticket.kitAfter()));
     }
 
     /** Отменяет ремонт: предмет и ремнабор возвращаются как были. */
     public static List<Leftover> cancel(PlayerInventory inv, Ticket ticket) {
-        return give(inv, ticket, ticket.gearCondition, ticket.kitCondition);
+        return give(inv, ticket, ticket.gearState, ticket.kitState);
     }
 
-    private static List<Leftover> give(PlayerInventory inv, Ticket ticket, float gearCondition, float kitCondition) {
+    private static List<Leftover> give(PlayerInventory inv, Ticket ticket, ItemState gearState, ItemState kitState) {
         List<Leftover> left = new ArrayList<>();
         InventoryGrid grid = inv.getGrid();
         boolean back = ticket.target.isEquipped()
-                && inv.getLoadout().equip(ticket.gear, ticket.target.getKind(), ticket.target.getIndex(), gearCondition);
+                && inv.getLoadout().equip(ticket.gear, ticket.target.getKind(), ticket.target.getIndex(), gearState);
         if (!back) {
             boolean placed = !ticket.target.isEquipped()
-                    && grid.place(ticket.gear, 1, ticket.target.getX(), ticket.target.getY(), false, gearCondition);
-            if (!placed && grid.add(ticket.gear, 1, gearCondition) > 0) {
-                left.add(new Leftover(ticket.gear, gearCondition));
+                    && grid.place(ticket.gear, 1, ticket.target.getX(), ticket.target.getY(), false, gearState);
+            if (!placed && grid.add(ticket.gear, 1, gearState) > 0) {
+                left.add(new Leftover(ticket.gear, gearState));
             }
         }
-        if (kitCondition > 0.0F && !grid.place(ticket.kit, 1, ticket.kitX, ticket.kitY, false, kitCondition)
-                && grid.add(ticket.kit, 1, kitCondition) > 0) {
-            left.add(new Leftover(ticket.kit, kitCondition));
+        if (kitState.getCondition() > 0.0F && !grid.place(ticket.kit, 1, ticket.kitX, ticket.kitY, false, kitState)
+                && grid.add(ticket.kit, 1, kitState) > 0) {
+            left.add(new Leftover(ticket.kit, kitState));
         }
         return left;
     }

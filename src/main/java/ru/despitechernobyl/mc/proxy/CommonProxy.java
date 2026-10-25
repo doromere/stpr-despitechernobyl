@@ -26,6 +26,7 @@ public class CommonProxy {
         GameRegistry.registerTileEntity(ru.despitechernobyl.mc.anomaly.TileEntityAnomaly.class,
                 new ResourceLocation(Reference.MOD_ID, "anomaly_springboard"));
         ru.despitechernobyl.mc.crafting.PlayerRecipes.register();
+        ru.despitechernobyl.mc.crafting.ModUpgradeRules.load();
         ModNetwork.register();
     }
 

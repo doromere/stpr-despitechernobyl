@@ -296,7 +296,7 @@ public final class CraftingService {
             if (item == null) {
                 continue;
             }
-            EntityItem drop = player.dropItem(ItemCondition.write(new ItemStack(item, 1), l.getCondition()), false);
+            EntityItem drop = player.dropItem(ItemCondition.writeState(new ItemStack(item, 1), l.getState()), false);
             if (drop != null) {
                 drop.setPickupDelay(20);
             }
