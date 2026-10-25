@@ -27,6 +27,12 @@ EVENTS = {
     "item_equip": ("master", False),      # надели предмет
     "item_unequip": ("master", False),    # сняли предмет
     "item_drop": ("master", False),       # выбросили предмет
+    "workbench_open": ("master", False),         # открыли окно верстака
+    "workbench_craft_start": ("master", False),  # крафт начался (компоненты списаны)
+    "workbench_craft_done": ("master", False),   # предмет готов
+    "workbench_learn": ("master", False),        # чертёж изучен
+    "workbench_repair": ("master", False),       # предмет починен (вкладка «Ремонт», появится вместе с состоянием предметов)
+    "workbench_upgrade": ("master", False),      # улучшение поставлено (вкладка «Улучшение», то же)
 }
 
 # события, которые игра проигрывает по кругу: из них делаются бесшовные петли (обрезается затухание в конце, конец сводится с началом)

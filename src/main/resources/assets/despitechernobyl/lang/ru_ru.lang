@@ -181,6 +181,7 @@ ui.despitechernobyl.workbench.ingredients=Компоненты
 ui.despitechernobyl.workbench.crafting=Создаётся: %s
 ui.despitechernobyl.workbench.craft=Создать
 ui.despitechernobyl.workbench.learn=Изучить чертёж
+ui.despitechernobyl.workbench.done=Готово
 ui.despitechernobyl.workbench.cancel=Отмена
 ui.despitechernobyl.workbench.notice.missing=Не хватает компонентов
 ui.despitechernobyl.workbench.notice.unknown=Этот рецепт вам неизвестен

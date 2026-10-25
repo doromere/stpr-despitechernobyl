@@ -66,3 +66,5 @@ python tools/prepare_sound.py
 2. Добавьте поле в `mc/sound/ModSounds.java`.
 3. Вызовите звук там, где нужно: клиентский код `UiSounds.play(ModSounds.ИМЯ)`, серверный `world.playSound(null, x, y, z, ModSounds.ИМЯ, ...)`.
 4. Положите файл в `art/audio/` и запустите `python tools/prepare_sound.py`.
+
+Звуки верстака (`workbench_*`) описаны в [22-crafting-design.md](22-crafting-design.md).

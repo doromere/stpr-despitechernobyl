@@ -48,6 +48,9 @@ public final class CraftingService {
     public static final int NOTICE_DROPPED = 5;
     public static final int NOTICE_LEARNED = 6;
     public static final int NOTICE_CANCELLED = 7;
+    /** Эти два клиент превращает в звук и в «готово» на полоске; сообщения в окне не показываются. */
+    public static final int NOTICE_STARTED = 8;
+    public static final int NOTICE_DONE = 9;
 
     /** Дальше этого от верстака крафт отменяется (в блоках). */
     private static final double MAX_DISTANCE = 8.0;
@@ -117,7 +120,7 @@ public final class CraftingService {
             finish(player, session);
             return;
         }
-        sendState(player, NOTICE_NONE);
+        sendState(player, NOTICE_STARTED);
     }
 
     /** Отменить идущий крафт: компоненты возвращаются. */
@@ -172,7 +175,7 @@ public final class CraftingService {
     private static void finish(EntityPlayerMP player, Session session) {
         SESSIONS.remove(player.getUniqueID());
         PlayerInventory inv = PlayerInventoryHolder.of(player);
-        int notice = NOTICE_NONE;
+        int notice = NOTICE_DONE;
         if (inv != null) {
             int left = Crafting.deliver(inv.getGrid(), session.recipe, ModItemCatalog.get());
             if (left > 0) {

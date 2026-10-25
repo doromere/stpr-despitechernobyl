@@ -68,7 +68,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         updateCanvas();
         if (!soundPlayed) {
             soundPlayed = true;
-            UiSounds.play(ModSounds.UI_OPEN);
+            UiSounds.play(station == null ? ModSounds.UI_OPEN : ModSounds.WORKBENCH_OPEN);
         }
         ModNetwork.CHANNEL.sendToServer(new PacketWorkbench(PacketWorkbench.REFRESH, "", station));
     }
@@ -179,7 +179,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         } else {
             ModNetwork.CHANNEL.sendToServer(new PacketWorkbench(PacketWorkbench.START, recipe.getId(), station));
         }
-        UiSounds.play(ModSounds.ITEM_EQUIP);
+        // звук старта и изучения приходит от сервера, когда действие действительно выполнено
     }
 
     @Override
@@ -360,8 +360,16 @@ public class GuiWorkbench extends GuiCanvasScreen {
             String label = job == null ? "" : nameOf(job.getResult().getItemId());
             text(I18n.format("ui.despitechernobyl.workbench.crafting", label), DETAIL_X, 764, 14, C_TEXT, 0.0F, false, 590);
             drawRect(DETAIL_X, 790, DETAIL_X + 590, 804, 0xFF262626);
-            drawRect(DETAIL_X, 790, DETAIL_X + (int) (590 * Math.max(0.0F, Math.min(1.0F, ClientCraftingState.progress()))), 804, C_TEXT);
+            int w = (int) (590 * ClientCraftingState.smoothProgress());
+            drawRect(DETAIL_X, 790, DETAIL_X + w, 804, C_TEXT);
+            if (w > 3) {
+                drawRect(DETAIL_X + w - 3, 790, DETAIL_X + w, 804, 0xFFFFFFFF); // яркая кромка: видно, что полоска движется
+            }
         } else {
+            if (ClientCraftingState.justFinished()) {
+                text(I18n.format("ui.despitechernobyl.workbench.done"), DETAIL_X, 764, 14, 0xFF7FB77E, 0.0F, false, 590);
+                drawRect(DETAIL_X, 790, DETAIL_X + 590, 804, 0xFF7FB77E);
+            }
             drawNotice();
         }
 
@@ -407,7 +415,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
                 break;
         }
         if (key != null) {
-            text(I18n.format(key), DETAIL_X, 784, 14, code == CraftingService.NOTICE_LEARNED ? 0xFF7FB77E : 0xFFC9A646, 0.0F, false, 590);
+            text(I18n.format(key), DETAIL_X, 808, 14, code == CraftingService.NOTICE_LEARNED ? 0xFF7FB77E : 0xFFC9A646, 0.0F, false, 590);
         }
     }
 }

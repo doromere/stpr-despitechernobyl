@@ -106,5 +106,41 @@
     "sounds": [
       "despitechernobyl:item_drop__ph1"
     ]
+  },
+  "workbench_open": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:workbench_open__ph1"
+    ]
+  },
+  "workbench_craft_start": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:workbench_craft_start__ph1"
+    ]
+  },
+  "workbench_craft_done": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:workbench_craft_done__ph1"
+    ]
+  },
+  "workbench_learn": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:workbench_learn__ph1"
+    ]
+  },
+  "workbench_repair": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:workbench_repair__ph1"
+    ]
+  },
+  "workbench_upgrade": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:workbench_upgrade__ph1"
+    ]
   }
 }

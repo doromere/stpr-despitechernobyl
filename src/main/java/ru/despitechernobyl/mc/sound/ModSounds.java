@@ -34,9 +34,16 @@ public final class ModSounds {
     public static final SoundEvent ITEM_EQUIP = create("item_equip");
     public static final SoundEvent ITEM_UNEQUIP = create("item_unequip");
     public static final SoundEvent ITEM_DROP = create("item_drop");
+    public static final SoundEvent WORKBENCH_OPEN = create("workbench_open");
+    public static final SoundEvent WORKBENCH_CRAFT_START = create("workbench_craft_start");
+    public static final SoundEvent WORKBENCH_CRAFT_DONE = create("workbench_craft_done");
+    public static final SoundEvent WORKBENCH_LEARN = create("workbench_learn");
+    public static final SoundEvent WORKBENCH_REPAIR = create("workbench_repair");
+    public static final SoundEvent WORKBENCH_UPGRADE = create("workbench_upgrade");
 
     private static final SoundEvent[] ALL = {
-            RADIATION_LEVEL_1, RADIATION_LEVEL_2, RADIATION_LEVEL_3_DEATH, BIO_LEVEL_1, BIO_LEVEL_2, BIO_LEVEL_3_DEATH, PSI_LEVEL_1, PSI_LEVEL_2, PSI_LEVEL_3_DEATH, RADIATION_PULSE, RAD_LEVEL_UP, RAD_ZONE_ENTER, UI_OPEN, UI_CLOSE, ITEM_PICKUP, ITEM_MOVE, ITEM_EQUIP, ITEM_UNEQUIP, ITEM_DROP
+            RADIATION_LEVEL_1, RADIATION_LEVEL_2, RADIATION_LEVEL_3_DEATH, BIO_LEVEL_1, BIO_LEVEL_2, BIO_LEVEL_3_DEATH, PSI_LEVEL_1, PSI_LEVEL_2, PSI_LEVEL_3_DEATH, RADIATION_PULSE, RAD_LEVEL_UP, RAD_ZONE_ENTER, UI_OPEN, UI_CLOSE, ITEM_PICKUP, ITEM_MOVE, ITEM_EQUIP, ITEM_UNEQUIP, ITEM_DROP,
+            WORKBENCH_OPEN, WORKBENCH_CRAFT_START, WORKBENCH_CRAFT_DONE, WORKBENCH_LEARN, WORKBENCH_REPAIR, WORKBENCH_UPGRADE
     };
 
     private ModSounds() {

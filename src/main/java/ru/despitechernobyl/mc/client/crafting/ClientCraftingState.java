@@ -8,6 +8,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import ru.despitechernobyl.core.crafting.Recipe;
+import ru.despitechernobyl.mc.client.sound.UiSounds;
+import ru.despitechernobyl.mc.crafting.CraftingService;
+import ru.despitechernobyl.mc.crafting.ModRecipeCatalog;
+import ru.despitechernobyl.mc.sound.ModSounds;
 
 /** Что сервер сообщил окну верстака: изученные рецепты, идущий крафт и результат последнего действия. Только для показа. */
 @SideOnly(Side.CLIENT)
@@ -18,20 +22,80 @@ public final class ClientCraftingState {
     private static volatile float progress;
     private static volatile int notice;
     private static volatile long noticeAtNanos;
+    // плавная полоска: сервер шлёт долю раз в 4 тика, между пакетами клиент досчитывает её сам по времени рецепта
+    private static volatile long baseAtNanos;
+    private static double shown;
+    private static long shownAtNanos;
+    private static volatile long doneAtNanos;
+    /** Сколько секунд после окончания крафта полоска остаётся полной с надписью «Готово». */
+    public static final double DONE_FLASH_SECONDS = 1.6;
 
     private ClientCraftingState() {
     }
 
     public static void receive(final List<String> newLearned, final String newJob, final float newProgress, final int newNotice) {
         Minecraft.getMinecraft().addScheduledTask(() -> {
+            long now = System.nanoTime();
+            boolean newCraft = jobRecipe.isEmpty() || !jobRecipe.equals(newJob);
             learned = new HashSet<>(newLearned);
             jobRecipe = newJob;
             progress = newProgress;
+            baseAtNanos = now;
+            if (newCraft) {
+                shown = newProgress;
+                shownAtNanos = now;
+            }
             if (newNotice != 0) {
                 notice = newNotice;
-                noticeAtNanos = System.nanoTime();
+                noticeAtNanos = now;
+                playFor(newNotice, now);
             }
         });
+    }
+
+    /** Звук по ответу сервера: играет и при закрытом окне (крафт идёт, пока игрок рядом). */
+    private static void playFor(int code, long now) {
+        switch (code) {
+            case CraftingService.NOTICE_STARTED:
+                UiSounds.play(ModSounds.WORKBENCH_CRAFT_START);
+                break;
+            case CraftingService.NOTICE_DONE:
+            case CraftingService.NOTICE_DROPPED:
+                doneAtNanos = now;
+                UiSounds.play(ModSounds.WORKBENCH_CRAFT_DONE);
+                break;
+            case CraftingService.NOTICE_LEARNED:
+                UiSounds.play(ModSounds.WORKBENCH_LEARN);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /**
+     * Доля готовности для полоски 0..1: последнее значение сервера плюс время с тех пор (рецепт идёт ровно секунд, сколько в нём записано),
+     * дальше мягкое подтягивание к этому значению, чтобы поправки от сервера не дёргали полоску.
+     */
+    public static float smoothProgress() {
+        if (jobRecipe.isEmpty()) {
+            return 0.0F;
+        }
+        Recipe recipe = ModRecipeCatalog.get().get(jobRecipe);
+        long now = System.nanoTime();
+        double target = progress;
+        if (recipe != null && recipe.getSeconds() > 0.0) {
+            target = Math.min(1.0, progress + (now - baseAtNanos) / 1.0e9 / recipe.getSeconds());
+        }
+        double dt = Math.min(0.25, (now - shownAtNanos) / 1.0e9);
+        shownAtNanos = now;
+        shown += (target - shown) * (1.0 - Math.exp(-dt * 12.0));
+        shown = Math.max(0.0, Math.min(1.0, shown));
+        return (float) shown;
+    }
+
+    /** Только что закончили крафт: полоска ещё показывает «Готово». */
+    public static boolean justFinished() {
+        return doneAtNanos != 0L && (System.nanoTime() - doneAtNanos) / 1.0e9 < DONE_FLASH_SECONDS;
     }
 
     public static boolean knows(Recipe recipe) {

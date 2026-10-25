@@ -182,6 +182,7 @@ ui.despitechernobyl.workbench.ingredients=Ingredients
 ui.despitechernobyl.workbench.crafting=Crafting: %s
 ui.despitechernobyl.workbench.craft=Craft
 ui.despitechernobyl.workbench.learn=Learn blueprint
+ui.despitechernobyl.workbench.done=Done
 ui.despitechernobyl.workbench.cancel=Cancel
 ui.despitechernobyl.workbench.notice.missing=Missing ingredients
 ui.despitechernobyl.workbench.notice.unknown=You do not know this recipe

@@ -84,6 +84,14 @@ def heartbeat():
     return out
 
 
+def bell():
+    """Звонок «готово»: две ноты и тихий металлический призвук поверх."""
+    x = np.concatenate([beep(988, 0.09, 0.6), np.zeros(int(SR * 0.03)), beep(1319, 0.35, 0.7)])
+    m = metal(7) * 0.3
+    x[:len(m)] += m
+    return x
+
+
 SOUNDS = {
     "radiation_pulse__ph1": (heartbeat(), 2),
     "rad_level_up__ph1": (np.concatenate([beep(880, 0.12), np.zeros(int(SR * 0.05)), beep(1175, 0.16)]), 2),
@@ -94,6 +102,16 @@ SOUNDS = {
     "item_equip__ph1": (np.concatenate([metal(4), thud(0.1, 120, 0.4)]), 2),
     "item_unequip__ph1": (np.concatenate([thud(0.08, 140, 0.35), metal(5) * 0.7]), 2),
     "item_drop__ph1": (thud(0.22, 80, 0.8), 2),
+    # верстак: открыть (шорох бумаги и глухой стук), старт (два щелчка), готово (звонок), чертёж (шорох и нота),
+    # ремонт (три удара молотка), улучшение (трещотка вверх и звонкий щелчок)
+    "workbench_open__ph1": (np.concatenate([rustle(0.12) * 0.7, thud(0.1, 110, 0.55)]), 2),
+    "workbench_craft_start__ph1": (np.concatenate([click(1, 1800), np.zeros(int(SR * 0.05)), click(2, 2400)]), 2),
+    "workbench_craft_done__ph1": (bell(), 2),
+    "workbench_learn__ph1": (np.concatenate([rustle(0.14) * 0.7, beep(1047, 0.2, 0.5)]), 2),
+    "workbench_repair__ph1": (np.concatenate([metal(10), thud(0.05, 140, 0.4), np.zeros(int(SR * 0.08)),
+                                              metal(11), thud(0.05, 140, 0.4), np.zeros(int(SR * 0.08)), metal(12), thud(0.08, 120, 0.5)]), 2),
+    "workbench_upgrade__ph1": (np.concatenate([sweep(250, 1300, 0.28, 0.4) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 40 * t(0.28)))),
+                                               metal(20), beep(1760, 0.18, 0.4)]), 2),
 }
 
 
