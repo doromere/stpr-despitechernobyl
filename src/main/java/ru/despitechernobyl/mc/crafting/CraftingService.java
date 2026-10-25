@@ -22,10 +22,13 @@ import ru.despitechernobyl.core.crafting.Crafting;
 import ru.despitechernobyl.core.crafting.Recipe;
 import ru.despitechernobyl.core.crafting.RecipeBook;
 import ru.despitechernobyl.core.crafting.RecipeCatalog;
+import ru.despitechernobyl.core.crafting.Repair;
+import ru.despitechernobyl.core.inventory.SlotKind;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.mc.init.ModBlocks;
+import ru.despitechernobyl.mc.inventory.ItemCondition;
 import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
 import ru.despitechernobyl.mc.network.ModNetwork;
@@ -51,21 +54,49 @@ public final class CraftingService {
     /** Эти два клиент превращает в звук и в «готово» на полоске; сообщения в окне не показываются. */
     public static final int NOTICE_STARTED = 8;
     public static final int NOTICE_DONE = 9;
+    public static final int NOTICE_NO_KIT = 10; // для предмета нет подходящего ремнабора
+    public static final int NOTICE_NO_TARGET = 11; // предмета, который хотели чинить, уже нет на месте или его нельзя чинить
+    public static final int NOTICE_FULL = 12; // предмет целый, чинить нечего
+    public static final int NOTICE_REPAIR_STARTED = 13;
+    public static final int NOTICE_REPAIR_DONE = 14;
+
+    /** Виды идущей работы в пакете состояния. */
+    public static final int JOB_NONE = 0;
+    public static final int JOB_CRAFT = 1;
+    public static final int JOB_REPAIR = 2;
 
     /** Дальше этого от верстака крафт отменяется (в блоках). */
     private static final double MAX_DISTANCE = 8.0;
     /** Дальше этого окно не может запросить крафт у верстака. */
     private static final double MAX_START_DISTANCE = 6.5;
 
+    /** Идущая работа игрока: крафт рецепта или ремонт предмета (одно за раз). */
     private static final class Session {
-        final Recipe recipe;
-        final CraftJob job;
+        final Recipe recipe; // null при ремонте
+        final CraftJob job; // null при ремонте
+        final Repair.Ticket repair; // null при крафте
         final BlockPos station; // null: крафт без верстака
 
         Session(Recipe recipe, BlockPos station) {
             this.recipe = recipe;
             this.job = new CraftJob(recipe);
+            this.repair = null;
             this.station = station;
+        }
+
+        Session(Repair.Ticket repair, BlockPos station) {
+            this.recipe = null;
+            this.job = null;
+            this.repair = repair;
+            this.station = station;
+        }
+
+        boolean advance(double seconds) {
+            return repair != null ? repair.advance(seconds) : job.advance(seconds);
+        }
+
+        double progress() {
+            return repair != null ? repair.progress() : job.progress();
         }
     }
 
@@ -116,11 +147,61 @@ public final class CraftingService {
         ModNetwork.syncInventory(player);
         Session session = new Session(recipe, station);
         SESSIONS.put(player.getUniqueID(), session);
-        if (session.job.advance(0.0)) { // мгновенный рецепт
+        if (session.advance(0.0)) { // мгновенный рецепт
             finish(player, session);
             return;
         }
         sendState(player, NOTICE_STARTED);
+    }
+
+    /**
+     * Начать ремонт предмета ремнабором. {@code target}: "g:x:y" (клетка рюкзака) или "e:СЛОТ:номер" (надетое). Нужен верстак рядом.
+     * Предмет и ремнабор забираются на время ремонта и возвращаются по таймеру; отмена возвращает всё как было.
+     */
+    public static void startRepair(EntityPlayerMP player, String target, BlockPos station) {
+        if (SESSIONS.containsKey(player.getUniqueID())) {
+            sendState(player, NOTICE_BUSY);
+            return;
+        }
+        PlayerInventory inv = PlayerInventoryHolder.of(player);
+        Repair.Target parsed = parseTarget(target);
+        if (inv == null || parsed == null) {
+            sendState(player, NOTICE_NO_TARGET);
+            return;
+        }
+        if (station == null || !nearWorkbench(player, station, MAX_START_DISTANCE)) {
+            sendState(player, NOTICE_FAR);
+            return;
+        }
+        Repair.Failure[] why = new Repair.Failure[1];
+        Repair.Ticket ticket = Repair.begin(inv, parsed, why);
+        if (ticket == null) {
+            sendState(player, why[0] == Repair.Failure.NO_KIT ? NOTICE_NO_KIT : why[0] == Repair.Failure.FULL ? NOTICE_FULL : NOTICE_NO_TARGET);
+            return;
+        }
+        ModNetwork.syncInventory(player);
+        Session session = new Session(ticket, station);
+        SESSIONS.put(player.getUniqueID(), session);
+        if (session.advance(0.0)) {
+            finish(player, session);
+            return;
+        }
+        sendState(player, NOTICE_REPAIR_STARTED);
+    }
+
+    private static Repair.Target parseTarget(String text) {
+        try {
+            String[] p = text.split(":");
+            if (p.length == 3 && p[0].equals("g")) {
+                return Repair.Target.grid(Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+            }
+            if (p.length == 3 && p[0].equals("e")) {
+                return Repair.Target.equipped(SlotKind.valueOf(p[1]), Integer.parseInt(p[2]));
+            }
+        } catch (RuntimeException e) {
+            // мусор от клиента: ниже вернём null
+        }
+        return null;
     }
 
     /** Отменить идущий крафт: компоненты возвращаются. */
@@ -131,6 +212,14 @@ public final class CraftingService {
             return;
         }
         PlayerInventory inv = PlayerInventoryHolder.of(player);
+        if (session.repair != null) {
+            if (inv != null) {
+                dropLeftovers(player, Repair.cancel(inv, session.repair));
+                ModNetwork.syncInventory(player);
+            }
+            sendState(player, notice);
+            return;
+        }
         if (inv != null) {
             // возвращаем компоненты: что не влезло, выбросится рядом
             for (ru.despitechernobyl.core.crafting.Ingredient in : session.recipe.getIngredients()) {
@@ -175,6 +264,19 @@ public final class CraftingService {
     private static void finish(EntityPlayerMP player, Session session) {
         SESSIONS.remove(player.getUniqueID());
         PlayerInventory inv = PlayerInventoryHolder.of(player);
+        if (session.repair != null) {
+            int result = NOTICE_REPAIR_DONE;
+            if (inv != null) {
+                java.util.List<Repair.Leftover> left = Repair.finish(inv, session.repair);
+                if (!left.isEmpty()) {
+                    dropLeftovers(player, left);
+                    result = NOTICE_DROPPED;
+                }
+                ModNetwork.syncInventory(player);
+            }
+            sendState(player, result);
+            return;
+        }
         int notice = NOTICE_DONE;
         if (inv != null) {
             int left = Crafting.deliver(inv.getGrid(), session.recipe, ModItemCatalog.get());
@@ -185,6 +287,20 @@ public final class CraftingService {
             ModNetwork.syncInventory(player);
         }
         sendState(player, notice);
+    }
+
+    /** Выбрасывает у ног игрока то, что не поместилось при возврате предмета после ремонта. */
+    private static void dropLeftovers(EntityPlayerMP player, java.util.List<Repair.Leftover> left) {
+        for (Repair.Leftover l : left) {
+            Item item = Item.REGISTRY.getObject(new ResourceLocation(l.getSpec().getId()));
+            if (item == null) {
+                continue;
+            }
+            EntityItem drop = player.dropItem(ItemCondition.write(new ItemStack(item, 1), l.getCondition()), false);
+            if (drop != null) {
+                drop.setPickupDelay(20);
+            }
+        }
     }
 
     /** Выбрасывает предмет у ног игрока (когда в рюкзаке нет места). */
@@ -221,7 +337,7 @@ public final class CraftingService {
             cancel(player, NOTICE_FAR);
             return;
         }
-        if (session.job.advance(1.0 / 20.0)) {
+        if (session.advance(1.0 / 20.0)) {
             finish(player, session);
         } else if (player.ticksExisted % 4 == 0) {
             sendState(player, NOTICE_NONE);
@@ -263,7 +379,10 @@ public final class CraftingService {
     private static void sendState(EntityPlayerMP player, int notice) {
         RecipeBook book = PlayerRecipes.of(player);
         Session session = SESSIONS.get(player.getUniqueID());
+        int kind = session == null ? JOB_NONE : session.repair != null ? JOB_REPAIR : JOB_CRAFT;
+        String jobId = session == null ? "" : session.repair != null ? session.repair.getGear().getId() : session.recipe.getId();
+        float seconds = session == null ? 0.0F : session.repair != null ? (float) session.repair.getSeconds() : (float) session.recipe.getSeconds();
         ModNetwork.CHANNEL.sendTo(new PacketWorkbenchState(book == null ? new java.util.ArrayList<String>() : new java.util.ArrayList<>(book.learnedIds()),
-                session == null ? "" : session.recipe.getId(), session == null ? 0.0F : (float) session.job.progress(), notice), player);
+                kind, jobId, seconds, session == null ? 0.0F : (float) session.progress(), notice), player);
     }
 }

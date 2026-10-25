@@ -9,19 +9,24 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import ru.despitechernobyl.mc.client.crafting.ClientCraftingState;
 
-/** Сервер → клиент: какие рецепты изучены, идущий крафт (рецепт и доля готовности) и результат последнего действия (код). */
+/** Сервер → клиент: какие рецепты изучены, идущая работа (крафт или ремонт: что именно, сколько длится, доля готовности) и результат последнего действия (код). */
 public class PacketWorkbenchState implements IMessage {
 
     private List<String> learned = new ArrayList<>();
+    private int jobKind;
     private String jobRecipe = "";
+    private float jobSeconds;
     private float progress;
     private int notice;
 
     public PacketWorkbenchState() {
     }
 
-    public PacketWorkbenchState(List<String> learned, String jobRecipe, float progress, int notice) {
+    /** {@code jobKind}: 0 нет работы, 1 крафт, 2 ремонт; {@code jobRecipe}: id рецепта или предмета в ремонте; {@code jobSeconds}: сколько длится вся работа. */
+    public PacketWorkbenchState(List<String> learned, int jobKind, String jobRecipe, float jobSeconds, float progress, int notice) {
         this.learned = learned;
+        this.jobKind = jobKind;
+        this.jobSeconds = jobSeconds;
         this.jobRecipe = jobRecipe == null ? "" : jobRecipe;
         this.progress = progress;
         this.notice = notice;
@@ -34,7 +39,9 @@ public class PacketWorkbenchState implements IMessage {
         for (int i = 0; i < n; i++) {
             learned.add(ByteBufUtils.readUTF8String(buf));
         }
+        jobKind = buf.readUnsignedByte();
         jobRecipe = ByteBufUtils.readUTF8String(buf);
+        jobSeconds = buf.readFloat();
         progress = buf.readFloat();
         notice = buf.readUnsignedByte();
     }
@@ -45,7 +52,9 @@ public class PacketWorkbenchState implements IMessage {
         for (int i = 0; i < Math.min(learned.size(), 65535); i++) {
             ByteBufUtils.writeUTF8String(buf, learned.get(i));
         }
+        buf.writeByte(jobKind);
         ByteBufUtils.writeUTF8String(buf, jobRecipe);
+        buf.writeFloat(jobSeconds);
         buf.writeFloat(progress);
         buf.writeByte(notice);
     }
@@ -53,7 +62,7 @@ public class PacketWorkbenchState implements IMessage {
     public static class Handler implements IMessageHandler<PacketWorkbenchState, IMessage> {
         @Override
         public IMessage onMessage(PacketWorkbenchState message, MessageContext ctx) {
-            ClientCraftingState.receive(message.learned, message.jobRecipe, message.progress, message.notice);
+            ClientCraftingState.receive(message.learned, message.jobKind, message.jobRecipe, message.jobSeconds, message.progress, message.notice);
             return null;
         }
     }

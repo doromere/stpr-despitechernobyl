@@ -9,13 +9,15 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import ru.despitechernobyl.mc.crafting.CraftingService;
 
-/** Клиент → сервер: окно верстака просит действие (обновить состояние, начать крафт, изучить чертёж, отменить). Все проверки делает сервер. */
+/** Клиент → сервер: окно верстака просит действие (обновить состояние, начать крафт или ремонт, изучить чертёж, отменить). Все проверки делает сервер. */
 public class PacketWorkbench implements IMessage {
 
     public static final int REFRESH = 0;
     public static final int START = 1;
     public static final int LEARN = 2;
     public static final int CANCEL = 3;
+    /** Ремонт: в поле рецепта идёт цель, "g:x:y" (клетка рюкзака) или "e:СЛОТ:номер" (надетое). */
+    public static final int REPAIR = 4;
 
     private int action;
     private String recipeId = "";
@@ -61,6 +63,9 @@ public class PacketWorkbench implements IMessage {
                         break;
                     case LEARN:
                         CraftingService.learn(player, message.recipeId);
+                        break;
+                    case REPAIR:
+                        CraftingService.startRepair(player, message.recipeId, pos);
                         break;
                     case CANCEL:
                         CraftingService.cancel(player, CraftingService.NOTICE_CANCELLED);

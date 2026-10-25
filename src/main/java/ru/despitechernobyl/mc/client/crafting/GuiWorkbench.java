@@ -14,6 +14,9 @@ import org.lwjgl.input.Mouse;
 import ru.despitechernobyl.core.crafting.Crafting;
 import ru.despitechernobyl.core.crafting.Ingredient;
 import ru.despitechernobyl.core.crafting.Recipe;
+import ru.despitechernobyl.core.crafting.Repair;
+import ru.despitechernobyl.core.inventory.Condition;
+import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
 import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
@@ -49,8 +52,10 @@ public class GuiWorkbench extends GuiCanvasScreen {
     private static final int[][] TABS = {{400, 228, 640, 268}, {652, 228, 892, 268}, {904, 228, 1144, 268}};
 
     private final BlockPos station; // null: без верстака
-    private final SmoothScroll scroll = new SmoothScroll();
+    private SmoothScroll scroll = new SmoothScroll();
+    private int tab; // 0 создание, 1 ремонт
     private String selectedId;
+    private String selectedRepair;
     private int hoverRow = -1;
     private int hoverTab = -1;
     private boolean hoverMain;
@@ -116,8 +121,68 @@ public class GuiWorkbench extends GuiCanvasScreen {
         return list.isEmpty() ? null : list.get(0);
     }
 
-    private int maxScroll(List<Recipe> list) {
+    private int maxScroll(List<?> list) {
         return Math.max(0, list.size() - VISIBLE_ROWS);
+    }
+
+    /** Строк в списке открытой вкладки. */
+    private int rowCount() {
+        return tab == 1 ? repairList().size() : listed().size();
+    }
+
+    private void switchTab(int newTab) {
+        if (tab != newTab) {
+            tab = newTab;
+            scroll = new SmoothScroll();
+        }
+    }
+
+    // ---------------------------------------------------------------- ремонт
+
+    /** Предметы, которые можно чинить (надетое и рюкзак): сначала повреждённые, самые изношенные выше, потом целые. */
+    private List<Repair.Candidate> repairList() {
+        List<Repair.Candidate> all = new ArrayList<>(Repair.candidates(ClientInventoryState.get()));
+        java.util.Collections.sort(all, new java.util.Comparator<Repair.Candidate>() {
+            @Override
+            public int compare(Repair.Candidate a, Repair.Candidate b) {
+                boolean fa = a.getCondition() >= Condition.MAX;
+                boolean fb = b.getCondition() >= Condition.MAX;
+                return fa != fb ? (fa ? 1 : -1) : Float.compare(a.getCondition(), b.getCondition());
+            }
+        });
+        return all;
+    }
+
+    private static String keyOf(Repair.Candidate c) {
+        Repair.Target t = c.getTarget();
+        return t.isEquipped() ? "e:" + t.getKind().name() + ":" + t.getIndex() : "g:" + t.getX() + ":" + t.getY();
+    }
+
+    private Repair.Candidate selectedRepair(List<Repair.Candidate> list) {
+        for (Repair.Candidate c : list) {
+            if (keyOf(c).equals(selectedRepair)) {
+                return c;
+            }
+        }
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    /** Как называется ремнабор этого класса (первый подходящий предмет справочника), для подсказки «нужен такой-то». */
+    private String kitNameFor(ItemSpec gear) {
+        for (ItemSpec s : ModItemCatalog.get().all()) {
+            if (Repair.kitFits(gear, s)) {
+                return nameOf(s.getId());
+            }
+        }
+        return I18n.format("ui.despitechernobyl.repair.class." + gear.getRepairClass());
+    }
+
+    private void repairAction(Repair.Candidate c) {
+        if (c == null || ClientCraftingState.isCrafting(null) || c.getCondition() >= Condition.MAX || station == null
+                || !Repair.hasKit(ClientInventoryState.get(), c.getSpec())) {
+            return;
+        }
+        ModNetwork.CHANNEL.sendToServer(new PacketWorkbench(PacketWorkbench.REPAIR, keyOf(c), station));
     }
 
     private static ItemSpec spec(String id) {
@@ -143,10 +208,19 @@ public class GuiWorkbench extends GuiCanvasScreen {
     /** Клик в координатах макета (отдельный метод, чтобы его можно было проверить без мыши). */
     public void clickDesign(double dx, double dy) {
         List<Recipe> list = listed();
-        updateHover(dx, dy, list);
-        if (hoverTab > 0) {
+        updateHover(dx, dy, rowCount());
+        if (hoverTab == 2) {
             tabNotice = 1;
             tabNoticeAt = System.nanoTime();
+            return;
+        }
+        if (hoverTab >= 0 && hoverTab != tab) {
+            switchTab(hoverTab);
+            UiSounds.play(ModSounds.ITEM_MOVE);
+            return;
+        }
+        if (tab == 1) {
+            clickRepair();
             return;
         }
         if (hoverRow >= 0) {
@@ -170,6 +244,25 @@ public class GuiWorkbench extends GuiCanvasScreen {
         }
     }
 
+    private void clickRepair() {
+        List<Repair.Candidate> list = repairList();
+        if (hoverRow >= 0) {
+            int index = (int) Math.round(scroll.target()) + hoverRow;
+            if (index < list.size()) {
+                selectedRepair = keyOf(list.get(index));
+                UiSounds.play(ModSounds.ITEM_MOVE);
+            }
+            return;
+        }
+        if (hoverCancel && ClientCraftingState.isCrafting(null)) {
+            ModNetwork.CHANNEL.sendToServer(new PacketWorkbench(PacketWorkbench.CANCEL, "", station));
+            return;
+        }
+        if (hoverMain) {
+            repairAction(selectedRepair(list));
+        }
+    }
+
     private void mainAction(Recipe recipe) {
         if (ClientCraftingState.isCrafting(null)) {
             return;
@@ -187,7 +280,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
-            scroll.by(wheel > 0 ? -1 : 1, maxScroll(listed()));
+            scroll.by(wheel > 0 ? -1 : 1, Math.max(0, rowCount() - VISIBLE_ROWS));
         }
     }
 
@@ -198,6 +291,10 @@ public class GuiWorkbench extends GuiCanvasScreen {
             return;
         }
         if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
+            if (tab == 1) {
+                repairAction(selectedRepair(repairList()));
+                return;
+            }
             Recipe r = selected(listed());
             if (r != null) {
                 mainAction(r);
@@ -207,7 +304,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         super.keyTyped(typedChar, keyCode);
     }
 
-    private void updateHover(double dx, double dy, List<Recipe> list) {
+    private void updateHover(double dx, double dy, int rows) {
         hoverRow = -1;
         hoverTab = -1;
         hoverMain = false;
@@ -219,7 +316,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         }
         if (dx >= LIST_X && dx < LIST_X + ROW_W && dy >= LIST_Y && dy < LIST_Y + VISIBLE_ROWS * ROW_H) {
             hoverRow = (int) ((dy - LIST_Y) / ROW_H);
-            if ((int) Math.round(scroll.target()) + hoverRow >= list.size()) {
+            if ((int) Math.round(scroll.target()) + hoverRow >= rows) {
                 hoverRow = -1;
             }
         }
@@ -237,10 +334,11 @@ public class GuiWorkbench extends GuiCanvasScreen {
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         updateCanvas();
         List<Recipe> list = listed();
-        scroll.tick(maxScroll(list));
+        List<Repair.Candidate> repairs = repairList();
+        scroll.tick(Math.max(0, (tab == 1 ? repairs.size() : list.size()) - VISIBLE_ROWS));
         double dmx = toDesignX(mouseX);
         double dmy = toDesignY(mouseY);
-        updateHover(dmx, dmy, list);
+        updateHover(dmx, dmy, tab == 1 ? repairs.size() : list.size());
         Recipe recipe = selected(list);
 
         drawRect(0, 0, width, height, C_BG);
@@ -251,13 +349,22 @@ public class GuiWorkbench extends GuiCanvasScreen {
         box(PANEL[0], PANEL[1], PANEL[2], PANEL[3], C_PANEL, C_PANEL_EDGE);
         brackets(PANEL[0], PANEL[1], PANEL[2], PANEL[3], 0xFF6A6A6A);
         heading(PANEL, up(station == null ? "ui.despitechernobyl.workbench.title_portable" : "ui.despitechernobyl.workbench.title"),
-                String.valueOf(list.size()));
+                String.valueOf(tab == 1 ? repairs.size() : list.size()));
         drawTabs();
-        drawList(list, dmx, dmy);
         List<String> tooltip = new ArrayList<>();
-        if (recipe != null) {
+        if (tab == 1) {
+            drawRepairList(repairs);
+            Repair.Candidate chosen = selectedRepair(repairs);
+            if (chosen != null) {
+                drawRepairDetails(chosen, dmx, dmy, tooltip);
+            } else {
+                textCentered(I18n.format("ui.despitechernobyl.workbench.repair_empty"), (float) (DETAIL_X + 295), 540, 16, C_LABEL, 0.0F, false, 560);
+            }
+        } else if (recipe != null) {
+            drawList(list, dmx, dmy);
             drawDetails(recipe, dmx, dmy, tooltip);
         } else {
+            drawList(list, dmx, dmy);
             textCentered(I18n.format("ui.despitechernobyl.workbench.empty"), (float) (DETAIL_X + 295), 540, 16, C_LABEL, 0.0F, false, 560);
         }
         drawKeyHints("ui.despitechernobyl.hint.workbench");
@@ -271,7 +378,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         String[] keys = {"ui.despitechernobyl.workbench.tab_craft", "ui.despitechernobyl.workbench.tab_repair", "ui.despitechernobyl.workbench.tab_upgrade"};
         for (int i = 0; i < TABS.length; i++) {
             int[] t = TABS[i];
-            boolean active = i == 0;
+            boolean active = i == tab;
             boolean hover = hoverTab == i;
             box(t[0], t[1], t[2], t[3], active ? 0xFF2A2A2A : 0xFF1E1E1E, active ? 0xFF8A8A8A : hover ? 0xFF4A4A4A : 0xFF303030);
             textMiddleLeft(up(keys[i]), t[0] + 22, (t[1] + t[3]) / 2, 12, active ? C_TEXT : C_DIM, 2.5F, false, t[2] - t[0] - 30);
@@ -351,14 +458,31 @@ public class GuiWorkbench extends GuiCanvasScreen {
             text(I18n.format("ui.despitechernobyl.workbench.blueprint_hint", nameOf(blueprint)), DETAIL_X, y + 8, 14, 0xFFC9A646, 0.0F, false, 590);
         }
 
-        // состояние крафта
+        boolean crafting = drawJobStatus();
+
+        // кнопки
+        boolean can = known && Crafting.hasIngredients(pack(), recipe);
+        boolean enabled = !crafting && (known ? can : true);
+        String label = known ? I18n.format("ui.despitechernobyl.workbench.craft") : I18n.format("ui.despitechernobyl.workbench.learn");
+        drawActionButton(BTN_MAIN, label.toUpperCase(Locale.ROOT), enabled, hoverMain && enabled);
+        if (crafting) {
+            drawActionButton(BTN_CANCEL, up("ui.despitechernobyl.workbench.cancel"), true, hoverCancel);
+        }
+    }
+
+    /** Полоска идущей работы (крафт или ремонт) с подписью, либо «Готово» и сообщение сервера. Возвращает, идёт ли работа. */
+    private boolean drawJobStatus() {
         boolean crafting = ClientCraftingState.isCrafting(null);
-        boolean thisCrafting = ClientCraftingState.isCrafting(recipe.getId());
         if (crafting) {
             String working = ClientCraftingState.jobRecipe();
-            Recipe job = ModRecipeCatalog.get().get(working);
-            String label = job == null ? "" : nameOf(job.getResult().getItemId());
-            text(I18n.format("ui.despitechernobyl.workbench.crafting", label), DETAIL_X, 764, 14, C_TEXT, 0.0F, false, 590);
+            String label;
+            if (ClientCraftingState.jobKind() == CraftingService.JOB_REPAIR) {
+                label = I18n.format("ui.despitechernobyl.workbench.repairing", nameOf(working));
+            } else {
+                Recipe job = ModRecipeCatalog.get().get(working);
+                label = I18n.format("ui.despitechernobyl.workbench.crafting", job == null ? "" : nameOf(job.getResult().getItemId()));
+            }
+            text(label, DETAIL_X, 764, 14, C_TEXT, 0.0F, false, 590);
             drawRect(DETAIL_X, 790, DETAIL_X + 590, 804, 0xFF262626);
             int w = (int) (590 * ClientCraftingState.smoothProgress());
             drawRect(DETAIL_X, 790, DETAIL_X + w, 804, C_TEXT);
@@ -372,12 +496,96 @@ public class GuiWorkbench extends GuiCanvasScreen {
             }
             drawNotice();
         }
+        return crafting;
+    }
 
-        // кнопки
-        boolean can = known && Crafting.hasIngredients(pack(), recipe);
-        boolean enabled = !crafting && (known ? can : true);
-        String label = known ? I18n.format("ui.despitechernobyl.workbench.craft") : I18n.format("ui.despitechernobyl.workbench.learn");
-        drawActionButton(BTN_MAIN, label.toUpperCase(Locale.ROOT), enabled, hoverMain && enabled);
+    private void drawRepairList(List<Repair.Candidate> list) {
+        int shift = scroll.pixels(ROW_H);
+        scissor(LIST_X, LIST_Y, LIST_X + ROW_W, LIST_Y + VISIBLE_ROWS * ROW_H - 8);
+        Repair.Candidate sel = selectedRepair(list);
+        for (int i = 0; i < list.size(); i++) {
+            int y = LIST_Y + i * ROW_H - shift;
+            if (y + ROW_H < LIST_Y || y > LIST_Y + VISIBLE_ROWS * ROW_H) {
+                continue;
+            }
+            Repair.Candidate c = list.get(i);
+            ItemSpec s = c.getSpec();
+            boolean full = c.getCondition() >= Condition.MAX;
+            boolean kit = Repair.hasKit(ClientInventoryState.get(), s);
+            boolean isSel = c == sel;
+            boolean hover = hoverRow >= 0 && (int) Math.round(scroll.target()) + hoverRow == i;
+            box(LIST_X, y, LIST_X + ROW_W, y + ROW_H - 8, isSel ? 0xFF2A2A2A : C_CARD, isSel ? 0xFF8A8A8A : hover ? 0xFF555555 : C_CARD_EDGE);
+            drawItemCell(s, LIST_X + 8, y + 8, 60, 60);
+            drawItem(s, 1, LIST_X + 8, y + 8, 60, 60, false, 44);
+            text(nameOf(s.getId()), LIST_X + 84, y + 12, 17, full ? C_DIM : C_TEXT, 0.0F, true, ROW_W - 190);
+            String where = I18n.format(c.getTarget().isEquipped() ? "ui.despitechernobyl.workbench.repair_equipped" : "ui.despitechernobyl.workbench.repair_pack");
+            String status = full ? I18n.format("ui.despitechernobyl.workbench.repair_full")
+                    : kit ? I18n.format("ui.despitechernobyl.workbench.repair_can") : I18n.format("ui.despitechernobyl.workbench.repair_nokit");
+            int statusColor = full ? C_LABEL : kit ? 0xFF7FB77E : C_LABEL;
+            text(where + "  ·  " + status, LIST_X + 84, y + 40, 13, statusColor, 0.0F, false, ROW_W - 100);
+            drawConditionLabel(s, c.getCondition(), LIST_X + ROW_W - 12, y + 12);
+        }
+        endScissor();
+        if (list.size() > VISIBLE_ROWS) {
+            int trackH = VISIBLE_ROWS * ROW_H - 8;
+            drawRect(LIST_X + ROW_W + 8, LIST_Y, LIST_X + ROW_W + 12, LIST_Y + trackH, 0xFF262626);
+            int thumbH = Math.max(40, trackH * VISIBLE_ROWS / list.size());
+            int thumbY = LIST_Y + (int) ((trackH - thumbH) * (scroll.offset() / Math.max(1, list.size() - VISIBLE_ROWS)));
+            drawRect(LIST_X + ROW_W + 8, thumbY, LIST_X + ROW_W + 12, thumbY + thumbH, 0xFF8A8A8A);
+        }
+    }
+
+    private void drawRepairDetails(Repair.Candidate c, double dmx, double dmy, List<String> tooltip) {
+        ItemSpec s = c.getSpec();
+        float cond = c.getCondition();
+        boolean full = cond >= Condition.MAX;
+        PlacedItem kit = Repair.findKit(ClientInventoryState.get(), s);
+        drawItemCell(s, DETAIL_X, 296, 130, 130);
+        drawItem(s, 1, DETAIL_X, 296, 130, 130, false, 90);
+        drawConditionLabel(s, cond, DETAIL_X + 122, 304);
+        text(nameOf(s.getId()), DETAIL_X + 154, 304, 24, C_TEXT, 0.0F, true, 440);
+        String now = Math.round(cond) + "%";
+        String line = kit != null && !full
+                ? I18n.format("ui.despitechernobyl.workbench.repair_state_after", now, Math.round(Condition.repaired(cond, Repair.amountPerUse(kit.getSpec()))) + "%")
+                : I18n.format("ui.despitechernobyl.workbench.repair_state", now);
+        text(line, DETAIL_X + 154, 348, 14, C_TEXT, 0.0F, false, 440);
+        if (kit != null) {
+            text(I18n.format("ui.despitechernobyl.workbench.time", String.format(Locale.ROOT, "%.1f", kit.getSpec().getRepairSeconds())), DETAIL_X + 154, 376, 14, C_LABEL, 0.0F, false, 440);
+        }
+        if (dmx >= DETAIL_X && dmx < DETAIL_X + 130 && dmy >= 296 && dmy < 426) {
+            tooltip.addAll(itemTooltipLines(s, 1, cond));
+        }
+
+        // ремнабор
+        text(up("ui.despitechernobyl.workbench.repair_kit"), DETAIL_X, 456, 13, C_LABEL, 3.0F, false, 0.0F);
+        drawRect(DETAIL_X, 482, DETAIL_X + 590, 483, 0xFF2A2A2A);
+        ItemSpec kitSpec = kit != null ? kit.getSpec() : null;
+        if (kitSpec == null) {
+            for (ItemSpec candidate : ModItemCatalog.get().all()) {
+                if (Repair.kitFits(s, candidate)) {
+                    kitSpec = candidate;
+                    break;
+                }
+            }
+        }
+        if (kitSpec != null) {
+            drawItemCell(kitSpec, DETAIL_X, 496, 56, 56);
+            drawItem(kitSpec, 1, DETAIL_X, 496, 56, 56, kit == null, 40);
+            text(nameOf(kitSpec.getId()), DETAIL_X + 72, 504, 16, kit != null ? C_TEXT : C_DIM, 0.0F, false, 380);
+            String amount = kit != null ? Repair.usesLeft(kitSpec, kit.getCondition()) + " / " + kitSpec.getRepairUses() : "0";
+            textRight(amount, DETAIL_X + 590, 504, 18, kit != null ? 0xFF7FB77E : C_RED, 0.0F, true);
+            if (dmx >= DETAIL_X && dmx < DETAIL_X + 590 && dmy >= 496 && dmy < 552 && tooltip.isEmpty()) {
+                tooltip.addAll(itemTooltipLines(kitSpec, 1, kit != null ? kit.getCondition() : Condition.MAX));
+            }
+        }
+        String hint = kit == null
+                ? I18n.format("ui.despitechernobyl.workbench.repair_need", kitNameFor(s))
+                : I18n.format("ui.despitechernobyl.workbench.repair_hint", Math.round(Repair.amountPerUse(kit.getSpec())) + "%");
+        text(hint, DETAIL_X, 572, 14, kit == null ? C_LABEL : C_DIM, 0.0F, false, 590);
+
+        boolean crafting = drawJobStatus();
+        boolean enabled = !crafting && kit != null && !full;
+        drawActionButton(BTN_MAIN, up("ui.despitechernobyl.workbench.repair_button"), enabled, hoverMain && enabled);
         if (crafting) {
             drawActionButton(BTN_CANCEL, up("ui.despitechernobyl.workbench.cancel"), true, hoverCancel);
         }
@@ -411,11 +619,22 @@ public class GuiWorkbench extends GuiCanvasScreen {
             case CraftingService.NOTICE_CANCELLED:
                 key = "ui.despitechernobyl.workbench.notice.cancelled";
                 break;
+            case CraftingService.NOTICE_NO_KIT:
+                key = "ui.despitechernobyl.workbench.notice.no_kit";
+                break;
+            case CraftingService.NOTICE_NO_TARGET:
+                key = "ui.despitechernobyl.workbench.notice.no_target";
+                break;
+            case CraftingService.NOTICE_FULL:
+                key = "ui.despitechernobyl.workbench.notice.full";
+                break;
             default:
                 break;
         }
         if (key != null) {
-            text(I18n.format(key), DETAIL_X, 808, 14, code == CraftingService.NOTICE_LEARNED ? 0xFF7FB77E : 0xFFC9A646, 0.0F, false, 590);
+            // сообщение стоит над полоской (на месте подписи «Создаётся»), белое; если над полоской «Готово», то ещё выше
+            int y = ClientCraftingState.justFinished() ? 736 : 764;
+            text(I18n.format(key), DETAIL_X, y, 14, code == CraftingService.NOTICE_LEARNED ? 0xFF7FB77E : C_TEXT, 0.0F, false, 590);
         }
     }
 }

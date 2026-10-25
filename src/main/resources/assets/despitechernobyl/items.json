@@ -1,5 +1,5 @@
 {
-  "_comment": "descRu и descEn: описание в подсказке (по желанию, можно писать несколько предложений; перенос строки \\n). nameRu и nameEn: названия предмета для русского и остальных языков (если не указаны, берётся строка из lang-файла). Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение, toxicCure: то же для отравления химией (антидот), psiCure: то же для пси-излучения (пси-блокатор), heal: сколько здоровья восстанавливает (20 это всё здоровье, 2 одно сердечко), foodHunger и foodSaturation: сытость (всего 20) и насыщение (применяются клавишей C (лечение) и в круговом меню (зажать C)), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости.",
+  "_comment": "descRu и descEn: описание в подсказке (по желанию, можно писать несколько предложений; перенос строки \\n). nameRu и nameEn: названия предмета для русского и остальных языков (если не указаны, берётся строка из lang-файла). Свойства предметов для инвентаря-сетки. Не указан предмет: 1x1, стопка 1, вес 0. slot: DETECTOR, NIGHT_VISION, KNIFE, PRIMARY_WEAPON, SIDEARM, ARMOR, BACKPACK, ARTIFACT_CONTAINER, GRENADE, DEVICE. radiationCure: на сколько единиц дозы радиации снижает одно применение, toxicCure: то же для отравления химией (антидот), psiCure: то же для пси-излучения (пси-блокатор), heal: сколько здоровья восстанавливает (20 это всё здоровье, 2 одно сердечко), foodHunger и foodSaturation: сытость (всего 20) и насыщение (применяются клавишей C (лечение) и в круговом меню (зажать C)), useSeconds: сколько секунд длится применение. protection: рейтинги защиты по видам опасности (RADIATION, CHEMICAL, PSIONIC, THERMAL); capacityBonus/staminaBonus: прибавки к вместимости и выносливости. durable: есть ли у предмета состояние в процентах (по умолчанию броня и оружие). repairClass: у брони и оружия какой ремнабор нужен (armor_light, armor_medium, armor_heavy, pistol, smg, mg, rifle), у ремнабора какой класс он чинит; repairUses: сколько использований в ремнаборе (одно возвращает 100/использований процентов), repairSeconds: сколько секунд длится одно использование.",
   "items": [
     {
       "id": "despitechernobyl:bandage",
@@ -85,6 +85,7 @@
     },
     {
       "id": "despitechernobyl:suit_stalker",
+      "repairClass": "armor_light",
       "width": 3,
       "height": 3,
       "maxStack": 1,
@@ -100,6 +101,7 @@
     },
     {
       "id": "despitechernobyl:suit_hazmat",
+      "repairClass": "armor_heavy",
       "width": 4,
       "height": 4,
       "maxStack": 1,
@@ -311,6 +313,104 @@
       "weight": 0.05,
       "descRu": "Схема сборки микросхемы. Изучается на верстаке, при изучении чертёж расходуется.",
       "descEn": "A microchip assembly diagram. Learned at the workbench; the blueprint is used up."
+    },
+    {
+      "id": "despitechernobyl:repair_kit_armor_light",
+      "repairClass": "armor_light",
+      "repairUses": 4,
+      "repairSeconds": 4.0,
+      "nameRu": "Ремнабор для лёгких костюмов",
+      "nameEn": "Repair kit: light suits",
+      "width": 2,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.8,
+      "descRu": "Чинит лёгкие костюмы на верстаке. 4 использования, каждое возвращает 25% состояния.",
+      "descEn": "Repairs light suits at a workbench. 4 uses, each restores 25% condition."
+    },
+    {
+      "id": "despitechernobyl:repair_kit_armor_medium",
+      "repairClass": "armor_medium",
+      "repairUses": 4,
+      "repairSeconds": 5.0,
+      "nameRu": "Ремнабор для средних костюмов",
+      "nameEn": "Repair kit: medium suits",
+      "width": 2,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.8,
+      "descRu": "Чинит средние костюмы на верстаке. 4 использования, каждое возвращает 25% состояния.",
+      "descEn": "Repairs medium suits at a workbench. 4 uses, each restores 25% condition."
+    },
+    {
+      "id": "despitechernobyl:repair_kit_armor_heavy",
+      "repairClass": "armor_heavy",
+      "repairUses": 4,
+      "repairSeconds": 6.0,
+      "nameRu": "Ремнабор для тяжёлых костюмов",
+      "nameEn": "Repair kit: heavy suits",
+      "width": 2,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.8,
+      "descRu": "Чинит тяжёлые костюмы на верстаке. 4 использования, каждое возвращает 25% состояния.",
+      "descEn": "Repairs heavy suits at a workbench. 4 uses, each restores 25% condition."
+    },
+    {
+      "id": "despitechernobyl:repair_kit_pistol",
+      "repairClass": "pistol",
+      "repairUses": 4,
+      "repairSeconds": 3.0,
+      "nameRu": "Ремнабор для пистолетов",
+      "nameEn": "Repair kit: pistols",
+      "width": 2,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.8,
+      "descRu": "Чинит пистолеты на верстаке. 4 использования, каждое возвращает 25% состояния.",
+      "descEn": "Repairs pistols at a workbench. 4 uses, each restores 25% condition."
+    },
+    {
+      "id": "despitechernobyl:repair_kit_smg",
+      "repairClass": "smg",
+      "repairUses": 4,
+      "repairSeconds": 4.0,
+      "nameRu": "Ремнабор для автоматов",
+      "nameEn": "Repair kit: assault rifles",
+      "width": 2,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.8,
+      "descRu": "Чинит автоматы на верстаке. 4 использования, каждое возвращает 25% состояния.",
+      "descEn": "Repairs assault rifles at a workbench. 4 uses, each restores 25% condition."
+    },
+    {
+      "id": "despitechernobyl:repair_kit_mg",
+      "repairClass": "mg",
+      "repairUses": 4,
+      "repairSeconds": 6.0,
+      "nameRu": "Ремнабор для пулемётов",
+      "nameEn": "Repair kit: machine guns",
+      "width": 2,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.8,
+      "descRu": "Чинит пулемёты на верстаке. 4 использования, каждое возвращает 25% состояния.",
+      "descEn": "Repairs machine guns at a workbench. 4 uses, each restores 25% condition."
+    },
+    {
+      "id": "despitechernobyl:repair_kit_rifle",
+      "repairClass": "rifle",
+      "repairUses": 4,
+      "repairSeconds": 5.0,
+      "nameRu": "Ремнабор для винтовок",
+      "nameEn": "Repair kit: rifles",
+      "width": 2,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.8,
+      "descRu": "Чинит винтовки на верстаке. 4 использования, каждое возвращает 25% состояния.",
+      "descEn": "Repairs rifles at a workbench. 4 uses, each restores 25% condition."
     }
   ]
 }

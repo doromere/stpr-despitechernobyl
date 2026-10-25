@@ -81,6 +81,12 @@ public final class ModItemCatalog {
                             spec = spec.withProtection(HazardType.valueOf(prot.getKey().toUpperCase()), prot.getValue().getAsDouble());
                         }
                     }
+                    if (o.has("repairClass")) {
+                        int uses = o.has("repairUses") ? o.get("repairUses").getAsInt() : 0;
+                        spec = uses > 0
+                                ? spec.withRepairKit(o.get("repairClass").getAsString(), uses, o.has("repairSeconds") ? o.get("repairSeconds").getAsDouble() : 4.0)
+                                : spec.withRepairClass(o.get("repairClass").getAsString());
+                    }
                     if (o.has("durable")) {
                         spec = spec.withDurable(o.get("durable").getAsBoolean());
                     }

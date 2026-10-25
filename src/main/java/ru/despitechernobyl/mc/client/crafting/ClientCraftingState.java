@@ -19,6 +19,8 @@ public final class ClientCraftingState {
 
     private static volatile Set<String> learned = Collections.emptySet();
     private static volatile String jobRecipe = "";
+    private static volatile int jobKind;
+    private static volatile float jobSeconds;
     private static volatile float progress;
     private static volatile int notice;
     private static volatile long noticeAtNanos;
@@ -33,12 +35,14 @@ public final class ClientCraftingState {
     private ClientCraftingState() {
     }
 
-    public static void receive(final List<String> newLearned, final String newJob, final float newProgress, final int newNotice) {
+    public static void receive(final List<String> newLearned, final int newKind, final String newJob, final float newSeconds, final float newProgress, final int newNotice) {
         Minecraft.getMinecraft().addScheduledTask(() -> {
             long now = System.nanoTime();
-            boolean newCraft = jobRecipe.isEmpty() || !jobRecipe.equals(newJob);
+            boolean newCraft = jobRecipe.isEmpty() || !jobRecipe.equals(newJob) || jobKind != newKind;
             learned = new HashSet<>(newLearned);
             jobRecipe = newJob;
+            jobKind = newKind;
+            jobSeconds = newSeconds;
             progress = newProgress;
             baseAtNanos = now;
             if (newCraft) {
@@ -57,12 +61,17 @@ public final class ClientCraftingState {
     private static void playFor(int code, long now) {
         switch (code) {
             case CraftingService.NOTICE_STARTED:
+            case CraftingService.NOTICE_REPAIR_STARTED:
                 UiSounds.play(ModSounds.WORKBENCH_CRAFT_START);
                 break;
             case CraftingService.NOTICE_DONE:
             case CraftingService.NOTICE_DROPPED:
                 doneAtNanos = now;
                 UiSounds.play(ModSounds.WORKBENCH_CRAFT_DONE);
+                break;
+            case CraftingService.NOTICE_REPAIR_DONE:
+                doneAtNanos = now;
+                UiSounds.play(ModSounds.WORKBENCH_REPAIR);
                 break;
             case CraftingService.NOTICE_LEARNED:
                 UiSounds.play(ModSounds.WORKBENCH_LEARN);
@@ -80,11 +89,10 @@ public final class ClientCraftingState {
         if (jobRecipe.isEmpty()) {
             return 0.0F;
         }
-        Recipe recipe = ModRecipeCatalog.get().get(jobRecipe);
         long now = System.nanoTime();
         double target = progress;
-        if (recipe != null && recipe.getSeconds() > 0.0) {
-            target = Math.min(1.0, progress + (now - baseAtNanos) / 1.0e9 / recipe.getSeconds());
+        if (jobSeconds > 0.0F) {
+            target = Math.min(1.0, progress + (now - baseAtNanos) / 1.0e9 / jobSeconds);
         }
         double dt = Math.min(0.25, (now - shownAtNanos) / 1.0e9);
         shownAtNanos = now;
@@ -105,6 +113,11 @@ public final class ClientCraftingState {
     /** Идёт ли сейчас крафт (рецепт {@code id} или любой, если id пустой). */
     public static boolean isCrafting(String id) {
         return !jobRecipe.isEmpty() && (id == null || id.isEmpty() || jobRecipe.equals(id));
+    }
+
+    /** Что идёт сейчас: {@link CraftingService#JOB_CRAFT}, {@link CraftingService#JOB_REPAIR} или {@link CraftingService#JOB_NONE}. */
+    public static int jobKind() {
+        return jobKind;
     }
 
     public static String jobRecipe() {

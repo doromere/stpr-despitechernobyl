@@ -510,12 +510,12 @@ public class GuiGridInventory extends GuiCanvasScreen {
         boolean tall = s.y1 - s.y0 >= 120;
         if (!tall) {
             drawItem(spec, 1, s.x0 + 8, s.y0 + 14, s.x1 - s.x0 - 16, s.y1 - s.y0 - 22, dim, 56);
-            drawConditionBar(spec, inv.getLoadout().getCondition(s.kind, s.index), s.x0 + 8, s.y0 + 14, s.x1 - s.x0 - 16, s.y1 - s.y0 - 22);
+            drawConditionLabel(spec, inv.getLoadout().getCondition(s.kind, s.index), s.badge != null ? s.x1 - 34 : s.x1 - 10, s.y0 + 8);
             return; // низкие карточки (детектор, нож, граната): без подписи внизу, как в макете
         }
         boolean armor = s.kind == SlotKind.ARMOR;
         drawItem(spec, 1, s.x0 + 8, s.y0 + 24, s.x1 - s.x0 - 16, s.y1 - s.y0 - (armor ? 74 : 54), dim, 150);
-        drawConditionBar(spec, inv.getLoadout().getCondition(s.kind, s.index), s.x0 + 8, s.y0 + 24, s.x1 - s.x0 - 16, s.y1 - s.y0 - (armor ? 74 : 54));
+        drawConditionLabel(spec, inv.getLoadout().getCondition(s.kind, s.index), s.badge != null ? s.x1 - 34 : s.x1 - 10, s.y0 + 8);
         int left = s.x0 + 10;
         int right = s.x1 - 10;
         int row = s.y1 - 26;
@@ -573,7 +573,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
             drawItemCell(item.getSpec(), x, y, w, h);
             boolean dim = holding && heldFromGrid && !heldSplit && item.getX() == heldX && item.getY() == heldY;
             drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
-            drawConditionBar(item.getSpec(), item.getCondition(), x, y, w, h);
+            drawConditionLabel(item.getSpec(), item.getCondition(), x + w - 8, y + 7);
             boolean hovered = hitType == HIT_GRID && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
                 outline(x, y, x + w, y + h, C_TEXT);
@@ -674,7 +674,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         int hx = (int) dmx - heldOffX * STEP - CELL / 2;
         int hy = (int) dmy - heldOffY * STEP - CELL / 2;
         drawItem(heldSpec, heldCount, hx, hy, w, h, false);
-        drawConditionBar(heldSpec, heldCondition, hx, hy, w, h);
+        drawConditionLabel(heldSpec, heldCondition, hx + w - 8, hy + 7);
         GlStateManager.popMatrix();
     }
 

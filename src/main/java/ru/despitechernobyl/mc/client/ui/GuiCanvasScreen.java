@@ -25,6 +25,7 @@ import org.lwjgl.opengl.GL12;
 import java.util.ArrayList;
 import java.util.List;
 import ru.despitechernobyl.core.inventory.Encumbrance;
+import ru.despitechernobyl.core.crafting.Repair;
 import ru.despitechernobyl.core.inventory.Condition;
 import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
@@ -312,28 +313,21 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     }
 
     /**
-     * Полоска состояния внизу области предмета (для брони и оружия): зелёная, жёлтая, красная; сломанный предмет (0%) с пустой красной рамкой.
-     * Предметы без износа ничего не получают.
+     * Состояние предмета с износом текстом в правом верхнем углу: «45%» у брони и оружия (всегда белым),
+     * «3/4» у ремнабора (сколько использований осталось). Цифры и знак рисуются одним вызовом на общей базовой линии, поэтому строка ровная.
+     * {@code rightX}: правый край текста, {@code topY}: верх строки (как верх подписи слота).
      */
-    protected void drawConditionBar(ItemSpec spec, float condition, int x, int y, int w, int h) {
+    protected void drawConditionLabel(ItemSpec spec, float condition, int rightX, int topY) {
         if (!spec.isDurable()) {
             return;
         }
-        int left = x + 8;
-        int right = x + w - 8;
-        int top = y + h - 11;
-        int bottom = y + h - 5;
-        if (right - left < 12) {
-            return;
-        }
-        boolean broken = Condition.isBroken(condition);
-        int color = condition >= 60.0F ? 0xFF7FB77E : condition >= 30.0F ? 0xFFC9A646 : 0xFFC0524A;
-        drawRect(left - 1, top - 1, right + 1, bottom + 1, broken ? 0xFFC0524A : 0xFF000000);
-        drawRect(left, top, right, bottom, 0xFF141414);
-        int filled = (int) Math.round((right - left) * Condition.clamp(condition) / Condition.MAX);
-        if (filled > 0) {
-            drawRect(left, top, left + filled, bottom, color);
-        }
+        // состояние всегда белым (решение автора): без цветовых порогов
+        String label = spec.isRepairKit() ? Repair.usesLeft(spec, condition) + "/" + spec.getRepairUses() : Math.round(condition) + "%";
+        int color = C_TEXT;
+        float size = 13.0F;
+        float width = textWidth(label, size, 0.5F, false);
+        float baseline = topY + UiFont.regular().baselineOffset(size * ts());
+        textOnBaseline(label, rightX - width, baseline, size, color, 0.5F, false);
     }
 
     protected static final Map<String, ResourceLocation> ICONS = new HashMap<>();
@@ -468,10 +462,16 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         }
         lines.add(I18n.format("gui.despitechernobyl.inventory.tip.size", spec.getWidth(), spec.getHeight()));
         lines.add(I18n.format("gui.despitechernobyl.inventory.tip.weight", String.format(Locale.ROOT, "%.2f", spec.getWeight() * count)));
-        if (spec.isDurable()) {
+        if (spec.isRepairKit()) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.kit_uses", Repair.usesLeft(spec, condition), spec.getRepairUses()));
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.kit_repairs", I18n.format("ui.despitechernobyl.repair.class." + spec.getRepairClass())));
+        } else if (spec.isDurable()) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.condition", Math.round(condition) + "%"));
             if (Condition.isBroken(condition)) {
                 lines.add(I18n.format("gui.despitechernobyl.inventory.tip.broken"));
+            }
+            if (spec.isRepairable()) {
+                lines.add(I18n.format("gui.despitechernobyl.inventory.tip.repair_class", I18n.format("ui.despitechernobyl.repair.class." + spec.getRepairClass())));
             }
         }
         for (HazardType t : HazardType.values()) {

@@ -146,6 +146,41 @@
           "entryName": "suit_stalker_15"
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_armor_light",
+          "weight": 4
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_armor_medium",
+          "weight": 3
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_armor_heavy",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_pistol",
+          "weight": 4
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_smg",
+          "weight": 3
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_mg",
+          "weight": 1
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_rifle",
+          "weight": 2
+        },
+        {
           "type": "empty",
           "weight": 15
         }

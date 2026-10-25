@@ -30,6 +30,11 @@ public final class ItemCatalog {
         return spec != null ? spec : ItemSpec.simple(id);
     }
 
+    /** Все предметы справочника. */
+    public Collection<ItemSpec> all() {
+        return java.util.Collections.unmodifiableCollection(specs.values());
+    }
+
     public boolean contains(String id) {
         return specs.containsKey(id);
     }

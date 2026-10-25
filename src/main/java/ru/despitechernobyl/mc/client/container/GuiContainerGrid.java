@@ -467,7 +467,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             drawItemCell(item.getSpec(), x, y, w, h);
             boolean dim = holding && dimHeld && !heldSplit && item.getX() == heldX && item.getY() == heldY;
             drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
-            drawConditionBar(item.getSpec(), item.getCondition(), x, y, w, h);
+            drawConditionLabel(item.getSpec(), item.getCondition(), x + w - 8, y + 7);
             boolean hovered = hitType == hitSide && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
                 outline(x, y, x + w, y + h, C_TEXT);
@@ -553,7 +553,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         int hx = (int) dmx - heldOffX * STEP - CELL / 2;
         int hy = (int) dmy - heldOffY * STEP - CELL / 2;
         drawItem(heldSpec, heldCount, hx, hy, w, h, false);
-        drawConditionBar(heldSpec, heldCondition, hx, hy, w, h);
+        drawConditionLabel(heldSpec, heldCondition, hx + w - 8, hy + 7);
         GlStateManager.popMatrix();
     }
 

@@ -56,6 +56,13 @@ public final class ModItems {
     public static final Item BLUEPRINT_ANTIDOTE = new ItemBase("blueprint_antidote", Rarity.RARE);
     public static final Item BLUEPRINT_PSI_BLOCKER = new ItemBase("blueprint_psi_blocker", Rarity.EPIC);
     public static final Item BLUEPRINT_MICROCHIP = new ItemBase("blueprint_microchip", Rarity.EPIC);
+    public static final Item REPAIR_KIT_ARMOR_LIGHT = new ItemBase("repair_kit_armor_light", Rarity.UNCOMMON);
+    public static final Item REPAIR_KIT_ARMOR_MEDIUM = new ItemBase("repair_kit_armor_medium", Rarity.UNCOMMON);
+    public static final Item REPAIR_KIT_ARMOR_HEAVY = new ItemBase("repair_kit_armor_heavy", Rarity.RARE);
+    public static final Item REPAIR_KIT_PISTOL = new ItemBase("repair_kit_pistol", Rarity.UNCOMMON);
+    public static final Item REPAIR_KIT_SMG = new ItemBase("repair_kit_smg", Rarity.UNCOMMON);
+    public static final Item REPAIR_KIT_MG = new ItemBase("repair_kit_mg", Rarity.RARE);
+    public static final Item REPAIR_KIT_RIFLE = new ItemBase("repair_kit_rifle", Rarity.RARE);
     // [new_item.py:fields]
 
     private static final Item[] ALL = {
@@ -74,6 +81,13 @@ public final class ModItems {
             BLUEPRINT_ANTIDOTE,
             BLUEPRINT_PSI_BLOCKER,
             BLUEPRINT_MICROCHIP,
+            REPAIR_KIT_ARMOR_LIGHT,
+            REPAIR_KIT_ARMOR_MEDIUM,
+            REPAIR_KIT_ARMOR_HEAVY,
+            REPAIR_KIT_PISTOL,
+            REPAIR_KIT_SMG,
+            REPAIR_KIT_MG,
+            REPAIR_KIT_RIFLE,
             // [new_item.py:all]
     };
 

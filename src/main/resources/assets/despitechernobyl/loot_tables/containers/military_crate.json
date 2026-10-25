@@ -175,6 +175,41 @@
           "entryName": "suit_hazmat_35"
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_armor_light",
+          "weight": 5
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_armor_medium",
+          "weight": 4
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_armor_heavy",
+          "weight": 3
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_pistol",
+          "weight": 5
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_smg",
+          "weight": 4
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_mg",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:repair_kit_rifle",
+          "weight": 3
+        },
+        {
           "type": "empty",
           "weight": 10
         }
