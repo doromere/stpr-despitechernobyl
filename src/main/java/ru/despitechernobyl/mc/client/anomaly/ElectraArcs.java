@@ -52,6 +52,10 @@ public final class ElectraArcs {
     }
 
     private static final List<Burst> BURSTS = new ArrayList<>();
+    /** Положение камеры в этом кадре: ленты молний поворачиваются к ней лицом. */
+    private static double camX;
+    private static double camY;
+    private static double camZ;
 
     private ElectraArcs() {
     }
@@ -81,6 +85,9 @@ public final class ElectraArcs {
         double px = view.lastTickPosX + (view.posX - view.lastTickPosX) * pt;
         double py = view.lastTickPosY + (view.posY - view.lastTickPosY) * pt;
         double pz = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * pt;
+        camX = px;
+        camY = py + view.getEyeHeight();
+        camZ = pz;
         long now = System.nanoTime();
         double time = now / 1.0e9;
 
@@ -161,7 +168,6 @@ public final class ElectraArcs {
         GlStateManager.enableCull();
         GlStateManager.enableTexture2D();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glLineWidth(1.0F);
         GlStateManager.popMatrix();
     }
 
@@ -182,17 +188,49 @@ public final class ElectraArcs {
             pts[i][1] = y0 + (y1 - y0) * f + (rng.nextDouble() - 0.5) * spread * edge;
             pts[i][2] = z0 + (z1 - z0) * f + (rng.nextDouble() - 0.5) * 2.0 * spread * edge;
         }
-        strip(pts, 7.0F, 0.35F, 0.6F, 1.0F, alpha * 0.22F);
-        strip(pts, 2.2F, 0.85F, 0.93F, 1.0F, alpha);
+        strip(pts, 0.10, 0.35F, 0.6F, 1.0F, alpha * 0.28F);
+        strip(pts, 0.03, 0.88F, 0.95F, 1.0F, alpha);
     }
 
-    private static void strip(double[][] pts, float width, float r, float g, float b, float a) {
-        GL11.glLineWidth(width);
+    /**
+     * Лента вдоль ломаной шириной {@code half × 2} блоков, повёрнутая лицом к камере (линии OpenGL на части драйверов всегда в один пиксель,
+     * поэтому молнии рисуем четырёхугольниками). На стыках звеньев смещения усредняются.
+     */
+    private static void strip(double[][] pts, double half, float r, float g, float b, float a) {
+        int n = pts.length;
+        double[][] side = new double[n][3];
+        for (int i = 0; i < n; i++) {
+            double[] p0 = pts[Math.max(0, i - 1)];
+            double[] p1 = pts[Math.min(n - 1, i + 1)];
+            double dx = p1[0] - p0[0];
+            double dy = p1[1] - p0[1];
+            double dz = p1[2] - p0[2];
+            double vx = camX - pts[i][0];
+            double vy = camY - pts[i][1];
+            double vz = camZ - pts[i][2];
+            // боковой вектор: направление звена × направление на камеру
+            double sx = dy * vz - dz * vy;
+            double sy = dz * vx - dx * vz;
+            double sz = dx * vy - dy * vx;
+            double len = Math.sqrt(sx * sx + sy * sy + sz * sz);
+            if (len < 1.0e-9) {
+                sx = 1.0;
+                sy = 0.0;
+                sz = 0.0;
+                len = 1.0;
+            }
+            side[i][0] = sx / len * half;
+            side[i][1] = sy / len * half;
+            side[i][2] = sz / len * half;
+        }
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_LINE_STRIP, DefaultVertexFormats.POSITION_COLOR);
-        for (double[] p : pts) {
-            buf.pos(p[0], p[1], p[2]).color(r, g, b, a).endVertex();
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        for (int i = 0; i < n - 1; i++) {
+            buf.pos(pts[i][0] - side[i][0], pts[i][1] - side[i][1], pts[i][2] - side[i][2]).color(r, g, b, a).endVertex();
+            buf.pos(pts[i][0] + side[i][0], pts[i][1] + side[i][1], pts[i][2] + side[i][2]).color(r, g, b, a).endVertex();
+            buf.pos(pts[i + 1][0] + side[i + 1][0], pts[i + 1][1] + side[i + 1][1], pts[i + 1][2] + side[i + 1][2]).color(r, g, b, a).endVertex();
+            buf.pos(pts[i + 1][0] - side[i + 1][0], pts[i + 1][1] - side[i + 1][1], pts[i + 1][2] - side[i + 1][2]).color(r, g, b, a).endVertex();
         }
         tess.draw();
     }

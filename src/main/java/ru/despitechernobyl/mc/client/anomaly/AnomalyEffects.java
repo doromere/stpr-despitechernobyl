@@ -173,8 +173,9 @@ public final class AnomalyEffects {
         for (int i = 0; i < sparks; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
             double dist = Math.sqrt(RANDOM.nextDouble()) * radius;
-            world.spawnParticle(EnumParticleTypes.FIREWORKS_SPARK, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * (charge > 0.0 ? 1.6 : 0.5),
-                    cz + Math.sin(ang) * dist, (RANDOM.nextDouble() - 0.5) * 0.03, 0.02 + RANDOM.nextDouble() * 0.03, (RANDOM.nextDouble() - 0.5) * 0.03);
+            // REDSTONE: мелкая точка, цвет задаётся «скоростью» (r, g, b): голубовато-белая искра
+            world.spawnParticle(EnumParticleTypes.REDSTONE, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * (charge > 0.0 ? 1.6 : 0.5),
+                    cz + Math.sin(ang) * dist, 0.55, 0.8, 1.0);
         }
     }
 
@@ -186,12 +187,17 @@ public final class AnomalyEffects {
         double cx = pos.getX() + 0.5;
         double cy = pos.getY() + 0.3;
         double cz = pos.getZ() + 0.5;
-        for (int i = 0; i < 24 + radius * 6; i++) {
+        for (int i = 0; i < 30 + radius * 8; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
             double dist = Math.sqrt(RANDOM.nextDouble()) * radius;
-            double speed = 0.05 + RANDOM.nextDouble() * 0.12;
-            world.spawnParticle(EnumParticleTypes.FIREWORKS_SPARK, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * 1.5, cz + Math.sin(ang) * dist,
-                    Math.cos(ang) * speed, 0.03 + RANDOM.nextDouble() * 0.12, Math.sin(ang) * speed);
+            world.spawnParticle(EnumParticleTypes.REDSTONE, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * 1.8, cz + Math.sin(ang) * dist, 0.55, 0.8, 1.0);
+        }
+        for (int i = 0; i < 4; i++) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double dist = Math.sqrt(RANDOM.nextDouble()) * radius;
+            double speed = 0.04 + RANDOM.nextDouble() * 0.08;
+            world.spawnParticle(EnumParticleTypes.FIREWORKS_SPARK, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble(), cz + Math.sin(ang) * dist,
+                    Math.cos(ang) * speed, 0.05 + RANDOM.nextDouble() * 0.08, Math.sin(ang) * speed);
         }
     }
 
