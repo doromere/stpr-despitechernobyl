@@ -156,3 +156,6 @@ ui.despitechernobyl.editor.offset_z=Смещение Z
 ui.despitechernobyl.editor.link_on=Размер: все оси вместе
 ui.despitechernobyl.editor.link_off=Размер: оси отдельно
 ui.despitechernobyl.editor.reset=Сбросить
+tile.despitechernobyl.anomaly_springboard.name=Аномалия: Трамплин
+death.attack.anomaly_springboard=%1$s был подброшен аномалией
+msg.despitechernobyl.anomaly.radius=Радиус аномалии: %s

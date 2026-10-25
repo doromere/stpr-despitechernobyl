@@ -33,6 +33,13 @@ public class ModConfig {
         @Config.Comment("Показывать окно радиации справа на экране, когда вы в зоне заражения.")
         public boolean showRadiationHud = true;
 
+        @Config.Comment("Искажение воздуха у аномалий (шейдер). Выключите, если мешает или падает скорость кадров, либо у вас моды с шейдерами.")
+        public boolean anomalyDistortion = true;
+
+        @Config.Comment("С какого расстояния (в блоках) видно искажение воздуха у аномалий.")
+        @Config.RangeInt(min = 16, max = 256)
+        public int anomalyDistance = 96;
+
         @Config.Comment("Показывать окно химии (токсичная зона) справа под окном радиации.")
         public boolean showToxicHud = true;
 

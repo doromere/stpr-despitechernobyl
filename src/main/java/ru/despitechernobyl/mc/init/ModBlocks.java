@@ -36,6 +36,7 @@ public final class ModBlocks {
     public static final Block MILITARY_CRATE = new BlockLootContainer(ContainerType.MILITARY_CRATE,
             new double[] {0.079, 0.0, 0.060, 0.921, 0.806, 0.940}); // модель box_4 (большой военный деревянный ящик)
     public static final Block RADIATION_ZONE = new ru.despitechernobyl.mc.block.BlockRadiationZone();
+    public static final Block ANOMALY_SPRINGBOARD = new ru.despitechernobyl.mc.block.BlockAnomalySpringboard();
 
     private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
 
@@ -49,6 +50,7 @@ public final class ModBlocks {
         all.add(METAL_LOCKER);
         all.add(MILITARY_CRATE);
         all.add(RADIATION_ZONE);
+        all.add(ANOMALY_SPRINGBOARD);
         for (PropDefinition prop : loadProps()) {
             all.add(new BlockProp(prop));
         }

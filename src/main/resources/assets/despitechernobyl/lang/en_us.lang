@@ -157,3 +157,6 @@ ui.despitechernobyl.editor.offset_z=Offset Z
 ui.despitechernobyl.editor.link_on=Scale: all axes together
 ui.despitechernobyl.editor.link_off=Scale: axes separate
 ui.despitechernobyl.editor.reset=Reset
+tile.despitechernobyl.anomaly_springboard.name=Anomaly: Springboard
+death.attack.anomaly_springboard=%1$s was thrown by an anomaly
+msg.despitechernobyl.anomaly.radius=Anomaly radius: %s

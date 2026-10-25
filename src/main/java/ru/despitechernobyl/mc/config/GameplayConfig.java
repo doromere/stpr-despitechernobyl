@@ -33,6 +33,31 @@ public class GameplayConfig {
     @Config.Comment("Пси-излучение (пси-зоны): урон от высоких доз.")
     public static final Psi psi = new Psi();
 
+    @Config.Name("anomaly")
+    @Config.Comment("Аномалии: «Трамплин» (подбрасывает вверх).")
+    public static final Anomaly anomaly = new Anomaly();
+
+    public static class Anomaly {
+
+        @Config.Comment("Скорость подброса трамплина вверх (блоков за тик): 1.0 это примерно 8 блоков высоты, 1.15 около 10, 1.4 около 17.")
+        @Config.RangeDouble(min = 0.1, max = 3.0)
+        public double springboardLaunchSpeed = 1.15;
+
+        @Config.Comment("Прямой урон от самого трамплина в единицах здоровья (2 это одно сердечко); отдельно игрок получает урон от падения. 0 = только падение.")
+        @Config.RangeDouble(min = 0.0, max = 100.0)
+        public double springboardDamage = 4.0;
+
+        @Config.Comment("Перезарядка трамплина после срабатывания, секунд.")
+        @Config.RangeDouble(min = 0.2, max = 120.0)
+        public double springboardCooldownSeconds = 2.0;
+
+        @Config.Comment("Действует ли аномалия на игроков в творческом режиме (для проверок можно включить).")
+        public boolean affectCreative = false;
+
+        @Config.Comment("Подбрасывает ли трамплин выброшенные предметы.")
+        public boolean affectItems = true;
+    }
+
     public static class Stamina {
 
         @Config.Comment("Сколько выносливости тратит бег за секунду. При 12 с полного запаса (100) хватает примерно на 8 секунд. Больше число, быстрее устаёшь.")
