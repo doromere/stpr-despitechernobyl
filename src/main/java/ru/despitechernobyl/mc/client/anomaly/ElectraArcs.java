@@ -507,8 +507,9 @@ public final class ElectraArcs {
             double[][] pts = p.pts;
             int n = Math.max(2, (int) Math.ceil((pts.length - 1) * reveal) + 1);
             n = Math.min(n, pts.length);
-            ribbon(pts, n, w * 6.0, r * 0.5F, g * 0.6F, b, (float) (alpha * 0.22), p.flat);
-            ribbon(pts, n, w * 2.4, r * 0.8F, g * 0.88F, b, (float) (alpha * 0.55), p.flat);
+            // внешнее свечение ограничено по ширине, иначе у ближних молний оно превращается в широкие бледные плашки
+            ribbon(pts, n, Math.min(w * 6.0, 0.10 * distScale), r * 0.5F, g * 0.6F, b, (float) (alpha * 0.2), p.flat);
+            ribbon(pts, n, Math.min(w * 2.4, 0.05 * distScale), r * 0.8F, g * 0.88F, b, (float) (alpha * 0.55), p.flat);
             ribbon(pts, n, w * 1.1, 1.0F, 1.0F, 1.0F, (float) Math.min(1.0, alpha * 1.15), p.flat);
         }
     }
