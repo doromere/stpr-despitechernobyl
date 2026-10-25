@@ -18,6 +18,10 @@ public class PacketWorkbench implements IMessage {
     public static final int CANCEL = 3;
     /** Ремонт: в поле рецепта идёт цель, "g:x:y" (клетка рюкзака) или "e:СЛОТ:номер" (надетое). */
     public static final int REPAIR = 4;
+    /** Ступень улучшения: в поле рецепта цель, как у ремонта. */
+    public static final int UPGRADE = 5;
+    /** Установка модификации: в поле рецепта "цель|имя_модификации". */
+    public static final int INSTALL_MOD = 6;
 
     private int action;
     private String recipeId = "";
@@ -67,6 +71,16 @@ public class PacketWorkbench implements IMessage {
                     case REPAIR:
                         CraftingService.startRepair(player, message.recipeId, pos);
                         break;
+                    case UPGRADE:
+                        CraftingService.startUpgrade(player, message.recipeId, pos);
+                        break;
+                    case INSTALL_MOD: {
+                        int bar = message.recipeId.indexOf('|');
+                        if (bar > 0) {
+                            CraftingService.startMod(player, message.recipeId.substring(0, bar), message.recipeId.substring(bar + 1), pos);
+                        }
+                        break;
+                    }
                     case CANCEL:
                         CraftingService.cancel(player, CraftingService.NOTICE_CANCELLED);
                         break;

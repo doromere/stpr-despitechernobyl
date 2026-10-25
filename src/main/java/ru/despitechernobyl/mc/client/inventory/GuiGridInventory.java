@@ -27,6 +27,7 @@ import ru.despitechernobyl.core.inventory.InventoryAction;
 import ru.despitechernobyl.core.inventory.InventoryCodec;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
 import ru.despitechernobyl.core.inventory.ItemSpec;
+import ru.despitechernobyl.core.inventory.ItemState;
 import ru.despitechernobyl.core.inventory.MoveResult;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
@@ -121,7 +122,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
     private SlotKind heldKind;
     private int heldIndex;
     private ItemSpec heldSpec;
-    private float heldCondition = Condition.MAX;
+    private ItemState heldState = ItemState.NEW;
     private int heldCount;
     private boolean heldRotated; // предмет в руке повёрнут (R)
     private boolean heldSplit; // в руке только часть стопки (правая кнопка или Ctrl+клик)
@@ -266,7 +267,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
                 heldOffX = hitX - item.getX();
                 heldOffY = hitY - item.getY();
                 heldSpec = item.getSpec();
-                heldCondition = item.getCondition();
+                heldState = item.getState();
                 heldRotated = item.isRotated();
                 heldSplit = split && item.getCount() > 1;
                 heldCount = heldSplit ? (item.getCount() + 1) / 2 : item.getCount();
@@ -281,7 +282,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
                 heldOffX = 0;
                 heldOffY = 0;
                 heldSpec = spec;
-                heldCondition = inv.getLoadout().getCondition(hitSlot.kind, hitSlot.index);
+                heldState = inv.getLoadout().getState(hitSlot.kind, hitSlot.index);
                 heldRotated = false;
                 heldSplit = false;
                 heldCount = 1;
@@ -510,12 +511,12 @@ public class GuiGridInventory extends GuiCanvasScreen {
         boolean tall = s.y1 - s.y0 >= 120;
         if (!tall) {
             drawItem(spec, 1, s.x0 + 8, s.y0 + 14, s.x1 - s.x0 - 16, s.y1 - s.y0 - 22, dim, 56);
-            drawConditionLabel(spec, inv.getLoadout().getCondition(s.kind, s.index), s.badge != null ? s.x1 - 34 : s.x1 - 10, s.y0 + 8);
+            drawItemState(spec, inv.getLoadout().getState(s.kind, s.index), s.badge != null ? s.x1 - 34 : s.x1 - 10, s.y0 + 8);
             return; // низкие карточки (детектор, нож, граната): без подписи внизу, как в макете
         }
         boolean armor = s.kind == SlotKind.ARMOR;
-        drawItem(spec, 1, s.x0 + 8, s.y0 + 24, s.x1 - s.x0 - 16, s.y1 - s.y0 - (armor ? 74 : 54), dim, 150);
-        drawConditionLabel(spec, inv.getLoadout().getCondition(s.kind, s.index), s.badge != null ? s.x1 - 34 : s.x1 - 10, s.y0 + 8);
+        drawItem(spec, 1, s.x0 + 8, s.y0 + 24, s.x1 - s.x0 - 16, s.y1 - s.y0 - (armor ? 94 : 54), dim, 150);
+        drawItemState(spec, inv.getLoadout().getState(s.kind, s.index), s.badge != null ? s.x1 - 34 : s.x1 - 10, s.y0 + 8);
         int left = s.x0 + 10;
         int right = s.x1 - 10;
         int row = s.y1 - 26;
@@ -530,6 +531,9 @@ public class GuiGridInventory extends GuiCanvasScreen {
                 float w = text(label, cx, cy, 12, C_LABEL, 0.0F, false, 0.0F);
                 text(value, cx + w + 8, cy, 13, C_TEXT, 0.0F, true, 0.0F);
             }
+            // пулестойкость (ступень улучшения и модификации) отдельной строкой над опасностями
+            float bw = text(I18n.format("ui.despitechernobyl.hazard.BULLET"), left, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
+            text(Math.round(inv.bulletResistance()) + "%", left + bw + 8, s.y1 - 68, 13, C_TEXT, 0.0F, true, 0.0F);
         } else if (s.kind == SlotKind.BACKPACK && spec.getSlotKind() == SlotKind.BACKPACK) {
             text(I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()), left, row, 13, C_TEXT, 0.0F, false, right - left);
         } else if (s.kind == SlotKind.BACKPACK) {
@@ -573,7 +577,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
             drawItemCell(item.getSpec(), x, y, w, h);
             boolean dim = holding && heldFromGrid && !heldSplit && item.getX() == heldX && item.getY() == heldY;
             drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
-            drawConditionLabel(item.getSpec(), item.getCondition(), x + w - 8, y + 7);
+            drawItemState(item.getSpec(), item.getState(), x + w - 8, y + 7);
             boolean hovered = hitType == HIT_GRID && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
                 outline(x, y, x + w, y + h, C_TEXT);
@@ -674,7 +678,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         int hx = (int) dmx - heldOffX * STEP - CELL / 2;
         int hy = (int) dmy - heldOffY * STEP - CELL / 2;
         drawItem(heldSpec, heldCount, hx, hy, w, h, false);
-        drawConditionLabel(heldSpec, heldCondition, hx + w - 8, hy + 7);
+        drawItemState(heldSpec, heldState, hx + w - 8, hy + 7);
         GlStateManager.popMatrix();
     }
 
@@ -687,23 +691,23 @@ public class GuiGridInventory extends GuiCanvasScreen {
         List<String> lines = new ArrayList<>();
         ItemSpec spec = null;
         int count = 1;
-        float condition = Condition.MAX;
+        ItemState state = ItemState.NEW;
         if (hitType == HIT_GRID) {
             PlacedItem item = inv.getGrid().itemAt(hitX, hitY);
             if (item != null) {
                 spec = item.getSpec();
                 count = item.getCount();
-                condition = item.getCondition();
+                state = item.getState();
             }
         } else {
             spec = inv.getLoadout().get(hitSlot.kind, hitSlot.index);
-            condition = inv.getLoadout().getCondition(hitSlot.kind, hitSlot.index);
+            state = inv.getLoadout().getState(hitSlot.kind, hitSlot.index);
             if (spec == null) {
                 lines.add(I18n.format("slot.despitechernobyl.full." + hitSlot.kind.name()));
             }
         }
         if (spec != null) {
-            lines.addAll(itemTooltipLines(spec, count, condition));
+            lines.addAll(itemTooltipLines(spec, count, state));
         }
         drawTooltipLines(lines, dmx, dmy);
     }

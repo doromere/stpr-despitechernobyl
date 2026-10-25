@@ -142,5 +142,11 @@
     "sounds": [
       "despitechernobyl:workbench_upgrade__ph1"
     ]
+  },
+  "workbench_upgrade_fail": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:workbench_upgrade_fail__ph1"
+    ]
   }
 }

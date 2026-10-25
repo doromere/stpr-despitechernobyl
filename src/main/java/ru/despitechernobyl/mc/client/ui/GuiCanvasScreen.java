@@ -28,6 +28,10 @@ import ru.despitechernobyl.core.inventory.Encumbrance;
 import ru.despitechernobyl.core.crafting.Repair;
 import ru.despitechernobyl.core.inventory.Condition;
 import ru.despitechernobyl.core.inventory.ItemSpec;
+import ru.despitechernobyl.core.inventory.ItemState;
+import ru.despitechernobyl.core.upgrade.ArmorStats;
+import ru.despitechernobyl.core.upgrade.UpgradeRules;
+import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.Rarity;
 import ru.despitechernobyl.core.radiation.HazardType;
@@ -313,21 +317,32 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     }
 
     /**
-     * Состояние предмета с износом текстом в правом верхнем углу: «45%» у брони и оружия (всегда белым),
-     * «3/4» у ремнабора (сколько использований осталось). Цифры и знак рисуются одним вызовом на общей базовой линии, поэтому строка ровная.
+     * Состояние предмета текстом в правом верхнем углу: «45%» у брони и оружия, «+3  45%» у улучшенной брони, «3/4» у ремнабора
+     * (сколько использований осталось). Всегда белым (решение автора). Всё одной строкой на общей базовой линии, поэтому она ровная.
      * {@code rightX}: правый край текста, {@code topY}: верх строки (как верх подписи слота).
      */
-    protected void drawConditionLabel(ItemSpec spec, float condition, int rightX, int topY) {
-        if (!spec.isDurable()) {
+    protected void drawItemState(ItemSpec spec, ItemState state, int rightX, int topY) {
+        if (!spec.isDurable() && !spec.isUpgradable()) {
             return;
         }
-        // состояние всегда белым (решение автора): без цветовых порогов
-        String label = spec.isRepairKit() ? Repair.usesLeft(spec, condition) + "/" + spec.getRepairUses() : Math.round(condition) + "%";
-        int color = C_TEXT;
+        String label;
+        if (spec.isRepairKit()) {
+            label = Repair.usesLeft(spec, state.getCondition()) + "/" + spec.getRepairUses();
+        } else {
+            label = Math.round(state.getCondition()) + "%";
+            if (spec.isUpgradable() && state.getGrade() > 0) {
+                label = "+" + state.getGrade() + "  " + label;
+            }
+        }
         float size = 13.0F;
         float width = textWidth(label, size, 0.5F, false);
         float baseline = topY + UiFont.regular().baselineOffset(size * ts());
-        textOnBaseline(label, rightX - width, baseline, size, color, 0.5F, false);
+        textOnBaseline(label, rightX - width, baseline, size, C_TEXT, 0.5F, false);
+    }
+
+    /** То же только с износом (для предметов, у которых нет других частей состояния). */
+    protected void drawConditionLabel(ItemSpec spec, float condition, int rightX, int topY) {
+        drawItemState(spec, ItemState.of(condition), rightX, topY);
     }
 
     protected static final Map<String, ResourceLocation> ICONS = new HashMap<>();
@@ -451,6 +466,12 @@ public abstract class GuiCanvasScreen extends GuiScreen {
 
     /** То же с состоянием в процентах: для брони и оружия строка «Состояние», защита с поправкой на износ. */
     protected List<String> itemTooltipLines(ItemSpec spec, int count, float condition) {
+        return itemTooltipLines(spec, count, ItemState.of(condition));
+    }
+
+    /** То же с полным состоянием: износ, ступень улучшения, пулестойкость, модификации. */
+    protected List<String> itemTooltipLines(ItemSpec spec, int count, ItemState state) {
+        float condition = state.getCondition();
         List<String> lines = new ArrayList<>();
         lines.add(RARITY_MARK + String.valueOf(RarityColors.of(spec.getId()).ordinal()) + stackFor(spec, 1).getDisplayName());
         String description = ItemNames.description(spec.getId(), mc.gameSettings.language);
@@ -475,11 +496,36 @@ public abstract class GuiCanvasScreen extends GuiScreen {
             }
         }
         for (HazardType t : HazardType.values()) {
-            if (spec.getProtection(t) > 0.0) {
-                double now = spec.getProtection(t) * (spec.isDurable() ? Condition.effectiveness(condition) : 1.0);
-                lines.add(I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + (int) now
-                        + (now < spec.getProtection(t) ? " / " + (int) spec.getProtection(t) : ""));
+            double full = ArmorStats.protection(spec, state.withCondition(Condition.MAX), t);
+            if (full > 0.0) {
+                double now = ArmorStats.protection(spec, state, t);
+                lines.add(I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + (int) Math.round(now)
+                        + (now < full - 0.5 ? " / " + (int) Math.round(full) : ""));
             }
+        }
+        if (spec.isUpgradable()) {
+            UpgradeRules rules = UpgradeRules.current();
+            double bullet = ArmorStats.bulletResist(spec, state);
+            double bulletFull = ArmorStats.bulletResist(spec, state.withCondition(Condition.MAX));
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.bullet", Math.round(bullet) + "%"
+                    + (bullet < bulletFull - 0.5 ? " / " + Math.round(bulletFull) + "%" : "")));
+            if (rules.getMaxGrade() > 0) {
+                lines.add(I18n.format("gui.despitechernobyl.inventory.tip.grade", state.getGrade(), rules.getMaxGrade()));
+            }
+            UpgradeRules.ClassDef def = rules.classDef(spec.getRepairClass());
+            if (def != null && def.getSlots() > 0) {
+                List<String> names = new ArrayList<>();
+                for (String id : state.getMods()) {
+                    UpgradeRules.ModDef mod = rules.mod(id);
+                    names.add(mod == null ? id : stackFor(ModItemCatalog.get().get(mod.getItemId()), 1).getDisplayName());
+                }
+                lines.add(I18n.format("gui.despitechernobyl.inventory.tip.mods", state.getMods().size(), def.getSlots(),
+                        names.isEmpty() ? I18n.format("gui.despitechernobyl.inventory.tip.mods_none") : String.join(", ", names)));
+            }
+        }
+        UpgradeRules.ModDef modItem = UpgradeRules.current().modForItem(spec.getId());
+        if (modItem != null) {
+            lines.addAll(modEffectLines(modItem));
         }
         if (spec.getRadiationCure() > 0.0) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.cure", (int) spec.getRadiationCure()));
@@ -506,6 +552,31 @@ public abstract class GuiCanvasScreen extends GuiScreen {
             lines.add(I18n.format("ui.despitechernobyl.pack.stamina", (int) spec.getStaminaBonus()));
         }
         return lines;
+    }
+
+    /** Что даёт модификация, строками для подсказки (пулестойкость, защита, вес, лечение). */
+    protected List<String> modEffectLines(UpgradeRules.ModDef mod) {
+        List<String> lines = new ArrayList<>();
+        if (mod.getBulletPoints() != 0.0) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.mod_bullet", signed(mod.getBulletPoints()) + "%"));
+        }
+        for (HazardType t : HazardType.values()) {
+            if (mod.getProtect(t) != 0.0) {
+                lines.add(I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + signed(mod.getProtect(t)));
+            }
+        }
+        if (mod.getWeightPercent() != 0.0) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.mod_weight", signed(mod.getWeightPercent()) + "%"));
+        }
+        if (mod.getRegenPerSecond() > 0.0) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.mod_regen", String.format(Locale.ROOT, "%.1f", mod.getRegenPerSecond())));
+        }
+        return lines;
+    }
+
+    protected static String signed(double value) {
+        String n = value == Math.rint(value) ? String.valueOf((long) value) : String.format(Locale.ROOT, "%.1f", value);
+        return value > 0 ? "+" + n : n;
     }
 
     /** Рисует подсказку рядом с курсором (координаты макета); первая строка заголовок. */

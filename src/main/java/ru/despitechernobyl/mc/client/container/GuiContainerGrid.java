@@ -18,6 +18,7 @@ import ru.despitechernobyl.core.inventory.GridTransfer;
 import ru.despitechernobyl.core.inventory.InventoryAction;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
 import ru.despitechernobyl.core.inventory.ItemSpec;
+import ru.despitechernobyl.core.inventory.ItemState;
 import ru.despitechernobyl.core.inventory.MoveResult;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
@@ -72,7 +73,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private int heldOffX;
     private int heldOffY;
     private ItemSpec heldSpec;
-    private float heldCondition = Condition.MAX;
+    private ItemState heldState = ItemState.NEW;
     private int heldCount;
     private boolean heldRotated; // предмет в руке повёрнут (R)
     private boolean heldSplit; // в руке только часть стопки (правая кнопка или Ctrl+клик)
@@ -319,7 +320,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         heldOffX = hitX - item.getX();
         heldOffY = hitY - item.getY();
         heldSpec = item.getSpec();
-        heldCondition = item.getCondition();
+        heldState = item.getState();
         heldRotated = item.isRotated();
         heldSplit = split && item.getCount() > 1;
         heldCount = heldSplit ? (item.getCount() + 1) / 2 : item.getCount();
@@ -467,7 +468,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             drawItemCell(item.getSpec(), x, y, w, h);
             boolean dim = holding && dimHeld && !heldSplit && item.getX() == heldX && item.getY() == heldY;
             drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
-            drawConditionLabel(item.getSpec(), item.getCondition(), x + w - 8, y + 7);
+            drawItemState(item.getSpec(), item.getState(), x + w - 8, y + 7);
             boolean hovered = hitType == hitSide && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
                 outline(x, y, x + w, y + h, C_TEXT);
@@ -553,7 +554,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         int hx = (int) dmx - heldOffX * STEP - CELL / 2;
         int hy = (int) dmy - heldOffY * STEP - CELL / 2;
         drawItem(heldSpec, heldCount, hx, hy, w, h, false);
-        drawConditionLabel(heldSpec, heldCondition, hx + w - 8, hy + 7);
+        drawItemState(heldSpec, heldState, hx + w - 8, hy + 7);
         GlStateManager.popMatrix();
     }
 
@@ -565,7 +566,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         if (item == null) {
             return;
         }
-        List<String> lines = itemTooltipLines(item.getSpec(), item.getCount(), item.getCondition());
+        List<String> lines = itemTooltipLines(item.getSpec(), item.getCount(), item.getState());
         drawTooltipLines(lines, dmx, dmy);
     }
 }

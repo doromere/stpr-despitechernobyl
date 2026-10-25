@@ -15,6 +15,11 @@ import ru.despitechernobyl.core.crafting.Crafting;
 import ru.despitechernobyl.core.crafting.Ingredient;
 import ru.despitechernobyl.core.crafting.Recipe;
 import ru.despitechernobyl.core.crafting.Repair;
+import ru.despitechernobyl.core.crafting.Upgrade;
+import ru.despitechernobyl.core.inventory.ItemState;
+import ru.despitechernobyl.core.inventory.PlayerInventory;
+import ru.despitechernobyl.core.upgrade.ArmorStats;
+import ru.despitechernobyl.core.upgrade.UpgradeRules;
 import ru.despitechernobyl.core.inventory.Condition;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
@@ -48,12 +53,15 @@ public class GuiWorkbench extends GuiCanvasScreen {
     private static final int VISIBLE_ROWS = 7;
     private static final int DETAIL_X = 930;
     private static final int[] BTN_MAIN = {930, 830, 1230, 886};
+    private static final int MOD_ROWS = 3;
+    private static final int MOD_ROW_Y = 604;
+    private static final int MOD_ROW_H = 40;
     private static final int[] BTN_CANCEL = {1250, 830, 1520, 886};
-    private static final int[][] TABS = {{400, 228, 640, 268}, {652, 228, 892, 268}, {904, 228, 1144, 268}};
+    private static final int[][] TABS = {{400, 228, 640, 268}, {652, 228, 892, 268}, {904, 228, 1144, 268}, {1156, 228, 1396, 268}};
 
     private final BlockPos station; // null: без верстака
     private SmoothScroll scroll = new SmoothScroll();
-    private int tab; // 0 создание, 1 ремонт
+    private int tab; // 0 создание, 1 ремонт, 2 улучшение, 3 модификации
     private String selectedId;
     private String selectedRepair;
     private int hoverRow = -1;
@@ -61,8 +69,8 @@ public class GuiWorkbench extends GuiCanvasScreen {
     private boolean hoverMain;
     private boolean hoverCancel;
     private boolean soundPlayed;
-    private int tabNotice; // нажали заблокированную вкладку: показываем «скоро»
-    private long tabNoticeAt;
+    private String selectedUpgrade;
+    private String selectedMod;
 
     public GuiWorkbench(BlockPos station) {
         this.station = station;
@@ -127,7 +135,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
 
     /** Строк в списке открытой вкладки. */
     private int rowCount() {
-        return tab == 1 ? repairList().size() : listed().size();
+        return tab == 1 ? repairList().size() : tab >= 2 ? upgradeList().size() : listed().size();
     }
 
     private void switchTab(int newTab) {
@@ -209,11 +217,6 @@ public class GuiWorkbench extends GuiCanvasScreen {
     public void clickDesign(double dx, double dy) {
         List<Recipe> list = listed();
         updateHover(dx, dy, rowCount());
-        if (hoverTab == 2) {
-            tabNotice = 1;
-            tabNoticeAt = System.nanoTime();
-            return;
-        }
         if (hoverTab >= 0 && hoverTab != tab) {
             switchTab(hoverTab);
             UiSounds.play(ModSounds.ITEM_MOVE);
@@ -221,6 +224,10 @@ public class GuiWorkbench extends GuiCanvasScreen {
         }
         if (tab == 1) {
             clickRepair();
+            return;
+        }
+        if (tab == 2 || tab == 3) {
+            clickUpgrade(dx, dy);
             return;
         }
         if (hoverRow >= 0) {
@@ -295,6 +302,14 @@ public class GuiWorkbench extends GuiCanvasScreen {
                 repairAction(selectedRepair(repairList()));
                 return;
             }
+            if (tab == 2) {
+                upgradeAction(selectedUpgrade(upgradeList()));
+                return;
+            }
+            if (tab == 3) {
+                installAction(selectedUpgrade(upgradeList()));
+                return;
+            }
             Recipe r = selected(listed());
             if (r != null) {
                 mainAction(r);
@@ -335,10 +350,12 @@ public class GuiWorkbench extends GuiCanvasScreen {
         updateCanvas();
         List<Recipe> list = listed();
         List<Repair.Candidate> repairs = repairList();
-        scroll.tick(Math.max(0, (tab == 1 ? repairs.size() : list.size()) - VISIBLE_ROWS));
+        List<Repair.Candidate> upgrades = upgradeList();
+        int rows = tab == 1 ? repairs.size() : tab >= 2 ? upgrades.size() : list.size();
+        scroll.tick(Math.max(0, rows - VISIBLE_ROWS));
         double dmx = toDesignX(mouseX);
         double dmy = toDesignY(mouseY);
-        updateHover(dmx, dmy, tab == 1 ? repairs.size() : list.size());
+        updateHover(dmx, dmy, rows);
         Recipe recipe = selected(list);
 
         drawRect(0, 0, width, height, C_BG);
@@ -349,7 +366,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         box(PANEL[0], PANEL[1], PANEL[2], PANEL[3], C_PANEL, C_PANEL_EDGE);
         brackets(PANEL[0], PANEL[1], PANEL[2], PANEL[3], 0xFF6A6A6A);
         heading(PANEL, up(station == null ? "ui.despitechernobyl.workbench.title_portable" : "ui.despitechernobyl.workbench.title"),
-                String.valueOf(tab == 1 ? repairs.size() : list.size()));
+                String.valueOf(rows));
         drawTabs();
         List<String> tooltip = new ArrayList<>();
         if (tab == 1) {
@@ -359,6 +376,18 @@ public class GuiWorkbench extends GuiCanvasScreen {
                 drawRepairDetails(chosen, dmx, dmy, tooltip);
             } else {
                 textCentered(I18n.format("ui.despitechernobyl.workbench.repair_empty"), (float) (DETAIL_X + 295), 540, 16, C_LABEL, 0.0F, false, 560);
+            }
+        } else if (tab >= 2) {
+            drawUpgradeList(upgrades);
+            Repair.Candidate chosen = selectedUpgrade(upgrades);
+            if (chosen != null) {
+                if (tab == 2) {
+                    drawUpgradeDetails(chosen, dmx, dmy, tooltip);
+                } else {
+                    drawModsDetails(chosen, dmx, dmy, tooltip);
+                }
+            } else {
+                textCentered(I18n.format("ui.despitechernobyl.workbench.upgrade_empty"), (float) (DETAIL_X + 295), 540, 16, C_LABEL, 0.0F, false, 560);
             }
         } else if (recipe != null) {
             drawList(list, dmx, dmy);
@@ -375,16 +404,14 @@ public class GuiWorkbench extends GuiCanvasScreen {
     }
 
     private void drawTabs() {
-        String[] keys = {"ui.despitechernobyl.workbench.tab_craft", "ui.despitechernobyl.workbench.tab_repair", "ui.despitechernobyl.workbench.tab_upgrade"};
+        String[] keys = {"ui.despitechernobyl.workbench.tab_craft", "ui.despitechernobyl.workbench.tab_repair", "ui.despitechernobyl.workbench.tab_upgrade",
+                "ui.despitechernobyl.workbench.tab_mods"};
         for (int i = 0; i < TABS.length; i++) {
             int[] t = TABS[i];
             boolean active = i == tab;
             boolean hover = hoverTab == i;
             box(t[0], t[1], t[2], t[3], active ? 0xFF2A2A2A : 0xFF1E1E1E, active ? 0xFF8A8A8A : hover ? 0xFF4A4A4A : 0xFF303030);
             textMiddleLeft(up(keys[i]), t[0] + 22, (t[1] + t[3]) / 2, 12, active ? C_TEXT : C_DIM, 2.5F, false, t[2] - t[0] - 30);
-        }
-        if (tabNotice != 0 && (System.nanoTime() - tabNoticeAt) / 1.0e9 < 2.5) {
-            text(I18n.format("ui.despitechernobyl.workbench.soon"), TABS[2][2] + 24, 240, 14, C_LABEL, 0.0F, false, 0.0F);
         }
     }
 
@@ -470,14 +497,286 @@ public class GuiWorkbench extends GuiCanvasScreen {
         }
     }
 
+    // ---------------------------------------------------------------- улучшение и модификации
+
+    /** Броня, которую можно улучшать (надетая, потом рюкзак). */
+    private List<Repair.Candidate> upgradeList() {
+        return Upgrade.candidates(ClientInventoryState.get());
+    }
+
+    private Repair.Candidate selectedUpgrade(List<Repair.Candidate> list) {
+        for (Repair.Candidate c : list) {
+            if (keyOf(c).equals(selectedUpgrade)) {
+                return c;
+            }
+        }
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    private void clickUpgrade(double dx, double dy) {
+        List<Repair.Candidate> list = upgradeList();
+        if (hoverRow >= 0) {
+            int index = (int) Math.round(scroll.target()) + hoverRow;
+            if (index < list.size()) {
+                selectedUpgrade = keyOf(list.get(index));
+                UiSounds.play(ModSounds.ITEM_MOVE);
+            }
+            return;
+        }
+        if (hoverCancel && ClientCraftingState.isCrafting(null)) {
+            ModNetwork.CHANNEL.sendToServer(new PacketWorkbench(PacketWorkbench.CANCEL, "", station));
+            return;
+        }
+        Repair.Candidate chosen = selectedUpgrade(list);
+        if (tab == 3) {
+            List<UpgradeRules.ModDef> mods = Upgrade.modsInPack(ClientInventoryState.get(), UpgradeRules.current());
+            for (int i = 0; i < Math.min(MOD_ROWS, mods.size()); i++) {
+                int y = MOD_ROW_Y + i * MOD_ROW_H;
+                if (dx >= DETAIL_X && dx < DETAIL_X + 590 && dy >= y && dy < y + MOD_ROW_H - 4) {
+                    selectedMod = mods.get(i).getId();
+                    UiSounds.play(ModSounds.ITEM_MOVE);
+                    return;
+                }
+            }
+        }
+        if (hoverMain) {
+            if (tab == 2) {
+                upgradeAction(chosen);
+            } else {
+                installAction(chosen);
+            }
+        }
+    }
+
+    private void upgradeAction(Repair.Candidate c) {
+        if (c == null || station == null || ClientCraftingState.isCrafting(null)
+                || Upgrade.gradeProblem(ClientInventoryState.get(), c.getSpec(), c.getState(), UpgradeRules.current()) != null) {
+            return;
+        }
+        ModNetwork.CHANNEL.sendToServer(new PacketWorkbench(PacketWorkbench.UPGRADE, keyOf(c), station));
+    }
+
+    /** Выбранная модификация из рюкзака (или первая, если выбранной нет в рюкзаке). */
+    private UpgradeRules.ModDef chosenMod() {
+        List<UpgradeRules.ModDef> mods = Upgrade.modsInPack(ClientInventoryState.get(), UpgradeRules.current());
+        for (UpgradeRules.ModDef m : mods) {
+            if (m.getId().equals(selectedMod)) {
+                return m;
+            }
+        }
+        return mods.isEmpty() ? null : mods.get(0);
+    }
+
+    private void installAction(Repair.Candidate c) {
+        UpgradeRules.ModDef mod = chosenMod();
+        if (c == null || mod == null || station == null || ClientCraftingState.isCrafting(null)
+                || Upgrade.modProblem(ClientInventoryState.get(), c.getSpec(), c.getState(), mod, UpgradeRules.current()) != null) {
+            return;
+        }
+        ModNetwork.CHANNEL.sendToServer(new PacketWorkbench(PacketWorkbench.INSTALL_MOD, keyOf(c) + "|" + mod.getId(), station));
+    }
+
+    private String gradeStatus(Repair.Candidate c) {
+        Upgrade.Failure f = Upgrade.gradeProblem(ClientInventoryState.get(), c.getSpec(), c.getState(), UpgradeRules.current());
+        if (f == null) {
+            return I18n.format("ui.despitechernobyl.workbench.upgrade_status_ready");
+        }
+        switch (f) {
+            case NEEDS_REPAIR:
+                return I18n.format("ui.despitechernobyl.workbench.upgrade_status_repair");
+            case MAX_GRADE:
+                return I18n.format("ui.despitechernobyl.workbench.upgrade_status_max");
+            default:
+                return I18n.format("ui.despitechernobyl.workbench.upgrade_status_materials");
+        }
+    }
+
+    private void drawUpgradeList(List<Repair.Candidate> list) {
+        int shift = scroll.pixels(ROW_H);
+        scissor(LIST_X, LIST_Y, LIST_X + ROW_W, LIST_Y + VISIBLE_ROWS * ROW_H - 8);
+        Repair.Candidate sel = selectedUpgrade(list);
+        for (int i = 0; i < list.size(); i++) {
+            int y = LIST_Y + i * ROW_H - shift;
+            if (y + ROW_H < LIST_Y || y > LIST_Y + VISIBLE_ROWS * ROW_H) {
+                continue;
+            }
+            Repair.Candidate c = list.get(i);
+            ItemSpec s = c.getSpec();
+            boolean isSel = c == sel;
+            boolean hover = hoverRow >= 0 && (int) Math.round(scroll.target()) + hoverRow == i;
+            box(LIST_X, y, LIST_X + ROW_W, y + ROW_H - 8, isSel ? 0xFF2A2A2A : C_CARD, isSel ? 0xFF8A8A8A : hover ? 0xFF555555 : C_CARD_EDGE);
+            drawItemCell(s, LIST_X + 8, y + 8, 60, 60);
+            drawItem(s, 1, LIST_X + 8, y + 8, 60, 60, false, 44);
+            text(nameOf(s.getId()), LIST_X + 84, y + 12, 17, C_TEXT, 0.0F, true, ROW_W - 190);
+            String where = I18n.format(c.getTarget().isEquipped() ? "ui.despitechernobyl.workbench.repair_equipped" : "ui.despitechernobyl.workbench.repair_pack");
+            String status = tab == 2 ? gradeStatus(c) : I18n.format("ui.despitechernobyl.workbench.mods_slots", c.getState().getMods().size(), slotsOf(s));
+            text(where + "  ·  " + status, LIST_X + 84, y + 40, 13, C_LABEL, 0.0F, false, ROW_W - 100);
+            drawItemState(s, c.getState(), LIST_X + ROW_W - 12, y + 12);
+        }
+        endScissor();
+        if (list.size() > VISIBLE_ROWS) {
+            int trackH = VISIBLE_ROWS * ROW_H - 8;
+            drawRect(LIST_X + ROW_W + 8, LIST_Y, LIST_X + ROW_W + 12, LIST_Y + trackH, 0xFF262626);
+            int thumbH = Math.max(40, trackH * VISIBLE_ROWS / list.size());
+            int thumbY = LIST_Y + (int) ((trackH - thumbH) * (scroll.offset() / Math.max(1, list.size() - VISIBLE_ROWS)));
+            drawRect(LIST_X + ROW_W + 8, thumbY, LIST_X + ROW_W + 12, thumbY + thumbH, 0xFF8A8A8A);
+        }
+    }
+
+    private static int slotsOf(ItemSpec spec) {
+        UpgradeRules.ClassDef def = UpgradeRules.current().classDef(spec.getRepairClass());
+        return def == null ? 0 : def.getSlots();
+    }
+
+    /** Шапка справа: большая ячейка предмета с состоянием, название, класс. */
+    private void drawUpgradeHeader(Repair.Candidate c, double dmx, double dmy, List<String> tooltip) {
+        ItemSpec s = c.getSpec();
+        drawItemCell(s, DETAIL_X, 296, 130, 130);
+        drawItem(s, 1, DETAIL_X, 296, 130, 130, false, 90);
+        drawItemState(s, c.getState(), DETAIL_X + 122, 304);
+        text(nameOf(s.getId()), DETAIL_X + 154, 304, 24, C_TEXT, 0.0F, true, 440);
+        if (dmx >= DETAIL_X && dmx < DETAIL_X + 130 && dmy >= 296 && dmy < 426) {
+            tooltip.addAll(itemTooltipLines(s, 1, c.getState()));
+        }
+    }
+
+    private void drawUpgradeDetails(Repair.Candidate c, double dmx, double dmy, List<String> tooltip) {
+        ItemSpec s = c.getSpec();
+        ItemState st = c.getState();
+        UpgradeRules rules = UpgradeRules.current();
+        PlayerInventory inv = ClientInventoryState.get();
+        drawUpgradeHeader(c, dmx, dmy, tooltip);
+        boolean maxed = st.getGrade() >= rules.getMaxGrade();
+        int next = st.getGrade() + 1;
+        if (maxed) {
+            text(I18n.format("ui.despitechernobyl.workbench.upgrade_maxed"), DETAIL_X + 154, 348, 14, C_TEXT, 0.0F, false, 440);
+        } else {
+            text(I18n.format("ui.despitechernobyl.workbench.upgrade_grade", st.getGrade(), next), DETAIL_X + 154, 348, 14, C_TEXT, 0.0F, false, 440);
+            ItemState after = st.withGrade(next);
+            text(I18n.format("ui.despitechernobyl.workbench.upgrade_bullet", Math.round(ArmorStats.bulletResist(s, st.withCondition(Condition.MAX))) + "%",
+                    Math.round(ArmorStats.bulletResist(s, after.withCondition(Condition.MAX))) + "%"), DETAIL_X + 154, 372, 14, C_TEXT, 0.0F, false, 440);
+            text(I18n.format("ui.despitechernobyl.workbench.upgrade_chance", Math.round((1.0 - rules.failChance(next)) * 100.0) + "%"),
+                    DETAIL_X + 154, 396, 14, C_TEXT, 0.0F, false, 440);
+        }
+        // материалы: набор класса и материалы ступени
+        text(up("ui.despitechernobyl.workbench.upgrade_materials"), DETAIL_X, 456, 13, C_LABEL, 3.0F, false, 0.0F);
+        drawRect(DETAIL_X, 482, DETAIL_X + 590, 483, 0xFF2A2A2A);
+        int y = 496;
+        if (!maxed) {
+            for (Ingredient in : rules.gradeCost(s.getRepairClass(), next)) {
+                ItemSpec is = spec(in.getItemId());
+                int have = inv.getGrid().totalCount(in.getItemId());
+                boolean enough = have >= in.getCount();
+                drawItemCell(is, DETAIL_X, y, 56, 56);
+                drawItem(is, 1, DETAIL_X, y, 56, 56, false, 40);
+                text(nameOf(in.getItemId()), DETAIL_X + 72, y + 8, 16, C_TEXT, 0.0F, false, 380);
+                textRight(have + " / " + in.getCount(), DETAIL_X + 590, y + 8, 18, enough ? 0xFF7FB77E : C_RED, 0.0F, true);
+                if (dmx >= DETAIL_X && dmx < DETAIL_X + 590 && dmy >= y && dmy < y + 56 && tooltip.isEmpty()) {
+                    tooltip.addAll(itemTooltipLines(is, have));
+                }
+                y += 66;
+            }
+            String hint = st.getCondition() < Condition.MAX ? I18n.format("ui.despitechernobyl.workbench.upgrade_hint_repair")
+                    : I18n.format("ui.despitechernobyl.workbench.upgrade_hint_fail");
+            text(hint, DETAIL_X, y + 4, 13, C_LABEL, 0.0F, false, 590);
+        }
+        boolean crafting = drawJobStatus();
+        boolean enabled = !crafting && !maxed && Upgrade.gradeProblem(inv, s, st, rules) == null;
+        drawActionButton(BTN_MAIN, up("ui.despitechernobyl.workbench.upgrade_button"), enabled, hoverMain && enabled);
+        if (crafting) {
+            drawActionButton(BTN_CANCEL, up("ui.despitechernobyl.workbench.cancel"), true, hoverCancel);
+        }
+    }
+
+    private String modStatus(Upgrade.Failure f) {
+        if (f == null) {
+            return I18n.format("ui.despitechernobyl.workbench.mod_ok");
+        }
+        switch (f) {
+            case NO_SLOT:
+                return I18n.format("ui.despitechernobyl.workbench.mod_noslot");
+            case DUPLICATE:
+                return I18n.format("ui.despitechernobyl.workbench.mod_dup");
+            case NEEDS_REPAIR:
+                return I18n.format("ui.despitechernobyl.workbench.mod_repair");
+            default:
+                return I18n.format("ui.despitechernobyl.workbench.mod_notallowed");
+        }
+    }
+
+    private void drawModsDetails(Repair.Candidate c, double dmx, double dmy, List<String> tooltip) {
+        ItemSpec s = c.getSpec();
+        ItemState st = c.getState();
+        UpgradeRules rules = UpgradeRules.current();
+        PlayerInventory inv = ClientInventoryState.get();
+        drawUpgradeHeader(c, dmx, dmy, tooltip);
+        text(I18n.format("ui.despitechernobyl.workbench.mods_slots", st.getMods().size(), slotsOf(s)), DETAIL_X + 154, 348, 14, C_TEXT, 0.0F, false, 440);
+        text(I18n.format("ui.despitechernobyl.workbench.mods_time", String.format(Locale.ROOT, "%.1f", rules.getModSeconds())), DETAIL_X + 154, 372, 14, C_LABEL, 0.0F, false, 440);
+
+        // что уже установлено
+        text(up("ui.despitechernobyl.workbench.mods_installed"), DETAIL_X, 446, 13, C_LABEL, 3.0F, false, 0.0F);
+        drawRect(DETAIL_X, 470, DETAIL_X + 590, 471, 0xFF2A2A2A);
+        if (st.getMods().isEmpty()) {
+            text(I18n.format("ui.despitechernobyl.workbench.mods_none"), DETAIL_X, 484, 14, C_DIM, 0.0F, false, 590);
+        }
+        int y = 482;
+        for (String id : st.getMods()) {
+            UpgradeRules.ModDef mod = rules.mod(id);
+            if (mod == null || y > 545) {
+                continue;
+            }
+            List<String> effect = modEffectLines(mod);
+            text(nameOf(mod.getItemId()), DETAIL_X, y, 15, C_TEXT, 0.0F, false, 330);
+            if (!effect.isEmpty()) {
+                textRight(effect.get(0), DETAIL_X + 590, y + 1, 13, C_LABEL, 0.0F, false);
+            }
+            y += 20;
+        }
+
+        // модификации в рюкзаке
+        text(up("ui.despitechernobyl.workbench.mods_pack"), DETAIL_X, MOD_ROW_Y - 36, 13, C_LABEL, 3.0F, false, 0.0F);
+        drawRect(DETAIL_X, MOD_ROW_Y - 12, DETAIL_X + 590, MOD_ROW_Y - 11, 0xFF2A2A2A);
+        List<UpgradeRules.ModDef> mods = Upgrade.modsInPack(inv, rules);
+        if (mods.isEmpty()) {
+            text(I18n.format("ui.despitechernobyl.workbench.mods_pack_empty"), DETAIL_X, MOD_ROW_Y, 14, C_DIM, 0.0F, false, 590);
+        }
+        UpgradeRules.ModDef chosen = chosenMod();
+        for (int i = 0; i < Math.min(MOD_ROWS, mods.size()); i++) {
+            UpgradeRules.ModDef mod = mods.get(i);
+            int ry = MOD_ROW_Y + i * MOD_ROW_H;
+            ItemSpec ms = spec(mod.getItemId());
+            boolean sel = chosen != null && chosen.getId().equals(mod.getId());
+            boolean hover = dmx >= DETAIL_X && dmx < DETAIL_X + 590 && dmy >= ry && dmy < ry + MOD_ROW_H - 4;
+            Upgrade.Failure problem = Upgrade.modProblem(inv, s, st, mod, rules);
+            box(DETAIL_X, ry, DETAIL_X + 590, ry + MOD_ROW_H - 4, sel ? 0xFF2A2A2A : C_CARD, sel ? 0xFF8A8A8A : hover ? 0xFF555555 : C_CARD_EDGE);
+            drawItem(ms, 1, DETAIL_X + 4, ry + 2, 34, 34, false, 28);
+            text(nameOf(mod.getItemId()), DETAIL_X + 48, ry + 10, 15, problem == null ? C_TEXT : C_DIM, 0.0F, false, 330);
+            textRight(modStatus(problem), DETAIL_X + 580, ry + 11, 13, problem == null ? 0xFF7FB77E : C_LABEL, 0.0F, false);
+            if (hover && tooltip.isEmpty()) {
+                tooltip.addAll(itemTooltipLines(ms, 1));
+            }
+        }
+        boolean crafting = drawJobStatus();
+        boolean enabled = !crafting && chosen != null && Upgrade.modProblem(inv, s, st, chosen, rules) == null;
+        drawActionButton(BTN_MAIN, up("ui.despitechernobyl.workbench.mods_button"), enabled, hoverMain && enabled);
+        if (crafting) {
+            drawActionButton(BTN_CANCEL, up("ui.despitechernobyl.workbench.cancel"), true, hoverCancel);
+        }
+    }
+
     /** Полоска идущей работы (крафт или ремонт) с подписью, либо «Готово» и сообщение сервера. Возвращает, идёт ли работа. */
     private boolean drawJobStatus() {
         boolean crafting = ClientCraftingState.isCrafting(null);
         if (crafting) {
             String working = ClientCraftingState.jobRecipe();
             String label;
-            if (ClientCraftingState.jobKind() == CraftingService.JOB_REPAIR) {
+            int kind = ClientCraftingState.jobKind();
+            if (kind == CraftingService.JOB_REPAIR) {
                 label = I18n.format("ui.despitechernobyl.workbench.repairing", nameOf(working));
+            } else if (kind == CraftingService.JOB_UPGRADE) {
+                label = I18n.format("ui.despitechernobyl.workbench.upgrading", nameOf(working));
+            } else if (kind == CraftingService.JOB_MOD) {
+                label = I18n.format("ui.despitechernobyl.workbench.installing", nameOf(working));
             } else {
                 Recipe job = ModRecipeCatalog.get().get(working);
                 label = I18n.format("ui.despitechernobyl.workbench.crafting", job == null ? "" : nameOf(job.getResult().getItemId()));
@@ -628,13 +927,40 @@ public class GuiWorkbench extends GuiCanvasScreen {
             case CraftingService.NOTICE_FULL:
                 key = "ui.despitechernobyl.workbench.notice.full";
                 break;
+            case CraftingService.NOTICE_NO_MATERIALS:
+                key = "ui.despitechernobyl.workbench.notice.no_materials";
+                break;
+            case CraftingService.NOTICE_NEEDS_REPAIR:
+                key = "ui.despitechernobyl.workbench.notice.needs_repair";
+                break;
+            case CraftingService.NOTICE_MAX_GRADE:
+                key = "ui.despitechernobyl.workbench.notice.max_grade";
+                break;
+            case CraftingService.NOTICE_NO_SLOT:
+                key = "ui.despitechernobyl.workbench.notice.no_slot";
+                break;
+            case CraftingService.NOTICE_DUPLICATE:
+                key = "ui.despitechernobyl.workbench.notice.duplicate";
+                break;
+            case CraftingService.NOTICE_NOT_ALLOWED:
+                key = "ui.despitechernobyl.workbench.notice.not_allowed";
+                break;
+            case CraftingService.NOTICE_UPGRADE_OK:
+                key = "ui.despitechernobyl.workbench.notice.upgrade_ok";
+                break;
+            case CraftingService.NOTICE_UPGRADE_FAIL:
+                key = "ui.despitechernobyl.workbench.notice.upgrade_fail";
+                break;
+            case CraftingService.NOTICE_MOD_DONE:
+                key = "ui.despitechernobyl.workbench.notice.mod_done";
+                break;
             default:
                 break;
         }
         if (key != null) {
             // сообщение стоит над полоской (на месте подписи «Создаётся»), белое; если над полоской «Готово», то ещё выше
             int y = ClientCraftingState.justFinished() ? 736 : 764;
-            text(I18n.format(key), DETAIL_X, y, 14, code == CraftingService.NOTICE_LEARNED ? 0xFF7FB77E : C_TEXT, 0.0F, false, 590);
+            text(I18n.format(key), DETAIL_X, y, 14, code == CraftingService.NOTICE_LEARNED || code == CraftingService.NOTICE_UPGRADE_OK || code == CraftingService.NOTICE_MOD_DONE ? 0xFF7FB77E : C_TEXT, 0.0F, false, 590);
         }
     }
 }

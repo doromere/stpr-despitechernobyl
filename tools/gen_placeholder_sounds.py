@@ -112,6 +112,8 @@ SOUNDS = {
                                               metal(11), thud(0.05, 140, 0.4), np.zeros(int(SR * 0.08)), metal(12), thud(0.08, 120, 0.5)]), 2),
     "workbench_upgrade__ph1": (np.concatenate([sweep(250, 1300, 0.28, 0.4) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 40 * t(0.28)))),
                                                metal(20), beep(1760, 0.18, 0.4)]), 2),
+    # срыв улучшения: хруст и падающий тон
+    "workbench_upgrade_fail__ph1": (np.concatenate([metal(30) * 0.9, thud(0.06, 90, 0.6), sweep(520, 140, 0.35, 0.45)]), 2),
 }
 
 

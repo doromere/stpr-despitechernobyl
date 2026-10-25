@@ -62,6 +62,7 @@ public final class ClientCraftingState {
         switch (code) {
             case CraftingService.NOTICE_STARTED:
             case CraftingService.NOTICE_REPAIR_STARTED:
+            case CraftingService.NOTICE_UPGRADE_STARTED:
                 UiSounds.play(ModSounds.WORKBENCH_CRAFT_START);
                 break;
             case CraftingService.NOTICE_DONE:
@@ -72,6 +73,14 @@ public final class ClientCraftingState {
             case CraftingService.NOTICE_REPAIR_DONE:
                 doneAtNanos = now;
                 UiSounds.play(ModSounds.WORKBENCH_REPAIR);
+                break;
+            case CraftingService.NOTICE_UPGRADE_OK:
+            case CraftingService.NOTICE_MOD_DONE:
+                doneAtNanos = now;
+                UiSounds.play(ModSounds.WORKBENCH_UPGRADE);
+                break;
+            case CraftingService.NOTICE_UPGRADE_FAIL:
+                UiSounds.play(ModSounds.WORKBENCH_UPGRADE_FAIL);
                 break;
             case CraftingService.NOTICE_LEARNED:
                 UiSounds.play(ModSounds.WORKBENCH_LEARN);

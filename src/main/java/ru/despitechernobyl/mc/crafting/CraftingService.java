@@ -23,6 +23,8 @@ import ru.despitechernobyl.core.crafting.Recipe;
 import ru.despitechernobyl.core.crafting.RecipeBook;
 import ru.despitechernobyl.core.crafting.RecipeCatalog;
 import ru.despitechernobyl.core.crafting.Repair;
+import ru.despitechernobyl.core.crafting.Upgrade;
+import ru.despitechernobyl.core.upgrade.UpgradeRules;
 import ru.despitechernobyl.core.inventory.SlotKind;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
 import ru.despitechernobyl.core.inventory.PlacedItem;
@@ -59,11 +61,23 @@ public final class CraftingService {
     public static final int NOTICE_FULL = 12; // предмет целый, чинить нечего
     public static final int NOTICE_REPAIR_STARTED = 13;
     public static final int NOTICE_REPAIR_DONE = 14;
+    public static final int NOTICE_NO_MATERIALS = 15; // не хватает набора улучшения, материалов или предмета-модификации
+    public static final int NOTICE_NEEDS_REPAIR = 16; // предмет не целый: сначала починить
+    public static final int NOTICE_MAX_GRADE = 17; // уже максимальная ступень
+    public static final int NOTICE_NO_SLOT = 18; // все слоты модификаций заняты
+    public static final int NOTICE_DUPLICATE = 19; // такая модификация (или из той же группы) уже стоит
+    public static final int NOTICE_NOT_ALLOWED = 20; // модификация не подходит классу костюма
+    public static final int NOTICE_UPGRADE_STARTED = 21;
+    public static final int NOTICE_UPGRADE_OK = 22;
+    public static final int NOTICE_UPGRADE_FAIL = 23; // попытка сорвалась: ступень упала, набор и материалы пропали
+    public static final int NOTICE_MOD_DONE = 24;
 
     /** Виды идущей работы в пакете состояния. */
     public static final int JOB_NONE = 0;
     public static final int JOB_CRAFT = 1;
     public static final int JOB_REPAIR = 2;
+    public static final int JOB_UPGRADE = 3;
+    public static final int JOB_MOD = 4;
 
     /** Дальше этого от верстака крафт отменяется (в блоках). */
     private static final double MAX_DISTANCE = 8.0;
@@ -75,12 +89,14 @@ public final class CraftingService {
         final Recipe recipe; // null при ремонте
         final CraftJob job; // null при ремонте
         final Repair.Ticket repair; // null при крафте
+        final Upgrade.Ticket upgrade; // ступень или модификация, иначе null
         final BlockPos station; // null: крафт без верстака
 
         Session(Recipe recipe, BlockPos station) {
             this.recipe = recipe;
             this.job = new CraftJob(recipe);
             this.repair = null;
+            this.upgrade = null;
             this.station = station;
         }
 
@@ -88,15 +104,36 @@ public final class CraftingService {
             this.recipe = null;
             this.job = null;
             this.repair = repair;
+            this.upgrade = null;
+            this.station = station;
+        }
+
+        Session(Upgrade.Ticket upgrade, BlockPos station) {
+            this.recipe = null;
+            this.job = null;
+            this.repair = null;
+            this.upgrade = upgrade;
             this.station = station;
         }
 
         boolean advance(double seconds) {
-            return repair != null ? repair.advance(seconds) : job.advance(seconds);
+            return repair != null ? repair.advance(seconds) : upgrade != null ? upgrade.advance(seconds) : job.advance(seconds);
         }
 
         double progress() {
-            return repair != null ? repair.progress() : job.progress();
+            return repair != null ? repair.progress() : upgrade != null ? upgrade.progress() : job.progress();
+        }
+
+        int kind() {
+            return repair != null ? JOB_REPAIR : upgrade != null ? (upgrade.getKind() == Upgrade.Kind.MOD ? JOB_MOD : JOB_UPGRADE) : JOB_CRAFT;
+        }
+
+        String id() {
+            return repair != null ? repair.getGear().getId() : upgrade != null ? upgrade.getGear().getId() : recipe.getId();
+        }
+
+        float seconds() {
+            return repair != null ? (float) repair.getSeconds() : upgrade != null ? (float) upgrade.getSeconds() : (float) recipe.getSeconds();
         }
     }
 
@@ -189,6 +226,63 @@ public final class CraftingService {
         sendState(player, NOTICE_REPAIR_STARTED);
     }
 
+    /** Начать попытку поднять ступень улучшения брони (цель как у ремонта). Нужен верстак рядом. */
+    public static void startUpgrade(EntityPlayerMP player, String target, BlockPos station) {
+        startUpgradeJob(player, target, null, station);
+    }
+
+    /** Начать установку модификации {@code modId} на броню. Нужен верстак рядом. */
+    public static void startMod(EntityPlayerMP player, String target, String modId, BlockPos station) {
+        startUpgradeJob(player, target, modId == null ? "" : modId, station);
+    }
+
+    private static void startUpgradeJob(EntityPlayerMP player, String target, String modId, BlockPos station) {
+        if (SESSIONS.containsKey(player.getUniqueID())) {
+            sendState(player, NOTICE_BUSY);
+            return;
+        }
+        PlayerInventory inv = PlayerInventoryHolder.of(player);
+        Repair.Target parsed = parseTarget(target);
+        if (inv == null || parsed == null) {
+            sendState(player, NOTICE_NO_TARGET);
+            return;
+        }
+        if (station == null || !nearWorkbench(player, station, MAX_START_DISTANCE)) {
+            sendState(player, NOTICE_FAR);
+            return;
+        }
+        UpgradeRules rules = UpgradeRules.current();
+        Upgrade.Failure[] why = new Upgrade.Failure[1];
+        Upgrade.Ticket ticket = modId == null ? Upgrade.beginGrade(inv, parsed, ModItemCatalog.get(), rules, why)
+                : Upgrade.beginMod(inv, parsed, modId, ModItemCatalog.get(), rules, why);
+        if (ticket == null) {
+            sendState(player, noticeFor(why[0]));
+            return;
+        }
+        ModNetwork.syncInventory(player);
+        SESSIONS.put(player.getUniqueID(), new Session(ticket, station));
+        sendState(player, NOTICE_UPGRADE_STARTED);
+    }
+
+    private static int noticeFor(Upgrade.Failure failure) {
+        switch (failure) {
+            case NEEDS_REPAIR:
+                return NOTICE_NEEDS_REPAIR;
+            case MAX_GRADE:
+                return NOTICE_MAX_GRADE;
+            case NO_MATERIALS:
+                return NOTICE_NO_MATERIALS;
+            case NO_SLOT:
+                return NOTICE_NO_SLOT;
+            case DUPLICATE:
+                return NOTICE_DUPLICATE;
+            case NOT_ALLOWED:
+                return NOTICE_NOT_ALLOWED;
+            default:
+                return NOTICE_NO_TARGET;
+        }
+    }
+
     private static Repair.Target parseTarget(String text) {
         try {
             String[] p = text.split(":");
@@ -212,6 +306,14 @@ public final class CraftingService {
             return;
         }
         PlayerInventory inv = PlayerInventoryHolder.of(player);
+        if (session.upgrade != null) {
+            if (inv != null) {
+                dropLeftovers(player, Upgrade.cancel(inv, session.upgrade, ModItemCatalog.get()));
+                ModNetwork.syncInventory(player);
+            }
+            sendState(player, notice);
+            return;
+        }
         if (session.repair != null) {
             if (inv != null) {
                 dropLeftovers(player, Repair.cancel(inv, session.repair));
@@ -264,6 +366,17 @@ public final class CraftingService {
     private static void finish(EntityPlayerMP player, Session session) {
         SESSIONS.remove(player.getUniqueID());
         PlayerInventory inv = PlayerInventoryHolder.of(player);
+        if (session.upgrade != null) {
+            int result = NOTICE_UPGRADE_OK;
+            if (inv != null) {
+                Upgrade.Result done = Upgrade.finish(inv, session.upgrade, player.getRNG());
+                result = done.getKind() == Upgrade.Kind.MOD ? NOTICE_MOD_DONE : done.isSuccess() ? NOTICE_UPGRADE_OK : NOTICE_UPGRADE_FAIL;
+                dropLeftovers(player, done.getLeftovers());
+                ModNetwork.syncInventory(player);
+            }
+            sendState(player, result);
+            return;
+        }
         if (session.repair != null) {
             int result = NOTICE_REPAIR_DONE;
             if (inv != null) {
@@ -379,9 +492,9 @@ public final class CraftingService {
     private static void sendState(EntityPlayerMP player, int notice) {
         RecipeBook book = PlayerRecipes.of(player);
         Session session = SESSIONS.get(player.getUniqueID());
-        int kind = session == null ? JOB_NONE : session.repair != null ? JOB_REPAIR : JOB_CRAFT;
-        String jobId = session == null ? "" : session.repair != null ? session.repair.getGear().getId() : session.recipe.getId();
-        float seconds = session == null ? 0.0F : session.repair != null ? (float) session.repair.getSeconds() : (float) session.recipe.getSeconds();
+        int kind = session == null ? JOB_NONE : session.kind();
+        String jobId = session == null ? "" : session.id();
+        float seconds = session == null ? 0.0F : session.seconds();
         ModNetwork.CHANNEL.sendTo(new PacketWorkbenchState(book == null ? new java.util.ArrayList<String>() : new java.util.ArrayList<>(book.learnedIds()),
                 kind, jobId, seconds, session == null ? 0.0F : (float) session.progress(), notice), player);
     }
