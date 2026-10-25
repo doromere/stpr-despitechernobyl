@@ -231,7 +231,7 @@ public final class ElectraArcs {
         List<Poly> out = new ArrayList<>();
         // вид разряда крупнее самой зоны (как на видео-референсе, где молнии заполняют весь кадр)
         double reach = radius * 1.6 + 2.0;
-        int arcs = ElectraRules.arcCount(radius) + 2;
+        int arcs = ElectraRules.arcCount(radius) + 4;
         double height = 3.6 + 0.35 * reach;
         double seg = 0.30 + 0.03 * reach;
         for (int i = 0; i < arcs; i++) {
@@ -242,7 +242,7 @@ public final class ElectraArcs {
             double[] dir = {cx + Math.cos(ang) * dist - start[0], cy + 0.05 - start[1], cz + Math.sin(ang) * dist - start[2]};
             norm(dir);
             double len = Math.sqrt(Math.pow(cx + Math.cos(ang) * dist - start[0], 2) + height * height + Math.pow(cz + Math.sin(ang) * dist - start[2], 2));
-            grow(out, rng, start, dir, len, 0, 4, 0.0, seg, false, 0.22);
+            grow(out, rng, start, dir, len, 0, 4, 0.0, seg, false, 0.30);
         }
         for (int i = 0; i < arcs; i++) {
             // веером в стороны на высоте груди и выше
@@ -250,14 +250,14 @@ public final class ElectraArcs {
             double[] start = {cx, cy + 0.8 + rng.nextDouble() * 1.4, cz};
             double[] dir = {Math.cos(ang), 0.15 + rng.nextDouble() * 0.5, Math.sin(ang)};
             norm(dir);
-            grow(out, rng, start, dir, reach * (0.8 + 0.5 * rng.nextDouble()), 0, 4, 0.05, seg, false, 0.21);
+            grow(out, rng, start, dir, reach * (0.8 + 0.5 * rng.nextDouble()), 0, 4, 0.05, seg, false, 0.28);
         }
         for (int i = 0; i < arcs; i++) {
             // по земле от центра
             double ang = rng.nextDouble() * Math.PI * 2.0;
             double[] start = {cx, cy + 0.04, cz};
             double[] dir = {Math.cos(ang), 0.0, Math.sin(ang)};
-            grow(out, rng, start, dir, reach * (0.9 + 0.5 * rng.nextDouble()), 0, 4, 0.0, seg * 0.8, true, 0.26);
+            grow(out, rng, start, dir, reach * (0.9 + 0.5 * rng.nextDouble()), 0, 4, 0.0, seg * 0.8, true, 0.32);
         }
         return out;
     }
@@ -405,7 +405,7 @@ public final class ElectraArcs {
             }
             double alpha = smooth(u / 0.15) * smooth((1.0 - u) / 0.4) * (0.55 + 0.45 * charge);
             double grow = smooth(u / 0.5) * 1.5;
-            drawPolys(web.polys, grow, 1.0, 0.014, 0.9F, 0.94F, 1.0F, alpha, dist, true);
+            drawPolys(web.polys, grow, 1.0, 0.028, 0.9F, 0.94F, 1.0F, alpha, dist, true);
         }
 
         // дуга в центре: мерцает по плавному сигналу, чаще и выше при зарядке
@@ -421,7 +421,7 @@ public final class ElectraArcs {
                 BOLT_SLOTS.put(key, slot);
                 BOLTS.put(key, centerBolt(slot * 104729L + key, cx, cy, cz, 0.9 + 0.7 * charge + 0.12 * radius));
             }
-            drawPolys(BOLTS.get(key), 3.0, 1.0, 0.017, 0.88F, 0.95F, 1.0F, boltAlpha * (0.6 + 0.4 * charge), dist, false);
+            drawPolys(BOLTS.get(key), 3.0, 1.0, 0.032, 0.88F, 0.95F, 1.0F, boltAlpha * (0.6 + 0.4 * charge), dist, false);
             glow += 0.35 * boltAlpha;
         }
         drawGlow(cx, cy + 0.7, cz, 0.45 + 0.55 * charge + 0.04 * radius, (float) (glow * 0.45), 0.62F, 0.7F, 1.0F);
@@ -444,7 +444,7 @@ public final class ElectraArcs {
                 web.index = lIndex;
                 web.polys = groundWeb(lIndex * 15485863L + key, cx, cy, cz, radius, 5);
             }
-            drawPolys(web.polys, smooth(lu / 0.6) * 1.5, 1.0, 0.015, 0.92F, 0.95F, 1.0F, e, dist, true);
+            drawPolys(web.polys, smooth(lu / 0.6) * 1.5, 1.0, 0.03, 0.92F, 0.95F, 1.0F, e, dist, true);
             drawGlow(cx, cy + 0.9, cz, 0.8 + 0.07 * radius, (float) (0.55 * e), 0.7F, 0.76F, 1.0F);
             flashNear = 0.07 * e * proximity(dist, radius);
         }
@@ -467,10 +467,10 @@ public final class ElectraArcs {
         double grow = t < 0.22 ? t / 0.06 : 3.0;
         double keep = 1.0 - 0.7 * clamp01((t - 0.3) / 1.0);
         // земля вспыхивает белым и тут же тускнеет
-        drawGround(cx, cy + 0.06, cz, b.radius * 1.6 + 2.0, (float) (0.65 * env));
-        drawGlow(cx, cy + 1.8, cz, b.radius * 1.4 + 2.0, (float) (0.5 * env), 0.66F, 0.66F, 1.0F);
-        drawPolys(b.tree, grow, keep, 0.02, 0.92F, 0.94F, 1.0F, env, dist, false);
-        return 0.62 * env * proximity(dist, b.radius);
+        drawGround(cx, cy + 0.06, cz, b.radius * 1.6 + 2.0, (float) (0.35 * env));
+        drawGlow(cx, cy + 1.8, cz, b.radius * 1.4 + 2.0, (float) (0.35 * env), 0.66F, 0.66F, 1.0F);
+        drawPolys(b.tree, grow, keep, 0.04, 0.92F, 0.94F, 1.0F, env, dist, false);
+        return 0.4 * env * proximity(dist, b.radius);
     }
 
     /** Чем ближе игрок к аномалии, тем сильнее засветка кадра (внутри зоны полная, дальше убывает). */
