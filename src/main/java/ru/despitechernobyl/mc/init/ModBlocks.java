@@ -36,6 +36,8 @@ public final class ModBlocks {
     public static final Block MILITARY_CRATE = new BlockLootContainer(ContainerType.MILITARY_CRATE,
             new double[] {0.079, 0.0, 0.060, 0.921, 0.806, 0.940}); // модель box_4 (большой военный деревянный ящик)
     public static final Block RADIATION_ZONE = new ru.despitechernobyl.mc.block.BlockRadiationZone();
+    public static final Block WORKBENCH = new ru.despitechernobyl.mc.block.BlockWorkbench();
+    public static final Block WORKBENCH_PART = new ru.despitechernobyl.mc.block.BlockWorkbenchPart();
     public static final Block ANOMALY_SPRINGBOARD = new ru.despitechernobyl.mc.block.BlockAnomalySpringboard();
 
     private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
@@ -51,6 +53,8 @@ public final class ModBlocks {
         all.add(MILITARY_CRATE);
         all.add(RADIATION_ZONE);
         all.add(ANOMALY_SPRINGBOARD);
+        all.add(WORKBENCH);
+        all.add(WORKBENCH_PART);
         for (PropDefinition prop : loadProps()) {
             all.add(new BlockProp(prop));
         }
@@ -60,7 +64,8 @@ public final class ModBlocks {
     private static Item[] buildItemBlocks() {
         Item[] items = new Item[ALL.length];
         for (int i = 0; i < ALL.length; i++) {
-            items[i] = new ItemBlock(ALL[i]).setRegistryName(ALL[i].getRegistryName());
+            items[i] = (ALL[i] == WORKBENCH ? new ru.despitechernobyl.mc.item.ItemBlockWorkbench(ALL[i]) : new ItemBlock(ALL[i]))
+                    .setRegistryName(ALL[i].getRegistryName());
         }
         return items;
     }

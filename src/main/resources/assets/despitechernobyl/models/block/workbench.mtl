@@ -1,0 +1,27 @@
+newmtl m0
+Kd 1.000 1.000 1.000
+map_Kd despitechernobyl:blocks/workbench_0
+
+newmtl m1
+Kd 1.000 1.000 1.000
+map_Kd despitechernobyl:blocks/workbench_1
+
+newmtl m2
+Kd 1.000 1.000 1.000
+map_Kd despitechernobyl:blocks/workbench_2
+
+newmtl m3
+Kd 1.000 1.000 1.000
+map_Kd despitechernobyl:blocks/workbench_3
+
+newmtl m4
+Kd 1.000 1.000 1.000
+map_Kd despitechernobyl:blocks/workbench_4
+
+newmtl m5
+Kd 1.000 1.000 1.000
+map_Kd despitechernobyl:blocks/workbench_5
+
+newmtl m6
+Kd 1.000 1.000 1.000
+map_Kd despitechernobyl:blocks/workbench_6

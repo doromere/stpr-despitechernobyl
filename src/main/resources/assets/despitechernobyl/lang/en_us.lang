@@ -160,3 +160,7 @@ ui.despitechernobyl.editor.reset=Reset
 tile.despitechernobyl.anomaly_springboard.name=Anomaly: Springboard
 death.attack.anomaly_springboard=%1$s was thrown by an anomaly
 msg.despitechernobyl.anomaly.radius=Anomaly radius: %s
+tile.despitechernobyl.workbench.name=Workbench
+tile.despitechernobyl.workbench_part.name=Workbench (second half)
+msg.despitechernobyl.workbench.soon=The workbench window comes in the next step
+msg.despitechernobyl.workbench.no_space=The workbench needs free space to its right

@@ -159,3 +159,7 @@ ui.despitechernobyl.editor.reset=Сбросить
 tile.despitechernobyl.anomaly_springboard.name=Аномалия: Трамплин
 death.attack.anomaly_springboard=%1$s был подброшен аномалией
 msg.despitechernobyl.anomaly.radius=Радиус аномалии: %s
+tile.despitechernobyl.workbench.name=Верстак
+tile.despitechernobyl.workbench_part.name=Верстак (вторая половина)
+msg.despitechernobyl.workbench.soon=Окно верстака появится на следующем шаге
+msg.despitechernobyl.workbench.no_space=Для верстака нужно свободное место справа от него

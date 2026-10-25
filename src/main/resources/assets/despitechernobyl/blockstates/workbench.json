@@ -1,0 +1,103 @@
+{
+  "forge_marker": 1,
+  "defaults": {
+    "model": "despitechernobyl:workbench.obj",
+    "textures": {
+      "#m0": "despitechernobyl:blocks/workbench_0",
+      "#m1": "despitechernobyl:blocks/workbench_1",
+      "#m2": "despitechernobyl:blocks/workbench_2",
+      "#m3": "despitechernobyl:blocks/workbench_3",
+      "#m4": "despitechernobyl:blocks/workbench_4",
+      "#m5": "despitechernobyl:blocks/workbench_5",
+      "#m6": "despitechernobyl:blocks/workbench_6",
+      "particle": "despitechernobyl:blocks/workbench_0"
+    },
+    "custom": {
+      "flip-v": true
+    },
+    "transform": {
+      "gui": {
+        "rotation": [
+          30,
+          225,
+          0
+        ],
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "scale": 0.4
+      },
+      "ground": {
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "translation": [
+          0,
+          3,
+          0
+        ],
+        "scale": 0.25
+      },
+      "fixed": {
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "scale": 0.4
+      },
+      "thirdperson_righthand": {
+        "rotation": [
+          75,
+          45,
+          0
+        ],
+        "translation": [
+          0,
+          2.5,
+          0
+        ],
+        "scale": 0.3
+      },
+      "firstperson_righthand": {
+        "rotation": [
+          0,
+          45,
+          0
+        ],
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "scale": 0.3
+      }
+    }
+  },
+  "variants": {
+    "facing": {
+      "south": {},
+      "west": {
+        "y": 90
+      },
+      "north": {
+        "y": 180
+      },
+      "east": {
+        "y": 270
+      }
+    },
+    "inventory": [
+      {}
+    ]
+  }
+}

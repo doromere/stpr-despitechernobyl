@@ -246,6 +246,110 @@ def write_prop(name, bounds, title, title_en):
     print("     блок-декорация записана: props.json, blockstate, lang. Название в игре: «%s»" % (title or en))
 
 
+def convert_scene(args, js, blob, world):
+    """Сборная модель: все сетки сцены с их положением собираются в один OBJ; у каждого материала своя текстура (m0, m1, ...)."""
+    import re
+    objects = []
+    for ni, node in enumerate(js["nodes"]):
+        if "mesh" not in node:
+            continue
+        m = world(ni)
+        for prim in js["meshes"][node["mesh"]]["primitives"]:
+            attrs = prim["attributes"]
+            pos = [apply(m, p) for p in accessor(js, blob, attrs["POSITION"])]
+            nor = [apply_dir(m, n) for n in accessor(js, blob, attrs["NORMAL"])] if "NORMAL" in attrs else None
+            uv = accessor(js, blob, attrs["TEXCOORD_0"])
+            idx = [i[0] for i in accessor(js, blob, prim["indices"])] if "indices" in prim else list(range(len(pos)))
+            objects.append((pos, nor, uv, idx, prim.get("material", 0), node.get("name", "")))
+    if not objects:
+        sys.exit("ОШИБКА: в файле нет сеток")
+    s = args.scale
+    mins = [min(p[c] * s for o in objects for p in o[0]) for c in range(3)]
+    maxs = [max(p[c] * s for o in objects for p in o[0]) for c in range(3)]
+    n = max(1, args.width_blocks)
+    dx = n / 2.0 - (mins[0] + maxs[0]) / 2
+    dz = 0.5 - (mins[2] + maxs[2]) / 2
+    dy = -mins[1]
+    bounds = [mins[0] + dx, 0.0, mins[2] + dz, maxs[0] + dx, maxs[1] + dy, maxs[2] + dz]
+    if bounds[2] < -1e-6 or bounds[5] > 1 + 1e-6 or bounds[0] < -1e-6 or bounds[3] > n + 1e-6 or bounds[4] > 2.0:
+        print("ВНИМАНИЕ: модель выходит за границы полосы %dx1 блоков (уменьшите --scale)" % n)
+
+    out_dir = os.path.join(ASSETS, "models", "block")
+    tex_dir = os.path.join(ASSETS, "textures", "blocks")
+    os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(tex_dir, exist_ok=True)
+    used = sorted({o[4] for o in objects})
+    mat_names = {mi: "m%d" % k for k, mi in enumerate(used)}
+    verts, texs, norms, faces = [], [], [], []
+    cur_mat = None
+    total_tris = 0
+    for pos, nor, uv, idx, mat, name in sorted(objects, key=lambda o: o[4]):
+        if cur_mat != mat:
+            faces.append("usemtl %s" % mat_names[mat])
+            cur_mat = mat
+        nor = nor or [[0.0, 1.0, 0.0]] * len(pos)
+        for i in range(0, len(idx) - 2, 3):
+            tri = []
+            for k in (idx[i], idx[i + 1], idx[i + 2]):
+                nn = nor[k]
+                ln = math.sqrt(sum(c * c for c in nn)) or 1.0
+                tri.append([pos[k][0] * s + dx, pos[k][1] * s + dy, pos[k][2] * s + dz, nn[0] / ln, nn[1] / ln, nn[2] / ln, uv[k][0], uv[k][1]])
+            for poly, iu, iv in split_by_uv_cells(tri):
+                face = []
+                for v in poly:
+                    u = min(1.0, max(0.0, v[6] - iu))
+                    w = min(1.0, max(0.0, v[7] - iv))
+                    verts.append("v %.5f %.5f %.5f" % (v[0], v[1], v[2]))
+                    texs.append("vt %.5f %.5f" % (u, 1.0 - w))
+                    norms.append("vn %.5f %.5f %.5f" % (v[3], v[4], v[5]))
+                    face.append(len(verts))
+                for t in range(1, len(face) - 1):
+                    faces.append("f %d/%d/%d %d/%d/%d %d/%d/%d" % (face[0], face[0], face[0], face[t], face[t], face[t], face[t + 1], face[t + 1], face[t + 1]))
+                    total_tris += 1
+    lines = ["# %s: сборная модель из .glb (tools/glb_to_block_model.py --scene)" % args.name, "mtllib %s.mtl" % args.name, "o %s" % args.name]
+    lines += verts + texs + norms + faces
+    open(os.path.join(out_dir, args.name + ".obj"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    mtl = []
+    textures = {}
+    for k, mi in enumerate(used):
+        mtl.append("newmtl m%d\nKd 1.000 1.000 1.000\nmap_Kd %s:blocks/%s_%d\n" % (k, MOD, args.name, k))
+        image = js["images"][js["textures"][js["materials"][mi]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]]
+        view = js["bufferViews"][image["bufferView"]]
+        png = blob[view.get("byteOffset", 0):view.get("byteOffset", 0) + view["byteLength"]]
+        tex = Image.open(io.BytesIO(png))
+        if tex.mode == "RGBA" and tex.getchannel("A").getextrema()[0] < 250:
+            tex = tex.convert("RGBA")  # настоящая прозрачность (края бумаги, решётки) оставляем
+        else:
+            tex = tex.convert("RGB")
+        side = min(args.max_texture, max(tex.size))
+        tex = tex.resize((side, side), Image.LANCZOS)  # квадрат: Minecraft считает неквадратную текстуру анимацией
+        tex.save(os.path.join(tex_dir, "%s_%d.png" % (args.name, k)), optimize=True)
+        textures[k] = (js["materials"][mi].get("name", ""), tex.size)
+    open(os.path.join(out_dir, args.name + ".mtl"), "w", encoding="utf-8").write("\n".join(mtl))
+    print("OK: сборная модель %s: объектов %d, материалов %d, треугольников %d" % (args.name, len(objects), len(used), total_tris))
+    for k, (nm, sz) in textures.items():
+        print("     текстура m%d: %s (%dx%d)" % (k, nm, sz[0], sz[1]))
+    print("     границы в полосе %dx1 блоков: [%s]" % (n, ", ".join("%.3f" % b for b in bounds)))
+    if args.blockstate:
+        write_scene_blockstate(args.name, len(used))
+
+
+def write_scene_blockstate(name, materials):
+    """blockstate сборной модели: текстура у каждого материала, поворот лицом к игроку."""
+    import json
+    textures = {"#m%d" % k: "%s:blocks/%s_%d" % (MOD, name, k) for k in range(materials)}
+    textures["particle"] = "%s:blocks/%s_0" % (MOD, name)
+    state = {"forge_marker": 1,
+             "defaults": {"model": "%s:%s.obj" % (MOD, name), "textures": textures, "custom": {"flip-v": True}, "transform": "forge:default-block"},
+             "variants": {"facing": {"south": {}, "west": {"y": 90}, "north": {"y": 180}, "east": {"y": 270}}, "inventory": [{}]}}
+    path = os.path.join(ASSETS, "blockstates", name + ".json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(state, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    print("     blockstate:", path)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("glb")
@@ -256,12 +360,19 @@ def main():
                     help="сделать блок-декорацию без лута: blockstate, запись в props.json и названия в lang (одной командой, больше ничего править не надо)")
     ap.add_argument("--title", default="", help="название блока по-русски (для --prop)")
     ap.add_argument("--title-en", default="", help="название блока по-английски (для --prop)")
+    ap.add_argument("--scene", action="store_true",
+                    help="сборная модель: в файле несколько предметов и материалов (верстак со столом и приборами). Все сетки собираются в одну модель, у каждого материала своя текстура")
+    ap.add_argument("--width-blocks", type=int, default=1,
+                    help="для --scene: сколько блоков в ширину занимает модель (по оси X, 1 или 2); модель ставится по центру этой полосы")
     ap.add_argument("--blockstate", action="store_true",
                     help="создать и blockstate для контейнера с лутом (поворот лицом к игроку и поддержка редактора объектов)")
     args = ap.parse_args()
 
     js, blob = load_glb(args.glb)
     world = world_matrices(js)
+    if args.scene:
+        convert_scene(args, js, blob, world)
+        return
     skin_nodes = [i for i, n in enumerate(js["nodes"]) if "mesh" in n]
     if not skin_nodes:
         sys.exit("ОШИБКА: в файле нет сетки")
