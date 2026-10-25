@@ -1,7 +1,7 @@
 # Как добавить контент
 
 ## Новый предмет
-Самый простой путь: одна команда `python tools/new_item.py ...`, подробности и все поля в [17-adding-items.md](17-adding-items.md). Ниже то же самое руками.
+Самый простой путь: одна команда `python tools/new_item.py ...`, подробности и все поля в [17-adding-items.md](17-adding-items.md). Рецепты верстака: [23-recipes-guide.md](23-recipes-guide.md). Ниже то же самое руками.
 
 1. `mc/init/ModItems.java`: добавьте поле, например
    `public static final Item BATTERY = new ItemBase("battery", Rarity.UNCOMMON);`
