@@ -57,7 +57,7 @@ public final class AnomalyDistortionRenderer {
         double strength;
         double swirl;
         double core;
-        double charge;
+        double dome;
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
@@ -98,7 +98,7 @@ public final class AnomalyDistortionRenderer {
             double radius = vortex ? VortexRules.pullRadius(tile.getRadius(), GameplayConfig.anomaly.vortexPullRadiusScale) * 0.85 : tile.getRadius();
             // центр искажения: купол над землёй, чуть выше маркера
             double cx = tile.getPos().getX() + 0.5;
-            double cy = tile.getPos().getY() + (vortex ? 1.0 : radius * 0.45); // у воронки центр на уровне груди игрока над маркером
+            double cy = tile.getPos().getY() + (vortex ? 0.9 : radius * 0.45); // у воронки центр купола чуть выше земли
             double cz = tile.getPos().getZ() + 0.5;
             double dx = cx - camX;
             double dy = cy - camY;
@@ -131,10 +131,10 @@ public final class AnomalyDistortionRenderer {
             double cw2 = pr[3] * ex + pr[7] * ey + pr[11] * ez2 + pr[15];
             s.front = cw2 > 1.0e-3 ? Math.max(0.0, Math.min(1.0, (cz2 / cw2) * 0.5 + 0.5)) : 0.0;
             s.strength = Math.max(0.0, Math.min(1.0, (maxDist - dist) / 24.0));
-            s.swirl = vortex ? 0.45 + 1.1 * AnomalyEffects.chargeLevel(tile.getPos()) : 0.0;
-            s.charge = vortex ? AnomalyEffects.chargeLevel(tile.getPos()) : 0.0;
-            // видимый радиус тёмного ядра: около 0.8 от смертельного ядра, в долях области искажения
-            s.core = vortex ? Math.max(0.10, Math.min(0.5, VortexRules.coreRadius(tile.getRadius(), GameplayConfig.anomaly.vortexCoreRadius) * 0.8 / radius)) : 0.0;
+            s.swirl = vortex ? 0.12 + 0.8 * AnomalyEffects.chargeLevel(tile.getPos()) : 0.0; // в покое едва заметная закрутка воздуха
+            // купол дымки: примерно с зону срабатывания, в долях области искажения
+            s.core = vortex ? Math.max(0.28, Math.min(0.62, tile.getRadius() * 1.15 / radius)) : 0.0;
+            s.dome = vortex ? AnomalyEffects.shock(tile.getPos()) : 0.0;
             spots.add(s);
         }
         if (spots.isEmpty()) {
@@ -183,7 +183,7 @@ public final class AnomalyDistortionRenderer {
             GL20.glUniform1f(AnomalyShader.uFront, (float) s.front);
             GL20.glUniform1f(AnomalyShader.uSwirl, (float) s.swirl);
             GL20.glUniform1f(AnomalyShader.uCore, (float) s.core);
-            GL20.glUniform1f(AnomalyShader.uCharge, (float) s.charge);
+            GL20.glUniform1f(AnomalyShader.uDome, (float) s.dome);
             double x0 = Math.max(0.0, s.sx - s.rx);
             double x1 = Math.min(w, s.sx + s.rx);
             double y0 = Math.max(0.0, s.sy - s.ry);

@@ -44,6 +44,8 @@ public final class AnomalyEffects {
     private static final double AMBIENT_DISTANCE = 48.0;
     /** Состояние блока для «сухой листвы»: тёмно-бурые еловые доски. */
     private static final int LITTER_ID = Block.getStateId(Blocks.PLANKS.getStateFromMeta(1));
+    /** Светлые обрывки (бумага, пластик): белая шерсть даёт мелкие белые кусочки. */
+    private static final int CHIP_ID = Block.getStateId(Blocks.WOOL.getDefaultState());
 
     private AnomalyEffects() {
     }
@@ -109,8 +111,28 @@ public final class AnomalyEffects {
                 continue;
             }
             spawnVortexAmbient(mc.world, tile.getPos(), tile.getRadius(), chargeLevel(tile.getPos()));
-            spawnCoreSparks(mc.world, tile.getPos(), chargeLevel(tile.getPos()));
         }
+    }
+
+    /**
+     * Сила «ударного импульса» воронки 0..1 в этот момент (для купола бледной дымки в шейдере). По записи-референсу автора: в тихом состоянии
+     * раз в две секунды вспыхивает слабый короткий импульс (быстро нарастает и плавно гаснет), после срабатывания импульсы частые и сильнее,
+     * при разряде самый сильный. У каждой воронки своя фаза, чтобы соседние не мигали в такт.
+     */
+    public static double shock(BlockPos pos) {
+        double charge = chargeLevel(pos);
+        double now = System.nanoTime() / 1.0e9;
+        double period = charge > 0.0 ? 0.75 : 2.0;
+        double base = charge > 0.0 ? 0.8 + 0.2 * charge : 0.85;
+        double phase = (pos.getX() * 0.37 + pos.getZ() * 0.61) % period;
+        double u = ((now + phase) % period + period) % period;
+        double env = u < 0.06 ? u / 0.06 : Math.exp(-(u - 0.06) * (charge > 0.0 ? 7.0 : 5.0));
+        double value = base * env;
+        double pulse = pulsePhase(pos);
+        if (pulse >= 0.0) {
+            value = Math.max(value, 1.0 - pulse * 0.8); // разряд: дымка вспыхивает сразу и держится
+        }
+        return Math.max(0.0, Math.min(1.0, value));
     }
 
     private static void spawnVortexAmbient(World world, BlockPos pos, int radius, double charge) {
@@ -119,41 +141,36 @@ public final class AnomalyEffects {
         double cz = pos.getZ() + 0.5;
         boolean active = charge > 0.0;
         double pullRadius = VortexRules.pullRadius(radius, GameplayConfig.anomaly.vortexPullRadiusScale);
-        int leavesId = LITTER_ID; // сухая листва и щепки (у листьев в частицах нет окраски, они были бы чёрными)
-        // в покое немного, при зарядке много
-        int count = active ? 3 + (int) (charge * 6.0) : (world.getTotalWorldTime() % 2 == 0 ? 1 : 0);
-        for (int i = 0; i < count; i++) {
+        // по референсу в покое видно почти только редкие светлые обрывки (бумага, пластик), кружащие невысоко над землёй
+        int chips = active ? 2 + (int) (charge * 4.0) : (world.getTotalWorldTime() % 7 == 0 ? 1 : 0);
+        for (int i = 0; i < chips; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
             double reach = active ? pullRadius : Math.max(1.5, radius);
-            double dist = (0.25 + RANDOM.nextDouble() * 0.75) * reach;
-            double height = RANDOM.nextDouble() * (active ? 1.8 : 1.2);
-            // по часовой стрелке и к центру; при зарядке быстрее и сильнее к центру
-            double tangent = (active ? 0.16 : 0.07) * (0.6 + 0.4 * (1.0 - dist / reach));
-            double inward = active ? 0.07 + 0.10 * charge : 0.02;
-            double sx = Math.sin(ang) * tangent - Math.cos(ang) * inward;
-            double sz = -Math.cos(ang) * tangent - Math.sin(ang) * inward;
-            double px = cx + Math.cos(ang) * dist;
-            double pz = cz + Math.sin(ang) * dist;
-            if (RANDOM.nextInt(3) == 0) {
-                world.spawnParticle(EnumParticleTypes.BLOCK_DUST, px, cy + height, pz, sx, 0.04, sz, leavesId);
-            } else {
-                world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL, px, cy + height * 0.5, pz, sx, 0.01, sz);
-            }
+            double dist = (0.2 + RANDOM.nextDouble() * 0.8) * reach;
+            double height = 0.15 + RANDOM.nextDouble() * (active ? 1.6 : 1.1);
+            double tangent = (active ? 0.14 : 0.06) * (0.6 + 0.4 * (1.0 - dist / reach));
+            double inward = active ? 0.06 + 0.10 * charge : 0.015;
+            world.spawnParticle(EnumParticleTypes.BLOCK_DUST, cx + Math.cos(ang) * dist, cy + height, cz + Math.sin(ang) * dist,
+                    Math.sin(ang) * tangent - Math.cos(ang) * inward, 0.045, -Math.cos(ang) * tangent - Math.sin(ang) * inward, CHIP_ID);
         }
-    }
-
-    /** Фиолетовые искры (частицы портала) летят к ядру воронки: в покое редко, при зарядке потоком. */
-    private static void spawnCoreSparks(World world, BlockPos pos, double charge) {
-        double cx = pos.getX() + 0.5;
-        double cy = pos.getY() + 1.0;
-        double cz = pos.getZ() + 0.5;
-        int count = charge > 0.0 ? 2 + (int) (charge * 4.0) : (world.getTotalWorldTime() % 3 == 0 ? 1 : 0);
-        for (int i = 0; i < count; i++) {
-            double ox = (RANDOM.nextDouble() - 0.5) * 2.4;
-            double oy = (RANDOM.nextDouble() - 0.5) * 1.8;
-            double oz = (RANDOM.nextDouble() - 0.5) * 2.4;
-            // частица портала стартует со смещением и летит в заданную точку: рисует поток к центру
-            world.spawnParticle(EnumParticleTypes.PORTAL, cx, cy, cz, ox, oy, oz);
+        if (active) {
+            // при зарядке добавляется пыль и сухая листва, летящие к центру
+            int dust = 1 + (int) (charge * 4.0);
+            for (int i = 0; i < dust; i++) {
+                double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+                double dist = (0.25 + RANDOM.nextDouble() * 0.75) * pullRadius;
+                double tangent = 0.14 * (0.6 + 0.4 * (1.0 - dist / pullRadius));
+                double inward = 0.07 + 0.10 * charge;
+                double sx = Math.sin(ang) * tangent - Math.cos(ang) * inward;
+                double sz = -Math.cos(ang) * tangent - Math.sin(ang) * inward;
+                double px = cx + Math.cos(ang) * dist;
+                double pz = cz + Math.sin(ang) * dist;
+                if (RANDOM.nextInt(3) == 0) {
+                    world.spawnParticle(EnumParticleTypes.BLOCK_DUST, px, cy + RANDOM.nextDouble() * 1.4, pz, sx, 0.04, sz, LITTER_ID);
+                } else {
+                    world.spawnParticle(EnumParticleTypes.CLOUD, px, cy + RANDOM.nextDouble() * 0.8, pz, sx, 0.01, sz);
+                }
+            }
         }
     }
 
@@ -170,18 +187,18 @@ public final class AnomalyEffects {
             ground = Blocks.DIRT.getDefaultState();
         }
         int groundId = Block.getStateId(ground);
-        int soulId = Block.getStateId(Blocks.SOUL_SAND.getDefaultState());
-        for (int i = 0; i < 40 + radius * 8; i++) {
+        // по референсу разряд это скорее бледная пыльная дымка, чем чёрный дым: серые клубы и комья земли
+        for (int i = 0; i < 26 + radius * 5; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
-            double speed = 0.08 + RANDOM.nextDouble() * 0.30;
-            world.spawnParticle(EnumParticleTypes.SMOKE_LARGE, cx, cy + RANDOM.nextDouble() * 0.8, cz,
-                    Math.cos(ang) * speed, 0.02 + RANDOM.nextDouble() * 0.10, Math.sin(ang) * speed);
+            double speed = 0.06 + RANDOM.nextDouble() * 0.22;
+            world.spawnParticle(EnumParticleTypes.EXPLOSION_NORMAL, cx, cy + RANDOM.nextDouble() * 0.8, cz,
+                    Math.cos(ang) * speed, 0.02 + RANDOM.nextDouble() * 0.08, Math.sin(ang) * speed);
         }
-        for (int i = 0; i < 24 + radius * 6; i++) {
+        for (int i = 0; i < 22 + radius * 5; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
-            double speed = 0.15 + RANDOM.nextDouble() * 0.45;
+            double speed = 0.12 + RANDOM.nextDouble() * 0.40;
             world.spawnParticle(EnumParticleTypes.BLOCK_DUST, cx, cy + RANDOM.nextDouble() * 0.8, cz,
-                    Math.cos(ang) * speed, 0.25 + RANDOM.nextDouble() * 0.55, Math.sin(ang) * speed, i % 3 == 0 ? soulId : groundId);
+                    Math.cos(ang) * speed, 0.22 + RANDOM.nextDouble() * 0.5, Math.sin(ang) * speed, i % 4 == 0 ? CHIP_ID : groundId);
         }
     }
 
