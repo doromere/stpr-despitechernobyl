@@ -135,9 +135,7 @@ public final class AnomalyEffects {
             if (tile.getKind() == TileEntityAnomaly.Kind.SPRINGBOARD || tile.getPos().distanceSq(mc.player.getPosition()) > AMBIENT_DISTANCE * AMBIENT_DISTANCE) {
                 continue;
             }
-            if (tile.getKind() == TileEntityAnomaly.Kind.ELECTRA) {
-                spawnElectraAmbient(mc.world, tile.getPos(), tile.getRadius(), electraCharge(tile.getPos()));
-            } else {
+            if (tile.getKind() == TileEntityAnomaly.Kind.VORTEX) {
                 spawnVortexAmbient(mc.world, tile.getPos(), tile.getRadius(), chargeLevel(tile.getPos()));
             }
         }
@@ -164,40 +162,25 @@ public final class AnomalyEffects {
         return Math.max(0.0, Math.min(1.0, value));
     }
 
-    /** Электра в покое: редкие мелкие искры у земли, при зарядке чаще и выше (молнии рисует {@link ElectraArcs}). */
-    private static void spawnElectraAmbient(World world, BlockPos pos, int radius, double charge) {
-        double cx = pos.getX() + 0.5;
-        double cy = pos.getY() + 0.1;
-        double cz = pos.getZ() + 0.5;
-        int sparks = charge > 0.0 ? 2 + (int) (charge * 5.0) : (world.getTotalWorldTime() % 5 == 0 ? 1 : 0);
-        for (int i = 0; i < sparks; i++) {
-            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
-            double dist = Math.sqrt(RANDOM.nextDouble()) * radius;
-            // REDSTONE: мелкая точка, цвет задаётся «скоростью» (r, g, b): голубовато-белая искра
-            world.spawnParticle(EnumParticleTypes.REDSTONE, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * (charge > 0.0 ? 1.6 : 0.5),
-                    cz + Math.sin(ang) * dist, 0.55, 0.8, 1.0);
-        }
-    }
-
-    /** Разряд электры: россыпь искр от центра и по зоне (сами молнии рисует {@link ElectraArcs}). */
+    /** Разряд электры: тёмные комья земли разлетаются от центра (как мелкие обломки на видео-референсе); сами молнии рисует {@link ElectraArcs}. */
     private static void spawnElectraDischarge(World world, BlockPos pos, int radius) {
         if (world == null) {
             return;
         }
         double cx = pos.getX() + 0.5;
-        double cy = pos.getY() + 0.3;
+        double cy = pos.getY() + 0.2;
         double cz = pos.getZ() + 0.5;
-        for (int i = 0; i < 30 + radius * 8; i++) {
-            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
-            double dist = Math.sqrt(RANDOM.nextDouble()) * radius;
-            world.spawnParticle(EnumParticleTypes.REDSTONE, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * 1.8, cz + Math.sin(ang) * dist, 0.55, 0.8, 1.0);
+        IBlockState ground = world.getBlockState(pos.down());
+        if (ground.getBlock() == Blocks.AIR) {
+            ground = Blocks.DIRT.getDefaultState();
         }
-        for (int i = 0; i < 4; i++) {
+        int groundId = Block.getStateId(ground);
+        for (int i = 0; i < 8 + radius * 2; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
-            double dist = Math.sqrt(RANDOM.nextDouble()) * radius;
-            double speed = 0.04 + RANDOM.nextDouble() * 0.08;
-            world.spawnParticle(EnumParticleTypes.FIREWORKS_SPARK, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble(), cz + Math.sin(ang) * dist,
-                    Math.cos(ang) * speed, 0.05 + RANDOM.nextDouble() * 0.08, Math.sin(ang) * speed);
+            double dist = Math.sqrt(RANDOM.nextDouble()) * radius * 0.6;
+            double speed = 0.03 + RANDOM.nextDouble() * 0.12;
+            world.spawnParticle(EnumParticleTypes.BLOCK_DUST, cx + Math.cos(ang) * dist, cy, cz + Math.sin(ang) * dist,
+                    Math.cos(ang) * speed, 0.15 + RANDOM.nextDouble() * 0.35, Math.sin(ang) * speed, groundId);
         }
     }
 

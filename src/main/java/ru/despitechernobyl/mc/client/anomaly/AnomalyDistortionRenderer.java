@@ -94,8 +94,8 @@ public final class AnomalyDistortionRenderer {
         List<Spot> spots = new ArrayList<>();
         for (TileEntityAnomaly tile : anomalies) {
             boolean vortex = tile.getKind() == TileEntityAnomaly.Kind.VORTEX;
-            if (tile.getKind() == TileEntityAnomaly.Kind.ELECTRA && AnomalyEffects.pulsePhase(tile.getPos()) < 0.0) {
-                continue; // электра воздух не искажает, только ударная волна при разряде
+            if (tile.getKind() == TileEntityAnomaly.Kind.ELECTRA) {
+                continue; // электра воздух не искажает: её вид рисует ElectraArcs (молнии, свечение, засветка кадра)
             }
             // у воронки искажение покрывает всю область втягивания, у трамплина зону срабатывания
             double radius = vortex ? VortexRules.pullRadius(tile.getRadius(), GameplayConfig.anomaly.vortexPullRadiusScale) * 0.85 : tile.getRadius();

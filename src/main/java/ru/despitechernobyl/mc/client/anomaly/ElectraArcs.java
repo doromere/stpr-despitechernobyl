@@ -1,8 +1,10 @@
 package ru.despitechernobyl.mc.client.anomaly;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
@@ -23,47 +25,246 @@ import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
 
 /**
- * Молнии аномалии «Электра». Рисуются ломаными линиями со свечением (два прохода: широкая бледно-синяя и тонкая почти белая сердцевина):
- * в покое изредка коротко дёргается маленькая дуга у земли, при зарядке короткие дуги чаще и длиннее, при разряде из точки над центром
- * бьют несколько молний в землю по всей зоне и гаснут за долю секунды. Форма молнии меняется каждые пару кадров (мерцание).
+ * Молнии аномалии «Электра», по видео-референсу автора («Электра idle/blast»).
+ * <ul>
+ * <li><b>Покой:</b> по земле ползёт тонкая ветвистая сеть белых трещин (растёт от центра и плавно гаснет, две сети внахлёст, чтобы
+ * всегда что-то было), в центре дёргается короткая дуга с мягким свечением, изредка вспыхивает местный разряд (шар света и больше трещин).</li>
+ * <li><b>Зарядка:</b> то же самое, но чаще, ярче и гуще (плавно нарастает за секунду).</li>
+ * <li><b>Разряд:</b> за доли секунды вырастает густое дерево ветвящихся молний (сверху вниз, в стороны и по земле), земля вспыхивает белым,
+ * весь кадр заливает бледно-лавандовая засветка (сильнее, чем ближе игрок); за ~1.5 с всё плавно затухает до тонкой сетки у земли.
+ * Структура молний обновляется ~14 раз в секунду (потрескивание), яркость и рост идут по плавным кривым.</li>
+ * </ul>
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 @SideOnly(Side.CLIENT)
 public final class ElectraArcs {
 
-    /** Сколько секунд видны молнии разряда. */
-    private static final double BURST_SECONDS = 0.45;
-    private static final double DRAW_DISTANCE = 64.0;
-    private static final double IDLE_PERIOD = 2.4;
-    private static final double IDLE_FLASH = 0.14;
+    /** Длительность разряда, секунд (дальше только тонкая сетка и затухание засветки). */
+    private static final double BURST_SECONDS = 1.6;
+    private static final double DRAW_DISTANCE = 72.0;
+    /** Период обновления формы молний, секунд (как покадровая анимация видео). */
+    private static final double SLOT = 1.0 / 14.0;
+    /** Жизнь одной сети трещин в покое, секунд. */
+    private static final double WEB_LIFE = 1.2;
+    /** Как часто в покое случается местный разряд, секунд. */
+    private static final double LOCAL_PERIOD = 4.6;
+
+    /** Одна ломаная молнии: точки, уровень ветвления (0 ствол, 1.. ветки), задержка начала роста (0..1) и лежит ли она на земле. */
+    private static final class Poly {
+        final double[][] pts;
+        final int depth;
+        final double delay;
+        final boolean flat;
+
+        Poly(double[][] pts, int depth, double delay, boolean flat) {
+            this.pts = pts;
+            this.depth = depth;
+            this.delay = delay;
+            this.flat = flat;
+        }
+    }
 
     private static final class Burst {
         final BlockPos pos;
         final int radius;
         final long start;
         final long seed;
+        long slot = -1;
+        List<Poly> tree = new ArrayList<>();
 
         Burst(BlockPos pos, int radius) {
             this.pos = pos;
             this.radius = radius;
             this.start = System.nanoTime();
-            this.seed = this.start ^ pos.toLong();
+            this.seed = this.start ^ (pos.toLong() * 31L);
         }
     }
 
+    private static final class Web {
+        long index = Long.MIN_VALUE;
+        List<Poly> polys = new ArrayList<>();
+    }
+
     private static final List<Burst> BURSTS = new ArrayList<>();
-    /** Положение камеры в этом кадре: ленты молний поворачиваются к ней лицом. */
+    private static final Map<Long, Web> WEBS = new HashMap<>();
+    private static final Map<Long, List<Poly>> BOLTS = new HashMap<>();
+    private static final Map<Long, Long> BOLT_SLOTS = new HashMap<>();
     private static double camX;
     private static double camY;
     private static double camZ;
+    private static double rightX;
+    private static double rightZ;
+    private static double upX;
+    private static double upY;
+    private static double upZ;
 
     private ElectraArcs() {
     }
 
-    /** Электра в {@code pos} ударила: запускаем молнии (вызывается с клиентского потока). */
+    /** Электра в {@code pos} ударила: запускаем разряд (вызывается с клиентского потока). */
     static void discharge(BlockPos pos, int radius) {
         BURSTS.add(new Burst(pos.toImmutable(), radius));
     }
+
+    // ---------- плавные кривые
+
+    private static double clamp01(double x) {
+        return x < 0.0 ? 0.0 : x > 1.0 ? 1.0 : x;
+    }
+
+    private static double smooth(double x) {
+        x = clamp01(x);
+        return x * x * (3.0 - 2.0 * x);
+    }
+
+    /** Плавный «случайный» сигнал 0..1 (сумма синусов). */
+    private static double noise(double x) {
+        return 0.5 + 0.28 * Math.sin(x * 2.1) + 0.22 * Math.sin(x * 3.7 + 1.3);
+    }
+
+    /** Яркость разряда по времени: быстрый подъём, короткая полка, плавное затухание. */
+    private static double blastEnvelope(double t) {
+        if (t < 0.0) {
+            return 0.0;
+        }
+        double attack = smooth(t / 0.05);
+        double decay = t < 0.12 ? 1.0 : Math.exp(-(t - 0.12) / 0.34);
+        return attack * decay;
+    }
+
+    // ---------- построение молний
+
+    private static void norm(double[] v) {
+        double len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        if (len < 1.0e-9) {
+            v[0] = 0.0;
+            v[1] = 1.0;
+            v[2] = 0.0;
+        } else {
+            v[0] /= len;
+            v[1] /= len;
+            v[2] /= len;
+        }
+    }
+
+    private static double[] randomUnit(Random rng, boolean flat) {
+        double[] v = {rng.nextGaussian(), flat ? 0.0 : rng.nextGaussian(), rng.nextGaussian()};
+        norm(v);
+        return v;
+    }
+
+    /**
+     * Растит ветвистую молнию: ствол из {@code segments} звеньев с рысканием направления и ветки от случайных звеньев (до {@code maxDepth}).
+     * Каждая ветка тоньше и короче и начинает расти чуть позже ствола ({@code delay}).
+     */
+    private static void grow(List<Poly> out, Random rng, double[] start, double[] dir, double length, int depth, int maxDepth, double delay,
+                             double seg, boolean flat, double childChance) {
+        int segments = Math.max(4, (int) (length / seg));
+        double step = length / segments;
+        double[][] pts = new double[segments + 1][3];
+        pts[0] = start.clone();
+        double[] d = dir.clone();
+        norm(d);
+        double[][] dirs = new double[segments + 1][];
+        for (int i = 1; i <= segments; i++) {
+            double[] r = randomUnit(rng, flat);
+            d[0] = d[0] * 0.72 + dir[0] * 0.18 + r[0] * 0.55;
+            d[1] = d[1] * 0.72 + dir[1] * 0.18 + r[1] * 0.55;
+            d[2] = d[2] * 0.72 + dir[2] * 0.18 + r[2] * 0.55;
+            if (flat) {
+                d[1] = 0.0;
+            }
+            norm(d);
+            pts[i][0] = pts[i - 1][0] + d[0] * step;
+            pts[i][1] = pts[i - 1][1] + d[1] * step;
+            pts[i][2] = pts[i - 1][2] + d[2] * step;
+            dirs[i] = d.clone();
+        }
+        out.add(new Poly(pts, depth, delay, flat));
+        if (depth >= maxDepth) {
+            return;
+        }
+        double chance = childChance * (depth == 0 ? 1.0 : depth == 1 ? 0.75 : 0.5);
+        for (int i = 2; i < segments; i++) {
+            if (rng.nextDouble() < chance) {
+                double[] r = randomUnit(rng, flat);
+                double[] cd = {dirs[i][0] + r[0] * 0.95, dirs[i][1] + r[1] * 0.95, dirs[i][2] + r[2] * 0.95};
+                if (flat) {
+                    cd[1] = 0.0;
+                }
+                norm(cd);
+                double cl = length * (0.22 + 0.34 * rng.nextDouble()) * (depth == 0 ? 1.0 : 0.8);
+                grow(out, rng, pts[i], cd, cl, depth + 1, maxDepth, Math.min(1.0, delay + (double) i / segments * 0.35 + 0.05), seg, flat, childChance);
+            }
+        }
+    }
+
+    /** Дерево молний разряда: сверху вниз по зоне, веером в стороны над землёй и плоские трещины по земле. */
+    private static List<Poly> blastTree(long seed, double cx, double cy, double cz, int radius) {
+        Random rng = new Random(seed);
+        List<Poly> out = new ArrayList<>();
+        int arcs = ElectraRules.arcCount(radius);
+        double height = 3.2 + 0.25 * radius;
+        double seg = 0.30 + 0.025 * radius;
+        for (int i = 0; i < arcs; i++) {
+            // сверху вниз: из точки над центром в случайную точку зоны
+            double ang = rng.nextDouble() * Math.PI * 2.0;
+            double dist = Math.sqrt(0.15 + 0.85 * rng.nextDouble()) * radius;
+            double[] start = {cx + (rng.nextDouble() - 0.5) * 0.8, cy + height, cz + (rng.nextDouble() - 0.5) * 0.8};
+            double[] dir = {cx + Math.cos(ang) * dist - start[0], cy + 0.05 - start[1], cz + Math.sin(ang) * dist - start[2]};
+            norm(dir);
+            double len = Math.sqrt(Math.pow(cx + Math.cos(ang) * dist - start[0], 2) + height * height + Math.pow(cz + Math.sin(ang) * dist - start[2], 2));
+            grow(out, rng, start, dir, len, 0, 3, 0.0, seg, false, 0.20);
+        }
+        for (int i = 0; i < arcs; i++) {
+            // веером в стороны на высоте груди и выше
+            double ang = rng.nextDouble() * Math.PI * 2.0;
+            double[] start = {cx, cy + 0.8 + rng.nextDouble() * 1.4, cz};
+            double[] dir = {Math.cos(ang), 0.15 + rng.nextDouble() * 0.5, Math.sin(ang)};
+            norm(dir);
+            grow(out, rng, start, dir, radius * (0.8 + 0.5 * rng.nextDouble()), 0, 3, 0.05, seg, false, 0.19);
+        }
+        for (int i = 0; i < arcs; i++) {
+            // по земле от центра
+            double ang = rng.nextDouble() * Math.PI * 2.0;
+            double[] start = {cx, cy + 0.04, cz};
+            double[] dir = {Math.cos(ang), 0.0, Math.sin(ang)};
+            grow(out, rng, start, dir, radius * (0.9 + 0.5 * rng.nextDouble()), 0, 3, 0.0, seg * 0.8, true, 0.24);
+        }
+        return out;
+    }
+
+    /** Плоская сеть трещин на земле: {@code trunks} стволов от случайных точек у центра, наружу. */
+    private static List<Poly> groundWeb(long seed, double cx, double cy, double cz, int radius, int trunks) {
+        Random rng = new Random(seed);
+        List<Poly> out = new ArrayList<>();
+        double seg = 0.22 + 0.02 * radius;
+        for (int i = 0; i < trunks; i++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0;
+            double near = rng.nextDouble() * radius * 0.35;
+            double[] start = {cx + Math.cos(ang) * near, cy + 0.04, cz + Math.sin(ang) * near};
+            double out2 = ang + (rng.nextDouble() - 0.5) * 1.4;
+            double[] dir = {Math.cos(out2), 0.0, Math.sin(out2)};
+            grow(out, rng, start, dir, radius * (0.45 + 0.55 * rng.nextDouble()), 0, 3, 0.0, seg, true, 0.26);
+        }
+        return out;
+    }
+
+    /** Короткая вертикальная дуга у центра (мерцает в покое). */
+    private static List<Poly> centerBolt(long seed, double cx, double cy, double cz, double height) {
+        Random rng = new Random(seed);
+        List<Poly> out = new ArrayList<>();
+        int count = 1 + rng.nextInt(2);
+        for (int i = 0; i < count; i++) {
+            double[] start = {cx + (rng.nextDouble() - 0.5) * 0.4, cy + 0.05, cz + (rng.nextDouble() - 0.5) * 0.4};
+            double[] dir = {(rng.nextDouble() - 0.5) * 0.8, 1.0, (rng.nextDouble() - 0.5) * 0.8};
+            norm(dir);
+            grow(out, rng, start, dir, height * (0.6 + 0.6 * rng.nextDouble()), 0, 2, 0.0, 0.16, false, 0.2);
+        }
+        return out;
+    }
+
+    // ---------- отрисовка
 
     @SubscribeEvent
     public static void onRender(RenderWorldLastEvent event) {
@@ -88,8 +289,25 @@ public final class ElectraArcs {
         camX = px;
         camY = py + view.getEyeHeight();
         camZ = pz;
+        // оси камеры для лент и свечений, обращённых лицом к игроку
+        double yaw = Math.toRadians(view.prevRotationYaw + (view.rotationYaw - view.prevRotationYaw) * pt);
+        double pitch = Math.toRadians(view.prevRotationPitch + (view.rotationPitch - view.prevRotationPitch) * pt);
+        double fx = -Math.sin(yaw) * Math.cos(pitch);
+        double fy = -Math.sin(pitch);
+        double fz = Math.cos(yaw) * Math.cos(pitch);
+        double rl = Math.sqrt(fz * fz + fx * fx);
+        rightX = rl < 1.0e-6 ? 1.0 : -fz / rl;
+        rightZ = rl < 1.0e-6 ? 0.0 : fx / rl;
+        upX = -rightZ * fy;
+        upY = fx * rightZ - fz * rightX;
+        upZ = rightX * fy;
+        double ul = Math.sqrt(upX * upX + upY * upY + upZ * upZ);
+        upX /= ul;
+        upY /= ul;
+        upZ /= ul;
         long now = System.nanoTime();
         double time = now / 1.0e9;
+        double flash = 0.0; // общая засветка кадра
 
         GlStateManager.pushMatrix();
         GlStateManager.translate(-px, -py, -pz);
@@ -106,36 +324,7 @@ public final class ElectraArcs {
             if (pos.distanceSq(px, py, pz) > DRAW_DISTANCE * DRAW_DISTANCE) {
                 continue;
             }
-            double charge = AnomalyEffects.electraCharge(pos);
-            double cx = pos.getX() + 0.5;
-            double cy = pos.getY() + 0.05;
-            double cz = pos.getZ() + 0.5;
-            if (charge > 0.0) {
-                // зарядка: короткие дуги между точками на земле, чем дольше, тем их больше
-                long frame = (long) (time * 24.0);
-                int count = 1 + (int) (charge * 4.0);
-                for (int i = 0; i < count; i++) {
-                    Random rng = new Random(frame * 7919L + i * 104729L + pos.toLong());
-                    double[] from = groundPoint(rng, cx, cz, a.getRadius());
-                    double ang = rng.nextDouble() * Math.PI * 2.0;
-                    double len = 0.8 + rng.nextDouble() * (0.8 + charge * 1.6);
-                    double[] to = {from[0] + Math.cos(ang) * len, from[1] + Math.sin(ang) * len};
-                    bolt(rng, from[0], cy, from[1], to[0], cy + 0.05, to[1], 6, 0.18, (float) (0.35 + 0.5 * charge));
-                }
-            } else {
-                // покой: изредка короткая слабая дуга у земли
-                double u = ((time + (pos.getX() * 0.37 + pos.getZ() * 0.61)) % IDLE_PERIOD + IDLE_PERIOD) % IDLE_PERIOD;
-                if (u < IDLE_FLASH) {
-                    long cycle = (long) ((time + (pos.getX() * 0.37 + pos.getZ() * 0.61)) / IDLE_PERIOD);
-                    Random rng = new Random(cycle * 31L + pos.toLong());
-                    double[] from = groundPoint(rng, cx, cz, a.getRadius());
-                    double ang = rng.nextDouble() * Math.PI * 2.0;
-                    double len = 0.6 + rng.nextDouble() * 0.9;
-                    Random jitter = new Random((long) (time * 40.0) * 13L + pos.toLong());
-                    bolt(jitter, from[0], cy, from[1], from[0] + Math.cos(ang) * len, cy + 0.05, from[1] + Math.sin(ang) * len, 5, 0.12,
-                            (float) (0.55 * (1.0 - u / IDLE_FLASH)));
-                }
-            }
+            flash = Math.max(flash, drawIdle(a, time, px, py, pz));
         }
 
         for (Iterator<Burst> it = BURSTS.iterator(); it.hasNext(); ) {
@@ -145,22 +334,7 @@ public final class ElectraArcs {
                 it.remove();
                 continue;
             }
-            float fade = (float) (1.0 - t / BURST_SECONDS);
-            long frame = (long) (t * 30.0);
-            double cx = b.pos.getX() + 0.5;
-            double cy = b.pos.getY() + 0.05;
-            double cz = b.pos.getZ() + 0.5;
-            int arcs = ElectraRules.arcCount(b.radius);
-            for (int i = 0; i < arcs; i++) {
-                Random rng = new Random(b.seed + i * 7919L + frame * 104729L);
-                // точка попадания: первые несколько молний ровно по кольцу, остальные в случайных местах зоны
-                double ang = (i + rng.nextDouble() * 0.6) * (Math.PI * 2.0 / arcs);
-                double dist = Math.sqrt(0.1 + 0.9 * rng.nextDouble()) * b.radius;
-                double tx = cx + Math.cos(ang) * dist;
-                double tz = cz + Math.sin(ang) * dist;
-                bolt(rng, cx + (rng.nextDouble() - 0.5) * 0.4, cy + ElectraRules.ZONE_HEIGHT + 1.0, cz + (rng.nextDouble() - 0.5) * 0.4,
-                        tx, cy, tz, 10, 0.35, fade);
-            }
+            flash = Math.max(flash, drawBurst(b, t, px, py, pz));
         }
 
         GlStateManager.depthMask(true);
@@ -169,35 +343,149 @@ public final class ElectraArcs {
         GlStateManager.enableTexture2D();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
-    }
 
-    /** Случайная точка в круге зоны (x, z). */
-    private static double[] groundPoint(Random rng, double cx, double cz, int radius) {
-        double ang = rng.nextDouble() * Math.PI * 2.0;
-        double dist = Math.sqrt(rng.nextDouble()) * radius;
-        return new double[] {cx + Math.cos(ang) * dist, cz + Math.sin(ang) * dist};
-    }
-
-    /** Ломаная молния от точки к точке: {@code segments} звеньев, каждая вершина смещена вбок (меньше у концов); два прохода, свечение и сердцевина. */
-    private static void bolt(Random rng, double x0, double y0, double z0, double x1, double y1, double z1, int segments, double spread, float alpha) {
-        double[][] pts = new double[segments + 1][3];
-        for (int i = 0; i <= segments; i++) {
-            double f = (double) i / segments;
-            double edge = Math.sin(f * Math.PI); // 0 на концах, 1 в середине
-            pts[i][0] = x0 + (x1 - x0) * f + (rng.nextDouble() - 0.5) * 2.0 * spread * edge;
-            pts[i][1] = y0 + (y1 - y0) * f + (rng.nextDouble() - 0.5) * spread * edge;
-            pts[i][2] = z0 + (z1 - z0) * f + (rng.nextDouble() - 0.5) * 2.0 * spread * edge;
+        if (flash > 0.004) {
+            drawFlash(mc, (float) Math.min(0.8, flash));
         }
-        strip(pts, 0.10, 0.35F, 0.6F, 1.0F, alpha * 0.28F);
-        strip(pts, 0.03, 0.88F, 0.95F, 1.0F, alpha);
+    }
+
+    /** Покой и зарядка: сеть трещин, дуга в центре, свечение, местные вспышки. Возвращает силу засветки кадра. */
+    private static double drawIdle(TileEntityAnomaly a, double time, double px, double py, double pz) {
+        BlockPos pos = a.getPos();
+        int radius = a.getRadius();
+        double cx = pos.getX() + 0.5;
+        double cy = pos.getY();
+        double cz = pos.getZ() + 0.5;
+        double charge = AnomalyEffects.electraCharge(pos);
+        double phase = pos.getX() * 0.37 + pos.getZ() * 0.61;
+        double dist = Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py) + (cz - pz) * (cz - pz));
+
+        // две сети трещин внахлёст: каждая растёт от центра, держится и плавно гаснет
+        for (int k = 0; k < 2; k++) {
+            double x = (time + phase) / WEB_LIFE + k * 0.5;
+            long index = (long) Math.floor(x);
+            double u = x - index;
+            long key = pos.toLong() * 3L + k;
+            Web web = WEBS.get(key);
+            if (web == null) {
+                web = new Web();
+                WEBS.put(key, web);
+            }
+            if (web.index != index) {
+                web.index = index;
+                web.polys = groundWeb(index * 7919L + key, cx, cy, cz, radius, 2 + (int) Math.round(charge * 4.0) + (radius >= 5 ? 1 : 0));
+            }
+            double alpha = smooth(u / 0.15) * smooth((1.0 - u) / 0.4) * (0.55 + 0.45 * charge);
+            double grow = smooth(u / 0.5) * 1.5;
+            drawPolys(web.polys, grow, 1.0, 0.016, 0.9F, 0.94F, 1.0F, alpha, dist, true);
+        }
+
+        // дуга в центре: мерцает по плавному сигналу, чаще и выше при зарядке
+        double n = noise(time * 6.0 + phase);
+        double thr = 0.60 - 0.25 * charge;
+        double boltAlpha = clamp01((n - thr) / 0.25);
+        double glow = 0.10 + 0.5 * charge;
+        if (boltAlpha > 0.0) {
+            long slot = (long) Math.floor(time / SLOT);
+            long key = pos.toLong();
+            Long last = BOLT_SLOTS.get(key);
+            if (last == null || last != slot) {
+                BOLT_SLOTS.put(key, slot);
+                BOLTS.put(key, centerBolt(slot * 104729L + key, cx, cy, cz, 0.9 + 0.7 * charge + 0.12 * radius));
+            }
+            drawPolys(BOLTS.get(key), 3.0, 1.0, 0.026, 0.88F, 0.95F, 1.0F, boltAlpha * (0.6 + 0.4 * charge), dist, false);
+            glow += 0.35 * boltAlpha;
+        }
+        drawGlow(cx, cy + 0.7, cz, 0.45 + 0.55 * charge + 0.04 * radius, (float) (glow * 0.45), 0.62F, 0.7F, 1.0F);
+
+        // местный разряд: шар света и больше трещин, плавная вспышка
+        double lx = (time + phase * 1.7) / LOCAL_PERIOD;
+        long lIndex = (long) Math.floor(lx);
+        double lu = (lx - lIndex) * LOCAL_PERIOD / 0.55;
+        double flashNear = 0.0;
+        if (lu < 1.0) {
+            double e = Math.sin(Math.PI * lu);
+            e *= e;
+            long key = pos.toLong() * 3L + 2L;
+            Web web = WEBS.get(key);
+            if (web == null) {
+                web = new Web();
+                WEBS.put(key, web);
+            }
+            if (web.index != lIndex) {
+                web.index = lIndex;
+                web.polys = groundWeb(lIndex * 15485863L + key, cx, cy, cz, radius, 5);
+            }
+            drawPolys(web.polys, smooth(lu / 0.6) * 1.5, 1.0, 0.022, 0.92F, 0.95F, 1.0F, e, dist, true);
+            drawGlow(cx, cy + 0.9, cz, 0.8 + 0.07 * radius, (float) (0.55 * e), 0.7F, 0.76F, 1.0F);
+            flashNear = 0.07 * e * proximity(dist, radius);
+        }
+        return flashNear + 0.04 * charge * proximity(dist, radius);
+    }
+
+    /** Разряд: дерево молний, белая земля, свечение; возвращает силу засветки кадра. */
+    private static double drawBurst(Burst b, double t, double px, double py, double pz) {
+        double cx = b.pos.getX() + 0.5;
+        double cy = b.pos.getY();
+        double cz = b.pos.getZ() + 0.5;
+        double env = blastEnvelope(t);
+        double dist = Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py) + (cz - pz) * (cz - pz));
+        long slot = (long) Math.floor(t / SLOT);
+        if (b.slot != slot) {
+            b.slot = slot;
+            b.tree = blastTree(b.seed + slot * 7919L, cx, cy, cz, b.radius);
+        }
+        // рост: в первые доли секунды молнии вырастают от ствола к веткам, потом дерево целиком и редеет до тонкой сетки
+        double grow = t < 0.22 ? t / 0.06 : 3.0;
+        double keep = 1.0 - 0.7 * clamp01((t - 0.3) / 1.0);
+        // земля вспыхивает белым и тут же тускнеет
+        drawGround(cx, cy + 0.06, cz, b.radius * 1.25, (float) (0.6 * env));
+        drawGlow(cx, cy + 1.6, cz, b.radius * 0.9 + 1.5, (float) (0.5 * env), 0.66F, 0.72F, 1.0F);
+        drawPolys(b.tree, grow, keep, 0.045, 0.9F, 0.94F, 1.0F, env, dist, false);
+        return 0.5 * env * proximity(dist, b.radius);
+    }
+
+    /** Чем ближе игрок к аномалии, тем сильнее засветка кадра (внутри зоны полная, дальше убывает). */
+    private static double proximity(double dist, int radius) {
+        return clamp01(1.0 - Math.max(0.0, dist - radius) / (radius * 5.0 + 12.0));
     }
 
     /**
-     * Лента вдоль ломаной шириной {@code half × 2} блоков, повёрнутая лицом к камере (линии OpenGL на части драйверов всегда в один пиксель,
-     * поэтому молнии рисуем четырёхугольниками). На стыках звеньев смещения усредняются.
+     * Рисует молнии лентами в два прохода (мягкое свечение и яркая сердцевина).
+     *
+     * @param grow   прогресс роста: ствол показывается сразу, ветки позже ({@code delay}), 0 ничего, 1.5+ всё
+     * @param keep   доля показываемых веток 0..1 (редеет при затухании); стволы остаются
+     * @param half   полуширина ствола в блоках (ветки тоньше), у далёких молний растёт, чтобы линия не пропадала
+     * @param alpha  общая яркость
+     * @param flatOn если истинно, плоские ломаные лежат на земле лентой вверх, иначе все лентой к камере
      */
-    private static void strip(double[][] pts, double half, float r, float g, float b, float a) {
-        int n = pts.length;
+    private static void drawPolys(List<Poly> polys, double grow, double keep, double half, float r, float g, float b, double alpha, double dist,
+                                  boolean flatOn) {
+        if (alpha <= 0.002 || polys == null) {
+            return;
+        }
+        double distScale = Math.max(1.0, dist / 16.0);
+        int idx = 0;
+        for (Poly p : polys) {
+            idx++;
+            if (p.depth > 0 && keep < 1.0 && ((idx * 2654435761L >>> 7) & 1023L) / 1023.0 > keep) {
+                continue;
+            }
+            double reveal = clamp01((grow - p.delay * 1.0) / 0.4);
+            if (reveal <= 0.0) {
+                continue;
+            }
+            double w = half * Math.pow(0.62, p.depth) * distScale;
+            double[][] pts = p.pts;
+            int n = Math.max(2, (int) Math.ceil((pts.length - 1) * reveal) + 1);
+            n = Math.min(n, pts.length);
+            ribbon(pts, n, w * 3.4, r * 0.55F, g * 0.7F, b, (float) (alpha * 0.16), p.flat);
+            ribbon(pts, n, w, r, g, b, (float) alpha, p.flat);
+        }
+    }
+
+    /** Лента вдоль ломаной ({@code n} первых точек): на земле лежит плашмя, иначе повёрнута лицом к камере; яркость падает к концу. */
+    private static void ribbon(double[][] pts, int n, double half, float r, float g, float b, float a, boolean flat) {
         double[][] side = new double[n][3];
         for (int i = 0; i < n; i++) {
             double[] p0 = pts[Math.max(0, i - 1)];
@@ -205,13 +493,21 @@ public final class ElectraArcs {
             double dx = p1[0] - p0[0];
             double dy = p1[1] - p0[1];
             double dz = p1[2] - p0[2];
-            double vx = camX - pts[i][0];
-            double vy = camY - pts[i][1];
-            double vz = camZ - pts[i][2];
-            // боковой вектор: направление звена × направление на камеру
-            double sx = dy * vz - dz * vy;
-            double sy = dz * vx - dx * vz;
-            double sz = dx * vy - dy * vx;
+            double sx;
+            double sy;
+            double sz;
+            if (flat) {
+                sx = -dz;
+                sy = 0.0;
+                sz = dx;
+            } else {
+                double vx = camX - pts[i][0];
+                double vy = camY - pts[i][1];
+                double vz = camZ - pts[i][2];
+                sx = dy * vz - dz * vy;
+                sy = dz * vx - dx * vz;
+                sz = dx * vy - dy * vx;
+            }
             double len = Math.sqrt(sx * sx + sy * sy + sz * sz);
             if (len < 1.0e-9) {
                 sx = 1.0;
@@ -227,11 +523,84 @@ public final class ElectraArcs {
         BufferBuilder buf = tess.getBuffer();
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
         for (int i = 0; i < n - 1; i++) {
-            buf.pos(pts[i][0] - side[i][0], pts[i][1] - side[i][1], pts[i][2] - side[i][2]).color(r, g, b, a).endVertex();
-            buf.pos(pts[i][0] + side[i][0], pts[i][1] + side[i][1], pts[i][2] + side[i][2]).color(r, g, b, a).endVertex();
-            buf.pos(pts[i + 1][0] + side[i + 1][0], pts[i + 1][1] + side[i + 1][1], pts[i + 1][2] + side[i + 1][2]).color(r, g, b, a).endVertex();
-            buf.pos(pts[i + 1][0] - side[i + 1][0], pts[i + 1][1] - side[i + 1][1], pts[i + 1][2] - side[i + 1][2]).color(r, g, b, a).endVertex();
+            float a0 = a * (1.0F - 0.55F * i / (float) (n - 1));
+            float a1 = a * (1.0F - 0.55F * (i + 1) / (float) (n - 1));
+            buf.pos(pts[i][0] - side[i][0], pts[i][1] - side[i][1], pts[i][2] - side[i][2]).color(r, g, b, a0).endVertex();
+            buf.pos(pts[i][0] + side[i][0], pts[i][1] + side[i][1], pts[i][2] + side[i][2]).color(r, g, b, a0).endVertex();
+            buf.pos(pts[i + 1][0] + side[i + 1][0], pts[i + 1][1] + side[i + 1][1], pts[i + 1][2] + side[i + 1][2]).color(r, g, b, a1).endVertex();
+            buf.pos(pts[i + 1][0] - side[i + 1][0], pts[i + 1][1] - side[i + 1][1], pts[i + 1][2] - side[i + 1][2]).color(r, g, b, a1).endVertex();
         }
         tess.draw();
+    }
+
+    /** Мягкое круглое свечение (веер треугольников: в центре {@code alpha}, к краю 0), обращено лицом к камере. */
+    private static void drawGlow(double x, double y, double z, double radius, float alpha, float r, float g, float b) {
+        if (alpha <= 0.003F) {
+            return;
+        }
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_COLOR);
+        buf.pos(x, y, z).color(r, g, b, alpha).endVertex();
+        int steps = 24;
+        for (int i = 0; i <= steps; i++) {
+            double ang = Math.PI * 2.0 * i / steps;
+            double c = Math.cos(ang) * radius;
+            double s = Math.sin(ang) * radius;
+            buf.pos(x + rightX * c + upX * s, y + upY * s, z + rightZ * c + upZ * s).color(r, g, b, 0.0F).endVertex();
+        }
+        tess.draw();
+    }
+
+    /** Белая вспышка на земле: диск, плашмя, яркий у центра и прозрачный по краю. */
+    private static void drawGround(double x, double y, double z, double radius, float alpha) {
+        if (alpha <= 0.003F) {
+            return;
+        }
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_COLOR);
+        buf.pos(x, y, z).color(0.85F, 0.88F, 1.0F, alpha).endVertex();
+        int steps = 32;
+        for (int i = 0; i <= steps; i++) {
+            double ang = Math.PI * 2.0 * i / steps;
+            buf.pos(x + Math.cos(ang) * radius, y, z + Math.sin(ang) * radius).color(0.7F, 0.76F, 1.0F, 0.0F).endVertex();
+        }
+        tess.draw();
+    }
+
+    /** Заливка всего кадра бледно-лавандовым светом (аддитивно). */
+    private static void drawFlash(Minecraft mc, float alpha) {
+        int w = mc.displayWidth;
+        int h = mc.displayHeight;
+        GlStateManager.disableDepth();
+        GlStateManager.disableTexture2D();
+        GlStateManager.disableLighting();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.matrixMode(5889);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        GlStateManager.ortho(0.0, w, 0.0, h, -1.0, 1.0);
+        GlStateManager.matrixMode(5888);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        buf.pos(0.0, 0.0, 0.0).color(0.52F, 0.56F, 0.95F, alpha).endVertex();
+        buf.pos(w, 0.0, 0.0).color(0.52F, 0.56F, 0.95F, alpha).endVertex();
+        buf.pos(w, h, 0.0).color(0.6F, 0.64F, 1.0F, alpha).endVertex();
+        buf.pos(0.0, h, 0.0).color(0.6F, 0.64F, 1.0F, alpha).endVertex();
+        tess.draw();
+        GlStateManager.matrixMode(5889);
+        GlStateManager.popMatrix();
+        GlStateManager.matrixMode(5888);
+        GlStateManager.popMatrix();
+        GlStateManager.enableDepth();
+        GlStateManager.disableBlend();
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
     }
 }
