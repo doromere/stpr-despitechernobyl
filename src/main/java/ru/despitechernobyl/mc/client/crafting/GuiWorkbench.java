@@ -411,7 +411,9 @@ public class GuiWorkbench extends GuiCanvasScreen {
             boolean active = i == tab;
             boolean hover = hoverTab == i;
             box(t[0], t[1], t[2], t[3], active ? 0xFF2A2A2A : 0xFF1E1E1E, active ? 0xFF8A8A8A : hover ? 0xFF4A4A4A : 0xFF303030);
-            textMiddleLeft(up(keys[i]), t[0] + 22, (t[1] + t[3]) / 2, 12, active ? C_TEXT : C_DIM, 2.5F, false, t[2] - t[0] - 30);
+            String tabLabel = up(keys[i]);
+            float tabW = Math.min(t[2] - t[0] - 24, textWidth(tabLabel, 12, 2.5F, false));
+            textMiddleLeft(tabLabel, (t[0] + t[2]) / 2.0F - tabW / 2.0F, (t[1] + t[3]) / 2, 12, active ? C_TEXT : C_DIM, 2.5F, false, t[2] - t[0] - 24);
         }
     }
 
@@ -434,9 +436,9 @@ public class GuiWorkbench extends GuiCanvasScreen {
             drawItemCell(resultSpec, LIST_X + 8, y + 8, 60, 60);
             drawItem(resultSpec, 1, LIST_X + 8, y + 8, 60, 60, !known, 44);
             int color = !known ? 0xFFC9A646 : can ? C_TEXT : C_DIM;
-            text(nameOf(r.getResult().getItemId()) + (r.getResult().getCount() > 1 ? " x" + r.getResult().getCount() : ""), LIST_X + 84, y + 12, 17, color, 0.0F, true, ROW_W - 100);
+            textMiddleLeft(nameOf(r.getResult().getItemId()) + (r.getResult().getCount() > 1 ? " x" + r.getResult().getCount() : ""), LIST_X + 84, y + 26, 17, color, 0.0F, true, ROW_W - 100);
             String status = !known ? I18n.format("ui.despitechernobyl.workbench.blueprint_ready") : can ? I18n.format("ui.despitechernobyl.workbench.can") : I18n.format("ui.despitechernobyl.workbench.missing");
-            text(status, LIST_X + 84, y + 40, 13, !known ? 0xFFC9A646 : can ? 0xFF7FB77E : C_LABEL, 0.0F, false, ROW_W - 100);
+            textMiddleLeft(status, LIST_X + 84, y + 50, 13, !known ? 0xFFC9A646 : can ? 0xFF7FB77E : C_LABEL, 0.0F, false, ROW_W - 100);
         }
         endScissor();
         // полоса прокрутки
@@ -472,9 +474,9 @@ public class GuiWorkbench extends GuiCanvasScreen {
             boolean enough = have >= in.getCount();
             drawItemCell(s, DETAIL_X, y, 56, 56);
             drawItem(s, 1, DETAIL_X, y, 56, 56, false, 40);
-            text(nameOf(in.getItemId()), DETAIL_X + 72, y + 8, 16, C_TEXT, 0.0F, false, 380);
+            textMiddleLeft(nameOf(in.getItemId()), DETAIL_X + 72, y + 28, 16, C_TEXT, 0.0F, false, 380);
             String amount = have + " / " + in.getCount();
-            textRight(amount, DETAIL_X + 590, y + 8, 18, enough ? 0xFF7FB77E : C_RED, 0.0F, true);
+            textMiddleRight(amount, DETAIL_X + 590, y + 28, 18, enough ? 0xFF7FB77E : C_RED, 0.0F, true, 0.0F);
             if (dmx >= DETAIL_X && dmx < DETAIL_X + 590 && dmy >= y && dmy < y + 56 && tooltip.isEmpty()) {
                 tooltip.addAll(itemTooltipLines(s, have));
             }
@@ -607,11 +609,11 @@ public class GuiWorkbench extends GuiCanvasScreen {
             box(LIST_X, y, LIST_X + ROW_W, y + ROW_H - 8, isSel ? 0xFF2A2A2A : C_CARD, isSel ? 0xFF8A8A8A : hover ? 0xFF555555 : C_CARD_EDGE);
             drawItemCell(s, LIST_X + 8, y + 8, 60, 60);
             drawItem(s, 1, LIST_X + 8, y + 8, 60, 60, false, 44);
-            text(nameOf(s.getId()), LIST_X + 84, y + 12, 17, C_TEXT, 0.0F, true, ROW_W - 190);
+            textMiddleLeft(nameOf(s.getId()), LIST_X + 84, y + 26, 17, C_TEXT, 0.0F, true, ROW_W - 190);
             String where = I18n.format(c.getTarget().isEquipped() ? "ui.despitechernobyl.workbench.repair_equipped" : "ui.despitechernobyl.workbench.repair_pack");
             String status = tab == 2 ? gradeStatus(c) : I18n.format("ui.despitechernobyl.workbench.mods_slots", c.getState().getMods().size(), slotsOf(s));
-            text(where + "  ·  " + status, LIST_X + 84, y + 40, 13, C_LABEL, 0.0F, false, ROW_W - 100);
-            drawItemState(s, c.getState(), LIST_X + ROW_W - 12, y + 12);
+            textMiddleLeft(where + "  ·  " + status, LIST_X + 84, y + 50, 13, C_LABEL, 0.0F, false, ROW_W - 100);
+            drawRowState(s, c.getState(), y);
         }
         endScissor();
         if (list.size() > VISIBLE_ROWS) {
@@ -620,6 +622,20 @@ public class GuiWorkbench extends GuiCanvasScreen {
             int thumbH = Math.max(40, trackH * VISIBLE_ROWS / list.size());
             int thumbY = LIST_Y + (int) ((trackH - thumbH) * (scroll.offset() / Math.max(1, list.size() - VISIBLE_ROWS)));
             drawRect(LIST_X + ROW_W + 8, thumbY, LIST_X + ROW_W + 12, thumbY + thumbH, 0xFF8A8A8A);
+        }
+    }
+
+    /** Состояние в строке списка: ступень «+3» и износ «45%» справа, по центру той же линии, что и название. */
+    private void drawRowState(ItemSpec spec, ItemState state, int rowY) {
+        String grade = gradeLabel(spec, state);
+        String cond = conditionLabel(spec, state);
+        int right = LIST_X + ROW_W - 14;
+        if (cond != null) {
+            drawItemConditionMiddle(spec, state, right, rowY + 26, 13.0F);
+            right -= Math.round(textWidth(cond, 13.0F, 0.5F, false)) + 14;
+        }
+        if (grade != null) {
+            textMiddleRight(grade, right, rowY + 26, 13.0F, C_TEXT, 0.5F, false, 0.0F);
         }
     }
 
@@ -633,7 +649,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         ItemSpec s = c.getSpec();
         drawItemCell(s, DETAIL_X, 296, 130, 130);
         drawItem(s, 1, DETAIL_X, 296, 130, 130, false, 90);
-        drawItemState(s, c.getState(), DETAIL_X + 122, 304);
+        drawItemState(s, c.getState(), DETAIL_X, 296, 130);
         text(nameOf(s.getId()), DETAIL_X + 154, 304, 24, C_TEXT, 0.0F, true, 440);
         if (dmx >= DETAIL_X && dmx < DETAIL_X + 130 && dmy >= 296 && dmy < 426) {
             tooltip.addAll(itemTooltipLines(s, 1, c.getState()));
@@ -726,9 +742,9 @@ public class GuiWorkbench extends GuiCanvasScreen {
                 continue;
             }
             List<String> effect = modEffectLines(mod);
-            text(nameOf(mod.getItemId()), DETAIL_X, y, 15, C_TEXT, 0.0F, false, 330);
+            textMiddleLeft(nameOf(mod.getItemId()), DETAIL_X, y + 9, 15, C_TEXT, 0.0F, false, 330);
             if (!effect.isEmpty()) {
-                textRight(effect.get(0), DETAIL_X + 590, y + 1, 13, C_LABEL, 0.0F, false);
+                textMiddleRight(effect.get(0), DETAIL_X + 590, y + 9, 13, C_LABEL, 0.0F, false, 0.0F);
             }
             y += 20;
         }
@@ -750,8 +766,8 @@ public class GuiWorkbench extends GuiCanvasScreen {
             Upgrade.Failure problem = Upgrade.modProblem(inv, s, st, mod, rules);
             box(DETAIL_X, ry, DETAIL_X + 590, ry + MOD_ROW_H - 4, sel ? 0xFF2A2A2A : C_CARD, sel ? 0xFF8A8A8A : hover ? 0xFF555555 : C_CARD_EDGE);
             drawItem(ms, 1, DETAIL_X + 4, ry + 2, 34, 34, false, 28);
-            text(nameOf(mod.getItemId()), DETAIL_X + 48, ry + 10, 15, problem == null ? C_TEXT : C_DIM, 0.0F, false, 330);
-            textRight(modStatus(problem), DETAIL_X + 580, ry + 11, 13, problem == null ? 0xFF7FB77E : C_LABEL, 0.0F, false);
+            textMiddleLeft(nameOf(mod.getItemId()), DETAIL_X + 48, ry + (MOD_ROW_H - 4) / 2, 15, problem == null ? C_TEXT : C_DIM, 0.0F, false, 330);
+            textMiddleRight(modStatus(problem), DETAIL_X + 580, ry + (MOD_ROW_H - 4) / 2, 13, problem == null ? 0xFF7FB77E : C_LABEL, 0.0F, false, 0.0F);
             if (hover && tooltip.isEmpty()) {
                 tooltip.addAll(itemTooltipLines(ms, 1));
             }
@@ -816,13 +832,13 @@ public class GuiWorkbench extends GuiCanvasScreen {
             box(LIST_X, y, LIST_X + ROW_W, y + ROW_H - 8, isSel ? 0xFF2A2A2A : C_CARD, isSel ? 0xFF8A8A8A : hover ? 0xFF555555 : C_CARD_EDGE);
             drawItemCell(s, LIST_X + 8, y + 8, 60, 60);
             drawItem(s, 1, LIST_X + 8, y + 8, 60, 60, false, 44);
-            text(nameOf(s.getId()), LIST_X + 84, y + 12, 17, full ? C_DIM : C_TEXT, 0.0F, true, ROW_W - 190);
+            textMiddleLeft(nameOf(s.getId()), LIST_X + 84, y + 26, 17, full ? C_DIM : C_TEXT, 0.0F, true, ROW_W - 190);
             String where = I18n.format(c.getTarget().isEquipped() ? "ui.despitechernobyl.workbench.repair_equipped" : "ui.despitechernobyl.workbench.repair_pack");
             String status = full ? I18n.format("ui.despitechernobyl.workbench.repair_full")
                     : kit ? I18n.format("ui.despitechernobyl.workbench.repair_can") : I18n.format("ui.despitechernobyl.workbench.repair_nokit");
             int statusColor = full ? C_LABEL : kit ? 0xFF7FB77E : C_LABEL;
-            text(where + "  ·  " + status, LIST_X + 84, y + 40, 13, statusColor, 0.0F, false, ROW_W - 100);
-            drawConditionLabel(s, c.getCondition(), LIST_X + ROW_W - 12, y + 12);
+            textMiddleLeft(where + "  ·  " + status, LIST_X + 84, y + 50, 13, statusColor, 0.0F, false, ROW_W - 100);
+            drawRowState(s, c.getState(), y);
         }
         endScissor();
         if (list.size() > VISIBLE_ROWS) {
@@ -841,7 +857,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         PlacedItem kit = Repair.findKit(ClientInventoryState.get(), s);
         drawItemCell(s, DETAIL_X, 296, 130, 130);
         drawItem(s, 1, DETAIL_X, 296, 130, 130, false, 90);
-        drawConditionLabel(s, cond, DETAIL_X + 122, 304);
+        drawItemState(s, c.getState(), DETAIL_X, 296, 130);
         text(nameOf(s.getId()), DETAIL_X + 154, 304, 24, C_TEXT, 0.0F, true, 440);
         String now = Math.round(cond) + "%";
         String line = kit != null && !full
@@ -870,9 +886,9 @@ public class GuiWorkbench extends GuiCanvasScreen {
         if (kitSpec != null) {
             drawItemCell(kitSpec, DETAIL_X, 496, 56, 56);
             drawItem(kitSpec, 1, DETAIL_X, 496, 56, 56, kit == null, 40);
-            text(nameOf(kitSpec.getId()), DETAIL_X + 72, 504, 16, kit != null ? C_TEXT : C_DIM, 0.0F, false, 380);
+            textMiddleLeft(nameOf(kitSpec.getId()), DETAIL_X + 72, 524, 16, kit != null ? C_TEXT : C_DIM, 0.0F, false, 380);
             String amount = kit != null ? Repair.usesLeft(kitSpec, kit.getCondition()) + " / " + kitSpec.getRepairUses() : "0";
-            textRight(amount, DETAIL_X + 590, 504, 18, kit != null ? 0xFF7FB77E : C_RED, 0.0F, true);
+            textMiddleRight(amount, DETAIL_X + 590, 524, 18, kit != null ? 0xFF7FB77E : C_RED, 0.0F, true, 0.0F);
             if (dmx >= DETAIL_X && dmx < DETAIL_X + 590 && dmy >= 496 && dmy < 552 && tooltip.isEmpty()) {
                 tooltip.addAll(itemTooltipLines(kitSpec, 1, kit != null ? kit.getCondition() : Condition.MAX));
             }

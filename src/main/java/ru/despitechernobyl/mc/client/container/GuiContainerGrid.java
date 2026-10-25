@@ -467,8 +467,8 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             int h = item.getHeight() * STEP - (STEP - CELL);
             drawItemCell(item.getSpec(), x, y, w, h);
             boolean dim = holding && dimHeld && !heldSplit && item.getX() == heldX && item.getY() == heldY;
-            drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
-            drawItemState(item.getSpec(), item.getState(), x + w - 8, y + 7);
+            drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim, item.isRotated());
+            drawItemState(item.getSpec(), item.getState(), x, y, w);
             boolean hovered = hitType == hitSide && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
                 outline(x, y, x + w, y + h, C_TEXT);
@@ -547,14 +547,14 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         if (!holding) {
             return;
         }
-        int w = heldSpec.getWidth() * STEP - (STEP - CELL);
-        int h = heldSpec.getHeight() * STEP - (STEP - CELL);
+        int w = (heldRotated ? heldSpec.getHeight() : heldSpec.getWidth()) * STEP - (STEP - CELL);
+        int h = (heldRotated ? heldSpec.getWidth() : heldSpec.getHeight()) * STEP - (STEP - CELL);
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, 0, 300);
         int hx = (int) dmx - heldOffX * STEP - CELL / 2;
         int hy = (int) dmy - heldOffY * STEP - CELL / 2;
-        drawItem(heldSpec, heldCount, hx, hy, w, h, false);
-        drawItemState(heldSpec, heldState, hx + w - 8, hy + 7);
+        drawItem(heldSpec, heldCount, hx, hy, w, h, false, heldRotated);
+        drawItemState(heldSpec, heldState, hx, hy, w);
         GlStateManager.popMatrix();
     }
 

@@ -457,6 +457,14 @@ public class GuiGridInventory extends GuiCanvasScreen {
         }
     }
 
+    /** Состояние надетого в карточке слота: ступень «+3» сразу после подписи слота, износ справа в углу (левее значка номера, если он есть). */
+    private void drawCardState(ItemSpec spec, ItemState state, SlotView s) {
+        String label = slotLabel(ClientInventoryState.get(), s.kind);
+        int labelEnd = s.x0 + 10 + Math.round(textWidth(label, 12, 1.0F, false));
+        drawItemGrade(spec, state, labelEnd + 10, s.y0 + 8, 12.0F);
+        drawItemCondition(spec, state, s.badge != null ? s.x1 - 34 : s.x1 - 10, s.y0 + 8, 12.0F);
+    }
+
     // --- панель снаряжения
 
     private void drawEquipPanel(PlayerInventory inv) {
@@ -511,12 +519,12 @@ public class GuiGridInventory extends GuiCanvasScreen {
         boolean tall = s.y1 - s.y0 >= 120;
         if (!tall) {
             drawItem(spec, 1, s.x0 + 8, s.y0 + 14, s.x1 - s.x0 - 16, s.y1 - s.y0 - 22, dim, 56);
-            drawItemState(spec, inv.getLoadout().getState(s.kind, s.index), s.badge != null ? s.x1 - 34 : s.x1 - 10, s.y0 + 8);
+            drawCardState(spec, inv.getLoadout().getState(s.kind, s.index), s);
             return; // низкие карточки (детектор, нож, граната): без подписи внизу, как в макете
         }
         boolean armor = s.kind == SlotKind.ARMOR;
         drawItem(spec, 1, s.x0 + 8, s.y0 + 24, s.x1 - s.x0 - 16, s.y1 - s.y0 - (armor ? 94 : 54), dim, 150);
-        drawItemState(spec, inv.getLoadout().getState(s.kind, s.index), s.badge != null ? s.x1 - 34 : s.x1 - 10, s.y0 + 8);
+        drawCardState(spec, inv.getLoadout().getState(s.kind, s.index), s);
         int left = s.x0 + 10;
         int right = s.x1 - 10;
         int row = s.y1 - 26;
@@ -576,8 +584,8 @@ public class GuiGridInventory extends GuiCanvasScreen {
             int h = item.getHeight() * STEP - (STEP - CELL);
             drawItemCell(item.getSpec(), x, y, w, h);
             boolean dim = holding && heldFromGrid && !heldSplit && item.getX() == heldX && item.getY() == heldY;
-            drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
-            drawItemState(item.getSpec(), item.getState(), x + w - 8, y + 7);
+            drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim, item.isRotated());
+            drawItemState(item.getSpec(), item.getState(), x, y, w);
             boolean hovered = hitType == HIT_GRID && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
                 outline(x, y, x + w, y + h, C_TEXT);
@@ -677,8 +685,8 @@ public class GuiGridInventory extends GuiCanvasScreen {
         GlStateManager.translate(0, 0, 300);
         int hx = (int) dmx - heldOffX * STEP - CELL / 2;
         int hy = (int) dmy - heldOffY * STEP - CELL / 2;
-        drawItem(heldSpec, heldCount, hx, hy, w, h, false);
-        drawItemState(heldSpec, heldState, hx + w - 8, hy + 7);
+        drawItem(heldSpec, heldCount, hx, hy, w, h, false, heldRotated);
+        drawItemState(heldSpec, heldState, hx, hy, w);
         GlStateManager.popMatrix();
     }
 

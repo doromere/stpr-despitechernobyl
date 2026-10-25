@@ -168,6 +168,19 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         return w;
     }
 
+    /** Текст, прижатый к правому краю {@code right}, с цифрами и заглавными буквами по центру линии {@code yMiddle}. Возвращает ширину. */
+    protected float textMiddleRight(String text, float right, float yMiddle, float size, int color, float spacing, boolean bold, float maxWidth) {
+        UiFont f = bold ? UiFont.bold() : UiFont.regular();
+        float sz = size * ts();
+        float w = f.width(text, sz, spacing);
+        if (maxWidth > 0 && w > maxWidth) {
+            sz = Math.max(size * ts() * 0.6F, sz * maxWidth / w);
+            w = f.width(text, sz, spacing);
+        }
+        f.drawMiddle(text, right - w / 2.0F, yMiddle, sz, color, spacing);
+        return w;
+    }
+
     protected String up(String key) {
         return I18n.format(key).toUpperCase(Locale.ROOT);
     }
@@ -298,17 +311,38 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     }
 
     protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim) {
-        drawItem(spec, count, x, y, w, h, dim, 110);
+        drawItem(spec, count, x, y, w, h, dim, 110, false);
     }
 
-    /** Иконка занимает около 60% меньшей стороны области, но не больше {@code maxPx} пикселей макета (как в макете: иконка не заполняет клетку). */
+    /** То же, но предмет повёрнут в сетке (клавиша R): картинка тоже поворачивается на 90 градусов вместе с клеткой. */
+    protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, boolean rotated) {
+        drawItem(spec, count, x, y, w, h, dim, 110, rotated);
+    }
+
     protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, int maxPx) {
+        drawItem(spec, count, x, y, w, h, dim, maxPx, false);
+    }
+
+    /**
+     * Иконка занимает около 60% меньшей стороны области, но не больше {@code maxPx} пикселей макета (как в макете: иконка не заполняет клетку).
+     * {@code rotated}: картинка поворачивается на 90 градусов по часовой вокруг центра области, число стопки остаётся прямым.
+     */
+    protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, int maxPx, boolean rotated) {
         float px = Math.max(28.0F, Math.min(maxPx, 0.62F * Math.min(w, h)));
+        if (rotated) {
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(x + w / 2.0F, y + h / 2.0F, 0.0F);
+            GlStateManager.rotate(90.0F, 0.0F, 0.0F, 1.0F);
+            GlStateManager.translate(-(x + w / 2.0F), -(y + h / 2.0F), 0.0F);
+        }
         ResourceLocation icon = iconFor(spec);
         if (icon != null) {
             drawIconTexture(icon, x + (w - px) / 2.0F, y + (h - px) / 2.0F, px, dim ? 0.35F : 1.0F);
         } else {
             drawItemModel(spec, count, x, y, w, h, dim, px);
+        }
+        if (rotated) {
+            GlStateManager.popMatrix();
         }
         if (count > 1) {
             String text = String.valueOf(count);
@@ -316,33 +350,58 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         }
     }
 
-    /**
-     * Состояние предмета текстом в правом верхнем углу: «45%» у брони и оружия, «+3  45%» у улучшенной брони, «3/4» у ремнабора
-     * (сколько использований осталось). Всегда белым (решение автора). Всё одной строкой на общей базовой линии, поэтому она ровная.
-     * {@code rightX}: правый край текста, {@code topY}: верх строки (как верх подписи слота).
-     */
-    protected void drawItemState(ItemSpec spec, ItemState state, int rightX, int topY) {
-        if (!spec.isDurable() && !spec.isUpgradable()) {
-            return;
-        }
-        String label;
+    /** Подпись состояния без ступени: «45%» у брони и оружия, «3/4» (осталось использований) у ремнабора. Пусто, если состояния нет. */
+    protected String conditionLabel(ItemSpec spec, ItemState state) {
         if (spec.isRepairKit()) {
-            label = Repair.usesLeft(spec, state.getCondition()) + "/" + spec.getRepairUses();
-        } else {
-            label = Math.round(state.getCondition()) + "%";
-            if (spec.isUpgradable() && state.getGrade() > 0) {
-                label = "+" + state.getGrade() + "  " + label;
-            }
+            return Repair.usesLeft(spec, state.getCondition()) + "/" + spec.getRepairUses();
         }
-        float size = 13.0F;
-        float width = textWidth(label, size, 0.5F, false);
-        float baseline = topY + UiFont.regular().baselineOffset(size * ts());
-        textOnBaseline(label, rightX - width, baseline, size, C_TEXT, 0.5F, false);
+        return spec.isDurable() ? Math.round(state.getCondition()) + "%" : null;
     }
 
-    /** То же только с износом (для предметов, у которых нет других частей состояния). */
+    /** Подпись ступени улучшения «+3» (пусто у предметов без улучшений и на ступени 0). */
+    protected String gradeLabel(ItemSpec spec, ItemState state) {
+        return spec.isUpgradable() && state.getGrade() > 0 ? "+" + state.getGrade() : null;
+    }
+
+    /**
+     * Состояние предмета в углах ячейки {@code x, y, w}: износ «45%» (или «3/4» у ремнабора) справа сверху, ступень «+3» слева сверху.
+     * Всегда белым (решение автора). Цифры и знак рисуются одним вызовом на общей базовой линии, поэтому строка ровная.
+     */
+    protected void drawItemState(ItemSpec spec, ItemState state, int x, int y, int w) {
+        drawItemCondition(spec, state, x + w - 8, y + 8, 13.0F);
+        drawItemGrade(spec, state, x + 8, y + 8, 13.0F);
+    }
+
+    /** Износ текстом, правый край {@code rightX}, верх строки {@code topY} (как верх подписи слота такого же размера). */
+    protected void drawItemCondition(ItemSpec spec, ItemState state, int rightX, int topY, float size) {
+        String label = conditionLabel(spec, state);
+        if (label == null) {
+            return;
+        }
+        float width = textWidth(label, size, 0.5F, false);
+        textOnBaseline(label, rightX - width, topY + UiFont.regular().baselineOffset(size * ts()), size, C_TEXT, 0.5F, false);
+    }
+
+    /** Ступень улучшения текстом, левый край {@code leftX}, верх строки {@code topY}. */
+    protected void drawItemGrade(ItemSpec spec, ItemState state, int leftX, int topY, float size) {
+        String label = gradeLabel(spec, state);
+        if (label == null) {
+            return;
+        }
+        textOnBaseline(label, leftX, topY + UiFont.regular().baselineOffset(size * ts()), size, C_TEXT, 0.5F, false);
+    }
+
+    /** Износ справа, по вертикали по центру строки {@code yMiddle} (для строк списка рядом с названием). */
+    protected void drawItemConditionMiddle(ItemSpec spec, ItemState state, int rightX, float yMiddle, float size) {
+        String label = conditionLabel(spec, state);
+        if (label != null) {
+            textMiddleRight(label, rightX, yMiddle, size, C_TEXT, 0.5F, false, 0.0F);
+        }
+    }
+
+    /** То же только с износом числом (для мест, где есть только процент). */
     protected void drawConditionLabel(ItemSpec spec, float condition, int rightX, int topY) {
-        drawItemState(spec, ItemState.of(condition), rightX, topY);
+        drawItemCondition(spec, ItemState.of(condition), rightX, topY, 13.0F);
     }
 
     protected static final Map<String, ResourceLocation> ICONS = new HashMap<>();
