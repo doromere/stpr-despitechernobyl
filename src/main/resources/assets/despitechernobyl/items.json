@@ -411,6 +411,138 @@
       "weight": 0.8,
       "descRu": "Чинит винтовки на верстаке. 4 использования, каждое возвращает 25% состояния.",
       "descEn": "Repairs rifles at a workbench. 4 uses, each restores 25% condition."
+    },
+    {
+      "id": "despitechernobyl:tarpaulin_sheet",
+      "nameRu": "Лист брезента",
+      "nameEn": "Tarpaulin sheet",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.3,
+      "descRu": "Плотный водоотталкивающий брезент. Материал для ремнабора лёгких костюмов.",
+      "descEn": "Dense water-repellent tarpaulin. Material for light suit repair kits."
+    },
+    {
+      "id": "despitechernobyl:reinforced_fabric",
+      "nameRu": "Армированная ткань",
+      "nameEn": "Reinforced fabric",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.4,
+      "descRu": "Ткань с усиливающей нитью. Материал для ремнабора средних костюмов.",
+      "descEn": "Fabric with a reinforcing thread. Material for medium suit repair kits."
+    },
+    {
+      "id": "despitechernobyl:synthetic_fabric",
+      "nameRu": "Синтетическая ткань",
+      "nameEn": "Synthetic fabric",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.4,
+      "descRu": "Прочная синтетическая ткань для герметичных костюмов. Материал для ремнабора тяжёлых костюмов.",
+      "descEn": "Tough synthetic fabric for sealed suits. Material for heavy suit repair kits."
+    },
+    {
+      "id": "despitechernobyl:textile_glue",
+      "nameRu": "Текстильный клей",
+      "nameEn": "Textile glue",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.2,
+      "descRu": "Клей для тканей и брезента. Для ремнабора лёгких костюмов.",
+      "descEn": "Glue for fabric and tarpaulin. For light suit repair kits."
+    },
+    {
+      "id": "despitechernobyl:polyurethane_glue",
+      "nameRu": "Полиуретановый клей",
+      "nameEn": "Polyurethane glue",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.2,
+      "descRu": "Эластичный влагостойкий клей. Для ремнабора средних костюмов.",
+      "descEn": "Elastic waterproof glue. For medium suit repair kits."
+    },
+    {
+      "id": "despitechernobyl:dismacol_glue",
+      "nameRu": "Дисмаколовый клей",
+      "nameEn": "Dismacol glue",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.2,
+      "descRu": "Сильный клей для швов и герметичных соединений. Для ремнабора тяжёлых костюмов.",
+      "descEn": "Strong glue for seams and sealed joints. For heavy suit repair kits."
+    },
+    {
+      "id": "despitechernobyl:sewing_kit",
+      "nameRu": "Швейный набор",
+      "nameEn": "Sewing kit",
+      "width": 1,
+      "height": 1,
+      "maxStack": 2,
+      "weight": 0.3,
+      "descRu": "Иглы, нитки и напёрсток. Нужен для ремнаборов брони.",
+      "descEn": "Needles, thread and a thimble. Needed for armor repair kits."
+    },
+    {
+      "id": "despitechernobyl:degreaser",
+      "nameRu": "Обезжириватель",
+      "nameEn": "Degreaser",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.3,
+      "descRu": "Растворитель для очистки оружия от старой смазки. Для ремнаборов оружия.",
+      "descEn": "Solvent for cleaning old grease off weapons. For weapon repair kits."
+    },
+    {
+      "id": "despitechernobyl:gun_oil",
+      "nameRu": "Оружейное масло",
+      "nameEn": "Gun oil",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.3,
+      "descRu": "Тонкое масло для механизмов оружия. Для ремнаборов оружия.",
+      "descEn": "Light oil for weapon mechanisms. For weapon repair kits."
+    },
+    {
+      "id": "despitechernobyl:grease",
+      "nameRu": "Консистентная смазка",
+      "nameEn": "Grease",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.4,
+      "descRu": "Густая смазка для трущихся деталей. Для ремнаборов оружия.",
+      "descEn": "Thick grease for moving parts. For weapon repair kits."
+    },
+    {
+      "id": "despitechernobyl:cleaning_tips",
+      "nameRu": "Набор вишеров",
+      "nameEn": "Cleaning tips set",
+      "width": 1,
+      "height": 1,
+      "maxStack": 2,
+      "weight": 0.2,
+      "descRu": "Насадки для чистки ствола и патронника. Для ремнаборов оружия.",
+      "descEn": "Tips for cleaning the barrel and chamber. For weapon repair kits."
+    },
+    {
+      "id": "despitechernobyl:cleaning_rod",
+      "nameRu": "Шомпол",
+      "nameEn": "Cleaning rod",
+      "width": 1,
+      "height": 2,
+      "maxStack": 2,
+      "weight": 0.4,
+      "descRu": "Стальной шомпол для чистки ствола. Для ремнаборов оружия.",
+      "descEn": "Steel cleaning rod for the barrel. For weapon repair kits."
     }
   ]
 }

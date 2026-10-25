@@ -181,6 +181,66 @@
           "weight": 2
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:tarpaulin_sheet",
+          "weight": 8
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:reinforced_fabric",
+          "weight": 6
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:synthetic_fabric",
+          "weight": 3
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:textile_glue",
+          "weight": 8
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:polyurethane_glue",
+          "weight": 6
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:dismacol_glue",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:sewing_kit",
+          "weight": 8
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:degreaser",
+          "weight": 8
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:gun_oil",
+          "weight": 8
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:grease",
+          "weight": 5
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:cleaning_tips",
+          "weight": 5
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:cleaning_rod",
+          "weight": 4
+        },
+        {
           "type": "empty",
           "weight": 15
         }

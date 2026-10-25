@@ -90,6 +90,31 @@
           "weight": 4
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:tarpaulin_sheet",
+          "weight": 8
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:textile_glue",
+          "weight": 8
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:sewing_kit",
+          "weight": 8
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:degreaser",
+          "weight": 4
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:gun_oil",
+          "weight": 4
+        },
+        {
           "type": "empty",
           "weight": 20
         }

@@ -47,6 +47,48 @@
       "result": { "item": "despitechernobyl:microchip", "count": 1 },
       "seconds": 10.0,
       "blueprint": "despitechernobyl:blueprint_microchip"
+    },
+    {
+      "id": "repair_kit_armor_light",
+      "ingredients": [ { "item": "despitechernobyl:tarpaulin_sheet", "count": 2 }, { "item": "despitechernobyl:textile_glue", "count": 1 }, { "item": "despitechernobyl:sewing_kit", "count": 1 } ],
+      "result": { "item": "despitechernobyl:repair_kit_armor_light", "count": 1 },
+      "seconds": 6.0
+    },
+    {
+      "id": "repair_kit_armor_medium",
+      "ingredients": [ { "item": "despitechernobyl:reinforced_fabric", "count": 2 }, { "item": "despitechernobyl:polyurethane_glue", "count": 1 }, { "item": "despitechernobyl:sewing_kit", "count": 1 } ],
+      "result": { "item": "despitechernobyl:repair_kit_armor_medium", "count": 1 },
+      "seconds": 8.0
+    },
+    {
+      "id": "repair_kit_armor_heavy",
+      "ingredients": [ { "item": "despitechernobyl:synthetic_fabric", "count": 2 }, { "item": "despitechernobyl:dismacol_glue", "count": 1 }, { "item": "despitechernobyl:sewing_kit", "count": 1 } ],
+      "result": { "item": "despitechernobyl:repair_kit_armor_heavy", "count": 1 },
+      "seconds": 10.0
+    },
+    {
+      "id": "repair_kit_pistol",
+      "ingredients": [ { "item": "despitechernobyl:degreaser", "count": 1 }, { "item": "despitechernobyl:gun_oil", "count": 1 }, { "item": "despitechernobyl:cleaning_tips", "count": 1 } ],
+      "result": { "item": "despitechernobyl:repair_kit_pistol", "count": 1 },
+      "seconds": 5.0
+    },
+    {
+      "id": "repair_kit_smg",
+      "ingredients": [ { "item": "despitechernobyl:degreaser", "count": 1 }, { "item": "despitechernobyl:gun_oil", "count": 1 }, { "item": "despitechernobyl:cleaning_tips", "count": 1 }, { "item": "despitechernobyl:cleaning_rod", "count": 1 } ],
+      "result": { "item": "despitechernobyl:repair_kit_smg", "count": 1 },
+      "seconds": 6.0
+    },
+    {
+      "id": "repair_kit_rifle",
+      "ingredients": [ { "item": "despitechernobyl:degreaser", "count": 1 }, { "item": "despitechernobyl:gun_oil", "count": 1 }, { "item": "despitechernobyl:grease", "count": 1 }, { "item": "despitechernobyl:cleaning_rod", "count": 1 } ],
+      "result": { "item": "despitechernobyl:repair_kit_rifle", "count": 1 },
+      "seconds": 7.0
+    },
+    {
+      "id": "repair_kit_mg",
+      "ingredients": [ { "item": "despitechernobyl:degreaser", "count": 1 }, { "item": "despitechernobyl:grease", "count": 2 }, { "item": "despitechernobyl:cleaning_tips", "count": 1 }, { "item": "despitechernobyl:cleaning_rod", "count": 1 } ],
+      "result": { "item": "despitechernobyl:repair_kit_mg", "count": 1 },
+      "seconds": 8.0
     }
   ]
 }

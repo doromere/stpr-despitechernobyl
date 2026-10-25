@@ -63,6 +63,18 @@ public final class ModItems {
     public static final Item REPAIR_KIT_SMG = new ItemBase("repair_kit_smg", Rarity.UNCOMMON);
     public static final Item REPAIR_KIT_MG = new ItemBase("repair_kit_mg", Rarity.RARE);
     public static final Item REPAIR_KIT_RIFLE = new ItemBase("repair_kit_rifle", Rarity.RARE);
+    public static final Item TARPAULIN_SHEET = new ItemBase("tarpaulin_sheet", Rarity.COMMON);
+    public static final Item REINFORCED_FABRIC = new ItemBase("reinforced_fabric", Rarity.UNCOMMON);
+    public static final Item SYNTHETIC_FABRIC = new ItemBase("synthetic_fabric", Rarity.UNCOMMON);
+    public static final Item TEXTILE_GLUE = new ItemBase("textile_glue", Rarity.COMMON);
+    public static final Item POLYURETHANE_GLUE = new ItemBase("polyurethane_glue", Rarity.UNCOMMON);
+    public static final Item DISMACOL_GLUE = new ItemBase("dismacol_glue", Rarity.RARE);
+    public static final Item SEWING_KIT = new ItemBase("sewing_kit", Rarity.COMMON);
+    public static final Item DEGREASER = new ItemBase("degreaser", Rarity.COMMON);
+    public static final Item GUN_OIL = new ItemBase("gun_oil", Rarity.COMMON);
+    public static final Item GREASE = new ItemBase("grease", Rarity.UNCOMMON);
+    public static final Item CLEANING_TIPS = new ItemBase("cleaning_tips", Rarity.UNCOMMON);
+    public static final Item CLEANING_ROD = new ItemBase("cleaning_rod", Rarity.UNCOMMON);
     // [new_item.py:fields]
 
     private static final Item[] ALL = {
@@ -88,6 +100,18 @@ public final class ModItems {
             REPAIR_KIT_SMG,
             REPAIR_KIT_MG,
             REPAIR_KIT_RIFLE,
+            TARPAULIN_SHEET,
+            REINFORCED_FABRIC,
+            SYNTHETIC_FABRIC,
+            TEXTILE_GLUE,
+            POLYURETHANE_GLUE,
+            DISMACOL_GLUE,
+            SEWING_KIT,
+            DEGREASER,
+            GUN_OIL,
+            GREASE,
+            CLEANING_TIPS,
+            CLEANING_ROD,
             // [new_item.py:all]
     };
 
