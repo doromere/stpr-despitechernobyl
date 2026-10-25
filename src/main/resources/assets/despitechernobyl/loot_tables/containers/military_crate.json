@@ -320,6 +320,11 @@
           "weight": 2
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:bolt",
+          "weight": 6
+        },
+        {
           "type": "empty",
           "weight": 10
         }

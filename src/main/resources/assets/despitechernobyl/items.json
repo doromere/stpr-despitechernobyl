@@ -655,6 +655,17 @@
       "weight": 0.4,
       "descRu": "Модификация: встроенный инъектор. Медленно восстанавливает здоровье, пока костюм цел.",
       "descEn": "Modification: a built-in injector. Slowly restores health while the suit is intact."
+    },
+    {
+      "id": "despitechernobyl:bolt",
+      "nameRu": "Болт",
+      "nameEn": "Bolt",
+      "width": 1,
+      "height": 1,
+      "maxStack": 16,
+      "weight": 0.05,
+      "descRu": "Металлическая гайка. Бросьте её клавишей B, чтобы проверить, где аномалия: она сработает, если болт в неё попадёт.",
+      "descEn": "A metal nut. Throw it with B to find an anomaly: the anomaly goes off if the bolt hits it."
     }
   ]
 }

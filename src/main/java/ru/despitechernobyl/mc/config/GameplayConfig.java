@@ -65,6 +65,38 @@ public class GameplayConfig {
         @Config.RangeDouble(min = 0.2, max = 120.0)
         public double springboardCooldownSeconds = 2.0;
 
+        @Config.Comment("«Воронка»: сколько секунд она заряжается после срабатывания (в S.T.A.L.K.E.R. около 2.5) и тянет всё к центру, потом разряжается.")
+        @Config.RangeDouble(min = 0.5, max = 20.0)
+        public double vortexChargeSeconds = 2.5;
+
+        @Config.Comment("«Воронка»: перезарядка после разряда, секунд.")
+        @Config.RangeDouble(min = 0.5, max = 120.0)
+        public double vortexCooldownSeconds = 6.0;
+
+        @Config.Comment("«Воронка»: сила втягивания (прибавка скорости за тик). 0.1 слабо тянет, от краёв легко убежать; 0.2 затягивает с края за время зарядки, но убежать бегом сразу ещё можно; 0.35 затягивает почти наверняка.")
+        @Config.RangeDouble(min = 0.0, max = 1.0)
+        public double vortexPullStrength = 0.2;
+
+        @Config.Comment("«Воронка»: радиус втягивания в радиусах зоны срабатывания (3 блока зоны и множитель 2 это 6 блоков втягивания, не больше 16).")
+        @Config.RangeDouble(min = 1.0, max = 6.0)
+        public double vortexPullRadiusScale = 2.0;
+
+        @Config.Comment("«Воронка»: радиус смертельного ядра в центре, блоков (не больше радиуса зоны).")
+        @Config.RangeDouble(min = 0.5, max = 8.0)
+        public double vortexCoreRadius = 1.5;
+
+        @Config.Comment("«Воронка»: урон игроку в ядре при разряде в единицах здоровья (20 это всё здоровье). Упрощённо, как в играх: игрок может выжить. Броня не защищает.")
+        @Config.RangeDouble(min = 0.0, max = 1000.0)
+        public double vortexPlayerDamage = 16.0;
+
+        @Config.Comment("«Воронка»: урон мобам и животным в ядре (по умолчанию их разрывает сразу).")
+        @Config.RangeDouble(min = 0.0, max = 100000.0)
+        public double vortexMobDamage = 1000.0;
+
+        @Config.Comment("Скорость, с которой игрок бросает болт (клавиша B), и сколько живёт болт на земле после падения (секунд): за это время аномалия успевает его заметить.")
+        @Config.RangeDouble(min = 0.5, max = 5.0)
+        public double boltThrowSpeed = 1.6;
+
         @Config.Comment("Действует ли аномалия на игроков в творческом режиме (для проверок можно включить).")
         public boolean affectCreative = false;
 

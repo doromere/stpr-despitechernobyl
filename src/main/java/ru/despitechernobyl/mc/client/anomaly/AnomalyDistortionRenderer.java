@@ -23,6 +23,8 @@ import org.lwjgl.opengl.GL20;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
+import ru.despitechernobyl.core.anomaly.VortexRules;
+import ru.despitechernobyl.mc.config.GameplayConfig;
 import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
@@ -53,6 +55,7 @@ public final class AnomalyDistortionRenderer {
         double ry;
         double front;
         double strength;
+        double swirl;
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
@@ -88,10 +91,12 @@ public final class AnomalyDistortionRenderer {
         double maxDist = ModConfig.ui.anomalyDistance;
         List<Spot> spots = new ArrayList<>();
         for (TileEntityAnomaly tile : anomalies) {
-            double radius = tile.getRadius();
+            boolean vortex = tile.getKind() == TileEntityAnomaly.Kind.VORTEX;
+            // у воронки искажение покрывает всю область втягивания, у трамплина зону срабатывания
+            double radius = vortex ? VortexRules.pullRadius(tile.getRadius(), GameplayConfig.anomaly.vortexPullRadiusScale) * 0.85 : tile.getRadius();
             // центр искажения: купол над землёй, чуть выше маркера
             double cx = tile.getPos().getX() + 0.5;
-            double cy = tile.getPos().getY() + radius * 0.45;
+            double cy = tile.getPos().getY() + (vortex ? Math.min(radius * 0.3, 1.6) : radius * 0.45);
             double cz = tile.getPos().getZ() + 0.5;
             double dx = cx - camX;
             double dy = cy - camY;
@@ -124,6 +129,7 @@ public final class AnomalyDistortionRenderer {
             double cw2 = pr[3] * ex + pr[7] * ey + pr[11] * ez2 + pr[15];
             s.front = cw2 > 1.0e-3 ? Math.max(0.0, Math.min(1.0, (cz2 / cw2) * 0.5 + 0.5)) : 0.0;
             s.strength = Math.max(0.0, Math.min(1.0, (maxDist - dist) / 24.0));
+            s.swirl = vortex ? 0.45 + 1.1 * AnomalyEffects.chargeLevel(tile.getPos()) : 0.0;
             spots.add(s);
         }
         if (spots.isEmpty()) {
@@ -170,6 +176,7 @@ public final class AnomalyDistortionRenderer {
             GL20.glUniform1f(AnomalyShader.uStrength, (float) s.strength);
             GL20.glUniform1f(AnomalyShader.uPulse, (float) pulse);
             GL20.glUniform1f(AnomalyShader.uFront, (float) s.front);
+            GL20.glUniform1f(AnomalyShader.uSwirl, (float) s.swirl);
             double x0 = Math.max(0.0, s.sx - s.rx);
             double x1 = Math.min(w, s.sx + s.rx);
             double y0 = Math.max(0.0, s.sy - s.ry);

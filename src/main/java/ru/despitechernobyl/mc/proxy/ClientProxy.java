@@ -22,6 +22,9 @@ public class ClientProxy extends CommonProxy {
         super.preInit(event);
         // Включаем загрузчик .obj для наших моделей (assets/despitechernobyl/models/block/*.obj).
         OBJLoader.INSTANCE.addDomain(Reference.MOD_ID);
+        net.minecraftforge.fml.client.registry.RenderingRegistry.registerEntityRenderingHandler(ru.despitechernobyl.mc.anomaly.EntityBolt.class,
+                manager -> new net.minecraft.client.renderer.entity.RenderSnowball<ru.despitechernobyl.mc.anomaly.EntityBolt>(manager,
+                        ru.despitechernobyl.mc.init.ModItems.BOLT, net.minecraft.client.Minecraft.getMinecraft().getRenderItem()));
     }
 
     @Override
@@ -51,6 +54,7 @@ public class ClientProxy extends CommonProxy {
         CameraHandler.registerKeys();
         PdaHandler.init();
         ru.despitechernobyl.mc.client.crafting.CraftKey.init();
+        ru.despitechernobyl.mc.client.anomaly.BoltKey.init();
         net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntitySpecialRenderer(ru.despitechernobyl.mc.tile.TileEntityLootContainer.class,
                 new ru.despitechernobyl.mc.client.editor.TesrLootContainer());
         InventoryScreenHandler.init();

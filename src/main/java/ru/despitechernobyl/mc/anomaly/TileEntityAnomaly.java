@@ -29,8 +29,17 @@ public class TileEntityAnomaly extends TileEntity implements ITickable {
     /** Источник урона: броня не спасает (как у аномалий в S.T.A.L.K.E.R.), в сообщении о смерти «подброшен аномалией». */
     public static final DamageSource SOURCE = new DamageSource("anomaly_springboard").setDamageBypassesArmor();
 
-    private int radius = SpringboardRules.DEFAULT_RADIUS;
+    /** Вид аномалии: от него зависит, как её рисует клиент. */
+    public enum Kind {
+        SPRINGBOARD, VORTEX
+    }
+
+    protected int radius = SpringboardRules.DEFAULT_RADIUS;
     private int cooldown;
+
+    public Kind getKind() {
+        return Kind.SPRINGBOARD;
+    }
 
     public int getRadius() {
         return radius;
@@ -86,18 +95,22 @@ public class TileEntityAnomaly extends TileEntity implements ITickable {
         }
         if (triggered) {
             cooldown = SpringboardRules.cooldownTicks(GameplayConfig.anomaly.springboardCooldownSeconds);
-            ModNetwork.CHANNEL.sendToAllAround(new PacketAnomalyTrigger(pos, radius),
+            ModNetwork.CHANNEL.sendToAllAround(new PacketAnomalyTrigger(pos, radius, PacketAnomalyTrigger.SPRINGBOARD_LAUNCH),
                     new NetworkRegistry.TargetPoint(world.provider.getDimension(), cx, cy, cz, 96.0));
         }
     }
 
-    private static boolean canAffect(Entity entity) {
+    /** Кого аномалии вообще замечают: игроков, живых существ, выброшенные предметы и брошенные болты. */
+    protected static boolean canAffect(Entity entity) {
         if (entity.isDead || entity.isRiding()) {
             return false;
         }
         if (entity instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer) entity;
             return !player.isSpectator() && (!player.isCreative() || GameplayConfig.anomaly.affectCreative);
+        }
+        if (entity instanceof ru.despitechernobyl.mc.anomaly.EntityBolt) {
+            return true;
         }
         if (entity instanceof EntityItem) {
             return GameplayConfig.anomaly.affectItems;

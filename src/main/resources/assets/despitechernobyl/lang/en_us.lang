@@ -264,3 +264,6 @@ gui.despitechernobyl.inventory.tip.mods_none=none
 gui.despitechernobyl.inventory.tip.mod_bullet=Bullet resistance %s
 gui.despitechernobyl.inventory.tip.mod_weight=Suit weight %s
 gui.despitechernobyl.inventory.tip.mod_regen=Health +%s per second
+tile.despitechernobyl.anomaly_vortex.name=Anomaly: Vortex
+death.attack.anomaly_vortex=%1$s was torn apart by a vortex
+key.despitechernobyl.bolt=Throw a bolt

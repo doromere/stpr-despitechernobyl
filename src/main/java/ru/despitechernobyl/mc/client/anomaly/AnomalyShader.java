@@ -39,6 +39,7 @@ final class AnomalyShader {
             + "uniform float uStrength;\n"
             + "uniform float uPulse;\n"
             + "uniform float uFront;\n"
+            + "uniform float uSwirl;\n"
             + "varying vec2 vUv;\n"
             + "void main() {\n"
             + "    vec2 d = (vUv - uCenter) / uRadius;\n"
@@ -50,6 +51,15 @@ final class AnomalyShader {
             + "    n.x = sin(d.y * 11.0 - rise + d.x * 3.0) + 0.5 * sin(d.y * 23.0 - rise * 1.7 - d.x * 5.0);\n"
             + "    n.y = cos(d.x * 9.0 + uTime * 1.9 + d.y * 4.0) * 0.6;\n"
             + "    vec2 off = n * uAmp * edge * uStrength;\n"
+            + "    if (uSwirl > 0.0) {\n"
+            + "        float k = 1.0 - r;\n"
+            + "        k = k * k;\n"
+            + "        float a = uSwirl * k * 2.4 + 0.18 * sin(uTime * 2.2 + r * 9.0) * k;\n"
+            + "        float c = cos(a);\n"
+            + "        float s = sin(a);\n"
+            + "        vec2 rd = vec2(d.x * c - d.y * s, d.x * s + d.y * c) * (1.0 + 0.30 * uSwirl * k);\n"
+            + "        off = (rd - d) * uRadius * min(1.0, uStrength * 3.0) + n * uAmp * edge * uStrength * 0.35;\n"
+            + "    }\n"
             + "    if (uPulse >= 0.0) {\n"
             + "        float ring = exp(-pow((r - uPulse) * 7.0, 2.0)) * (1.0 - uPulse * 0.6);\n"
             + "        off += normalize(d + vec2(0.0001)) * uRadius * 0.35 * ring;\n"
@@ -75,6 +85,7 @@ final class AnomalyShader {
     static int uStrength;
     static int uPulse;
     static int uFront;
+    static int uSwirl;
 
     private AnomalyShader() {
     }
@@ -113,6 +124,7 @@ final class AnomalyShader {
             uStrength = GL20.glGetUniformLocation(p, "uStrength");
             uPulse = GL20.glGetUniformLocation(p, "uPulse");
             uFront = GL20.glGetUniformLocation(p, "uFront");
+            uSwirl = GL20.glGetUniformLocation(p, "uSwirl");
             program = p;
             return true;
         } catch (RuntimeException e) {

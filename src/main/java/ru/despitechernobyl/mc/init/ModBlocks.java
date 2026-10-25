@@ -39,6 +39,7 @@ public final class ModBlocks {
     public static final Block WORKBENCH = new ru.despitechernobyl.mc.block.BlockWorkbench();
     public static final Block WORKBENCH_PART = new ru.despitechernobyl.mc.block.BlockWorkbenchPart();
     public static final Block ANOMALY_SPRINGBOARD = new ru.despitechernobyl.mc.block.BlockAnomalySpringboard();
+    public static final Block ANOMALY_VORTEX = new ru.despitechernobyl.mc.block.BlockAnomalyVortex();
 
     private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
 
@@ -53,6 +54,7 @@ public final class ModBlocks {
         all.add(MILITARY_CRATE);
         all.add(RADIATION_ZONE);
         all.add(ANOMALY_SPRINGBOARD);
+        all.add(ANOMALY_VORTEX);
         all.add(WORKBENCH);
         all.add(WORKBENCH_PART);
         for (PropDefinition prop : loadProps()) {

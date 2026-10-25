@@ -7,36 +7,45 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import ru.despitechernobyl.mc.client.anomaly.AnomalyEffects;
 
-/** Сервер → клиент: аномалия сработала (пыль, листья, обломки и ударная волна в искажении воздуха). */
+/** Сервер → клиент: аномалия сработала (трамплин: пыль, листья, обломки и ударная волна; воронка: начало втягивания и разряд). */
 public class PacketAnomalyTrigger implements IMessage {
+
+    /** Что случилось: трамплин подбросил, воронка начала втягивать, воронка разрядилась. */
+    public static final int SPRINGBOARD_LAUNCH = 0;
+    public static final int VORTEX_CHARGE = 1;
+    public static final int VORTEX_DISCHARGE = 2;
 
     private long pos;
     private int radius;
+    private int event;
 
     public PacketAnomalyTrigger() {
     }
 
-    public PacketAnomalyTrigger(BlockPos pos, int radius) {
+    public PacketAnomalyTrigger(BlockPos pos, int radius, int event) {
         this.pos = pos.toLong();
         this.radius = radius;
+        this.event = event;
     }
 
     @Override
     public void fromBytes(ByteBuf buf) {
         pos = buf.readLong();
         radius = buf.readInt();
+        event = buf.readUnsignedByte();
     }
 
     @Override
     public void toBytes(ByteBuf buf) {
         buf.writeLong(pos);
         buf.writeInt(radius);
+        buf.writeByte(event);
     }
 
     public static class Handler implements IMessageHandler<PacketAnomalyTrigger, IMessage> {
         @Override
         public IMessage onMessage(PacketAnomalyTrigger message, MessageContext ctx) {
-            AnomalyEffects.trigger(BlockPos.fromLong(message.pos), message.radius);
+            AnomalyEffects.trigger(BlockPos.fromLong(message.pos), message.radius, message.event);
             return null;
         }
     }

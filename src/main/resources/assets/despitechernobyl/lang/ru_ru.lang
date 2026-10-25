@@ -263,3 +263,6 @@ gui.despitechernobyl.inventory.tip.mods_none=нет
 gui.despitechernobyl.inventory.tip.mod_bullet=Пулестойкость %s
 gui.despitechernobyl.inventory.tip.mod_weight=Вес костюма %s
 gui.despitechernobyl.inventory.tip.mod_regen=Здоровье +%s в секунду
+tile.despitechernobyl.anomaly_vortex.name=Аномалия: Воронка
+death.attack.anomaly_vortex=%1$s был разорван воронкой
+key.despitechernobyl.bolt=Бросить болт

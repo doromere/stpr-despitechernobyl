@@ -14,6 +14,8 @@ import net.minecraftforge.fml.relauncher.Side;
 import org.lwjgl.opengl.GL11;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.anomaly.SpringboardRules;
+import ru.despitechernobyl.core.anomaly.VortexRules;
+import ru.despitechernobyl.mc.config.GameplayConfig;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
 import ru.despitechernobyl.mc.init.ModBlocks;
@@ -38,7 +40,10 @@ public final class AnomalyMarkerRenderer {
             return;
         }
         Item marker = Item.getItemFromBlock(ModBlocks.ANOMALY_SPRINGBOARD);
-        boolean show = player.isCreative() || player.getHeldItemMainhand().getItem() == marker || player.getHeldItemOffhand().getItem() == marker;
+        Item vortexMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_VORTEX);
+        Item held = player.getHeldItemMainhand().getItem();
+        Item heldOff = player.getHeldItemOffhand().getItem();
+        boolean show = player.isCreative() || held == marker || heldOff == marker || held == vortexMarker || heldOff == vortexMarker;
         if (!show) {
             return;
         }
@@ -63,8 +68,15 @@ public final class AnomalyMarkerRenderer {
             double cz = a.getPos().getZ() + 0.5;
             double y0 = a.getPos().getY() - SpringboardRules.ZONE_DEPTH;
             double y1 = a.getPos().getY() + SpringboardRules.ZONE_HEIGHT;
-            ring(cx, y0, cz, a.getRadius());
-            ring(cx, y1, cz, a.getRadius());
+            ring(cx, y0, cz, a.getRadius(), 1.0F, 0.65F, 0.15F);
+            ring(cx, y1, cz, a.getRadius(), 1.0F, 0.65F, 0.15F);
+            if (a.getKind() == TileEntityAnomaly.Kind.VORTEX) {
+                // синее кольцо: докуда воронка втягивает; красное: смертельное ядро
+                double pull = VortexRules.pullRadius(a.getRadius(), GameplayConfig.anomaly.vortexPullRadiusScale);
+                double core = VortexRules.coreRadius(a.getRadius(), GameplayConfig.anomaly.vortexCoreRadius);
+                ring(cx, a.getPos().getY() + 0.05, cz, pull, 0.35F, 0.6F, 1.0F);
+                ring(cx, a.getPos().getY() + 0.05, cz, core, 1.0F, 0.2F, 0.2F);
+            }
         }
         GL11.glLineWidth(1.0F);
         GlStateManager.disableBlend();
@@ -72,13 +84,13 @@ public final class AnomalyMarkerRenderer {
         GlStateManager.popMatrix();
     }
 
-    private static void ring(double cx, double y, double cz, double r) {
+    private static void ring(double cx, double y, double cz, double r, float red, float green, float blue) {
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
         buf.begin(GL11.GL_LINE_STRIP, DefaultVertexFormats.POSITION_COLOR);
         for (int i = 0; i <= SEGMENTS; i++) {
             double ang = 2.0 * Math.PI * i / SEGMENTS;
-            buf.pos(cx + Math.cos(ang) * r, y, cz + Math.sin(ang) * r).color(1.0F, 0.65F, 0.15F, 0.9F).endVertex();
+            buf.pos(cx + Math.cos(ang) * r, y, cz + Math.sin(ang) * r).color(red, green, blue, 0.9F).endVertex();
         }
         tess.draw();
     }

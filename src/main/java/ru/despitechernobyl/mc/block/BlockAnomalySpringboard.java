@@ -28,9 +28,14 @@ public class BlockAnomalySpringboard extends Block {
     private static final AxisAlignedBB SELECTION = new AxisAlignedBB(0.25, 0.0, 0.25, 0.75, 0.5, 0.75);
 
     public BlockAnomalySpringboard() {
+        this("anomaly_springboard");
+    }
+
+    /** Для других аномалий-маркеров с тем же поведением блока (невидим, не мешает ходить, радиус по правому клику): имя блока и свой TileEntity. */
+    protected BlockAnomalySpringboard(String name) {
         super(Material.CIRCUITS);
-        setRegistryName(Reference.MOD_ID, "anomaly_springboard");
-        setUnlocalizedName(Reference.MOD_ID + ".anomaly_springboard");
+        setRegistryName(Reference.MOD_ID, name);
+        setUnlocalizedName(Reference.MOD_ID + "." + name);
         setCreativeTab(ModCreativeTab.TAB);
         setBlockUnbreakable();
         setResistance(6000000.0F);
@@ -44,6 +49,10 @@ public class BlockAnomalySpringboard extends Block {
     @Nullable
     @Override
     public TileEntity createTileEntity(World world, IBlockState state) {
+        return newTile();
+    }
+
+    protected TileEntityAnomaly newTile() {
         return new TileEntityAnomaly();
     }
 
