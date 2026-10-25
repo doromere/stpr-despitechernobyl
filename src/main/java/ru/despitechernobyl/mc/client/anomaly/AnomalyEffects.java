@@ -109,6 +109,7 @@ public final class AnomalyEffects {
                 continue;
             }
             spawnVortexAmbient(mc.world, tile.getPos(), tile.getRadius(), chargeLevel(tile.getPos()));
+            spawnCoreSparks(mc.world, tile.getPos(), chargeLevel(tile.getPos()));
         }
     }
 
@@ -141,6 +142,21 @@ public final class AnomalyEffects {
         }
     }
 
+    /** Фиолетовые искры (частицы портала) летят к ядру воронки: в покое редко, при зарядке потоком. */
+    private static void spawnCoreSparks(World world, BlockPos pos, double charge) {
+        double cx = pos.getX() + 0.5;
+        double cy = pos.getY() + 1.0;
+        double cz = pos.getZ() + 0.5;
+        int count = charge > 0.0 ? 2 + (int) (charge * 4.0) : (world.getTotalWorldTime() % 3 == 0 ? 1 : 0);
+        for (int i = 0; i < count; i++) {
+            double ox = (RANDOM.nextDouble() - 0.5) * 2.4;
+            double oy = (RANDOM.nextDouble() - 0.5) * 1.8;
+            double oz = (RANDOM.nextDouble() - 0.5) * 2.4;
+            // частица портала стартует со смещением и летит в заданную точку: рисует поток к центру
+            world.spawnParticle(EnumParticleTypes.PORTAL, cx, cy, cz, ox, oy, oz);
+        }
+    }
+
     /** Разряд воронки: тёмное облако, обломки (комья земли и «останки»), разлетающиеся от центра. */
     private static void spawnDischarge(World world, BlockPos pos, int radius) {
         if (world == null) {
@@ -167,7 +183,6 @@ public final class AnomalyEffects {
             world.spawnParticle(EnumParticleTypes.BLOCK_DUST, cx, cy + RANDOM.nextDouble() * 0.8, cz,
                     Math.cos(ang) * speed, 0.25 + RANDOM.nextDouble() * 0.55, Math.sin(ang) * speed, i % 3 == 0 ? soulId : groundId);
         }
-        world.spawnParticle(EnumParticleTypes.EXPLOSION_LARGE, cx, cy + 0.5, cz, 0.0, 0.0, 0.0);
     }
 
     private static void spawnParticles(World world, BlockPos pos, int radius) {
