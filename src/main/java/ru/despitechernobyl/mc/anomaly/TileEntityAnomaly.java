@@ -31,7 +31,7 @@ public class TileEntityAnomaly extends TileEntity implements ITickable {
 
     /** Вид аномалии: от него зависит, как её рисует клиент. */
     public enum Kind {
-        SPRINGBOARD, VORTEX
+        SPRINGBOARD, VORTEX, ELECTRA
     }
 
     protected int radius = SpringboardRules.DEFAULT_RADIUS;

@@ -478,7 +478,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         }
     }
 
-    /** Общая защита: средний рейтинг по четырём опасностям от максимального (уровень 5 = 500). */
+    /** Общая защита: средний рейтинг по всем опасностям от максимального (уровень 5 = 500). */
     private int overallProtection(PlayerInventory inv) {
         double sum = 0.0;
         for (HazardType t : HazardType.values()) {
@@ -542,6 +542,10 @@ public class GuiGridInventory extends GuiCanvasScreen {
             // пулестойкость (ступень улучшения и модификации) отдельной строкой над опасностями
             float bw = text(I18n.format("ui.despitechernobyl.hazard.BULLET"), left, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
             text(Math.round(inv.bulletResistance()) + "%", left + bw + 8, s.y1 - 68, 13, C_TEXT, 0.0F, true, 0.0F);
+            // электрозащита справа от пулестойкости (пятая опасность, места в двух рядах по две больше нет)
+            int ex = left + (right - left) / 2;
+            float ew = text(I18n.format("ui.despitechernobyl.hazard.ELECTRIC"), ex, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
+            text(String.valueOf((int) inv.protectionRating(HazardType.ELECTRIC)), ex + ew + 8, s.y1 - 68, 13, C_TEXT, 0.0F, true, 0.0F);
         } else if (s.kind == SlotKind.BACKPACK && spec.getSlotKind() == SlotKind.BACKPACK) {
             text(I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()), left, row, 13, C_TEXT, 0.0F, false, right - left);
         } else if (s.kind == SlotKind.BACKPACK) {

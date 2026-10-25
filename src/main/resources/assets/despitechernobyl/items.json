@@ -112,10 +112,11 @@
       "protection": {
         "RADIATION": 300,
         "CHEMICAL": 200,
-        "THERMAL": 100
+        "THERMAL": 100,
+        "ELECTRIC": 150
       },
-      "descRu": "Герметичный костюм с изолированным дыханием. Тяжёлый, но защищает от радиации, химии и жара.",
-      "descEn": "Sealed suit with isolated breathing. Heavy, but protects from radiation, chemicals and heat."
+      "descRu": "Герметичный костюм с изолированным дыханием. Тяжёлый, но защищает от радиации, химии, жара и частично от электричества.",
+      "descEn": "Sealed suit with isolated breathing. Heavy, but protects from radiation, chemicals, heat and partly from electricity."
     },
     {
       "id": "despitechernobyl:backpack_small",

@@ -7,13 +7,15 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import ru.despitechernobyl.mc.client.anomaly.AnomalyEffects;
 
-/** Сервер → клиент: аномалия сработала (трамплин: пыль, листья, обломки и ударная волна; воронка: начало втягивания и разряд). */
+/** Сервер → клиент: аномалия сработала (трамплин: пыль, листья, обломки и ударная волна; воронка: начало втягивания и разряд; электра: искры заряда и разряд молний). */
 public class PacketAnomalyTrigger implements IMessage {
 
-    /** Что случилось: трамплин подбросил, воронка начала втягивать, воронка разрядилась. */
+    /** Что случилось: трамплин подбросил, воронка начала втягивать, воронка разрядилась, электра зарядилась, электра ударила. */
     public static final int SPRINGBOARD_LAUNCH = 0;
     public static final int VORTEX_CHARGE = 1;
     public static final int VORTEX_DISCHARGE = 2;
+    public static final int ELECTRA_CHARGE = 3;
+    public static final int ELECTRA_DISCHARGE = 4;
 
     private long pos;
     private int radius;

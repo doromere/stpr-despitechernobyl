@@ -38,7 +38,7 @@ public class GameplayConfig {
     public static final Wear wear = new Wear();
 
     @Config.Name("anomaly")
-    @Config.Comment("Аномалии: «Трамплин» (подбрасывает вверх).")
+    @Config.Comment("Аномалии: «Трамплин» (подбрасывает вверх), «Воронка» (втягивает), «Электра» (бьёт током).")
     public static final Anomaly anomaly = new Anomaly();
 
     public static class Wear {
@@ -92,6 +92,22 @@ public class GameplayConfig {
         @Config.Comment("«Воронка»: урон мобам и животным в ядре (по умолчанию их разрывает сразу).")
         @Config.RangeDouble(min = 0.0, max = 100000.0)
         public double vortexMobDamage = 1000.0;
+
+        @Config.Comment("«Электра»: сколько секунд она заряжается (потрескивает искрами) после срабатывания, прежде чем ударить.")
+        @Config.RangeDouble(min = 0.2, max = 20.0)
+        public double electraChargeSeconds = 1.0;
+
+        @Config.Comment("«Электра»: перезарядка после разряда, секунд. Пока в зоне кто-то стоит, она бьёт снова после перезарядки.")
+        @Config.RangeDouble(min = 0.5, max = 120.0)
+        public double electraCooldownSeconds = 3.0;
+
+        @Config.Comment("«Электра»: урон разряда в единицах здоровья без защиты (20 это всё здоровье игрока). Обычная броня не спасает, урон режет только защита от электричества.")
+        @Config.RangeDouble(min = 0.0, max = 1000.0)
+        public double electraDamage = 12.0;
+
+        @Config.Comment("«Электра»: уровень опасности 1..5. Рейтинг защиты от электричества «уровень × 100» гасит разряд целиком (3: нужно 300), меньший рейтинг гасит часть.")
+        @Config.RangeInt(min = 1, max = 5)
+        public int electraLevel = 3;
 
         @Config.Comment("Скорость, с которой игрок бросает болт (клавиша B), и сколько живёт болт на земле после падения (секунд): за это время аномалия успевает его заметить.")
         @Config.RangeDouble(min = 0.5, max = 5.0)

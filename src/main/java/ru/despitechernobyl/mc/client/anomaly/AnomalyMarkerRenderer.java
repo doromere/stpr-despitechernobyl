@@ -41,9 +41,11 @@ public final class AnomalyMarkerRenderer {
         }
         Item marker = Item.getItemFromBlock(ModBlocks.ANOMALY_SPRINGBOARD);
         Item vortexMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_VORTEX);
+        Item electraMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_ELECTRA);
         Item held = player.getHeldItemMainhand().getItem();
         Item heldOff = player.getHeldItemOffhand().getItem();
-        boolean show = player.isCreative() || held == marker || heldOff == marker || held == vortexMarker || heldOff == vortexMarker;
+        boolean show = player.isCreative() || held == marker || heldOff == marker || held == vortexMarker || heldOff == vortexMarker
+                || held == electraMarker || heldOff == electraMarker;
         if (!show) {
             return;
         }

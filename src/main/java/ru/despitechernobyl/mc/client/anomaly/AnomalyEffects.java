@@ -37,6 +37,8 @@ public final class AnomalyEffects {
     public static final double PULSE_SECONDS = 1.1;
     /** Сколько секунд нарастает закрутка воронки до максимума (как заряд в настройках, но для вида хватает общего числа). */
     private static final double SWIRL_RAMP_SECONDS = 2.5;
+    /** Сколько секунд электра копит заряд до удара (для искр и коротких молний при зарядке). */
+    private static final double ELECTRA_RAMP_SECONDS = 1.0;
 
     private static final Map<BlockPos, Long> TRIGGERS = new HashMap<>();
     private static final Map<BlockPos, Long> CHARGING = new HashMap<>();
@@ -57,6 +59,15 @@ public final class AnomalyEffects {
             switch (event) {
                 case PacketAnomalyTrigger.VORTEX_CHARGE:
                     CHARGING.put(pos.toImmutable(), now);
+                    break;
+                case PacketAnomalyTrigger.ELECTRA_CHARGE:
+                    CHARGING.put(pos.toImmutable(), now);
+                    break;
+                case PacketAnomalyTrigger.ELECTRA_DISCHARGE:
+                    CHARGING.remove(pos);
+                    TRIGGERS.put(pos.toImmutable(), now);
+                    ElectraArcs.discharge(pos, radius);
+                    spawnElectraDischarge(Minecraft.getMinecraft().world, pos, radius);
                     break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:
                     CHARGING.remove(pos);
@@ -99,7 +110,21 @@ public final class AnomalyEffects {
         return Math.min(1.0, t / SWIRL_RAMP_SECONDS);
     }
 
-    /** Раз в тик: листья и пыль, кружащие над воронками рядом с игроком. */
+    /** Насколько электра «накопила заряд» 0..1 (0 в покое, за секунду зарядки растёт до 1). */
+    public static double electraCharge(BlockPos pos) {
+        Long start = CHARGING.get(pos);
+        if (start == null) {
+            return 0.0;
+        }
+        double t = (System.nanoTime() - start) / 1.0e9;
+        if (t > 30.0) {
+            CHARGING.remove(pos); // сообщение о разряде потерялось
+            return 0.0;
+        }
+        return Math.min(1.0, t / ELECTRA_RAMP_SECONDS);
+    }
+
+    /** Раз в тик: частицы у воронок и электр рядом с игроком. */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
@@ -107,10 +132,14 @@ public final class AnomalyEffects {
             return;
         }
         for (TileEntityAnomaly tile : AnomalyRegistry.anomaliesIn(mc.world)) {
-            if (tile.getKind() != TileEntityAnomaly.Kind.VORTEX || tile.getPos().distanceSq(mc.player.getPosition()) > AMBIENT_DISTANCE * AMBIENT_DISTANCE) {
+            if (tile.getKind() == TileEntityAnomaly.Kind.SPRINGBOARD || tile.getPos().distanceSq(mc.player.getPosition()) > AMBIENT_DISTANCE * AMBIENT_DISTANCE) {
                 continue;
             }
-            spawnVortexAmbient(mc.world, tile.getPos(), tile.getRadius(), chargeLevel(tile.getPos()));
+            if (tile.getKind() == TileEntityAnomaly.Kind.ELECTRA) {
+                spawnElectraAmbient(mc.world, tile.getPos(), tile.getRadius(), electraCharge(tile.getPos()));
+            } else {
+                spawnVortexAmbient(mc.world, tile.getPos(), tile.getRadius(), chargeLevel(tile.getPos()));
+            }
         }
     }
 
@@ -133,6 +162,37 @@ public final class AnomalyEffects {
             value = Math.max(value, 1.0 - pulse * 0.8); // разряд: дымка вспыхивает сразу и держится
         }
         return Math.max(0.0, Math.min(1.0, value));
+    }
+
+    /** Электра в покое: редкие мелкие искры у земли, при зарядке чаще и выше (молнии рисует {@link ElectraArcs}). */
+    private static void spawnElectraAmbient(World world, BlockPos pos, int radius, double charge) {
+        double cx = pos.getX() + 0.5;
+        double cy = pos.getY() + 0.1;
+        double cz = pos.getZ() + 0.5;
+        int sparks = charge > 0.0 ? 2 + (int) (charge * 5.0) : (world.getTotalWorldTime() % 5 == 0 ? 1 : 0);
+        for (int i = 0; i < sparks; i++) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double dist = Math.sqrt(RANDOM.nextDouble()) * radius;
+            world.spawnParticle(EnumParticleTypes.FIREWORKS_SPARK, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * (charge > 0.0 ? 1.6 : 0.5),
+                    cz + Math.sin(ang) * dist, (RANDOM.nextDouble() - 0.5) * 0.03, 0.02 + RANDOM.nextDouble() * 0.03, (RANDOM.nextDouble() - 0.5) * 0.03);
+        }
+    }
+
+    /** Разряд электры: россыпь искр от центра и по зоне (сами молнии рисует {@link ElectraArcs}). */
+    private static void spawnElectraDischarge(World world, BlockPos pos, int radius) {
+        if (world == null) {
+            return;
+        }
+        double cx = pos.getX() + 0.5;
+        double cy = pos.getY() + 0.3;
+        double cz = pos.getZ() + 0.5;
+        for (int i = 0; i < 24 + radius * 6; i++) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double dist = Math.sqrt(RANDOM.nextDouble()) * radius;
+            double speed = 0.05 + RANDOM.nextDouble() * 0.12;
+            world.spawnParticle(EnumParticleTypes.FIREWORKS_SPARK, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * 1.5, cz + Math.sin(ang) * dist,
+                    Math.cos(ang) * speed, 0.03 + RANDOM.nextDouble() * 0.12, Math.sin(ang) * speed);
+        }
     }
 
     private static void spawnVortexAmbient(World world, BlockPos pos, int radius, double charge) {
