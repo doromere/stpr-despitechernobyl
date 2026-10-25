@@ -154,49 +154,75 @@ public final class ElectraArcs {
     }
 
     /**
-     * Растит ветвистую молнию: ствол из {@code segments} звеньев с рысканием направления и ветки от случайных звеньев (до {@code maxDepth}).
-     * Каждая ветка тоньше и короче и начинает расти чуть позже ствола ({@code delay}).
+     * Растит ветвистую молнию. Форма ствола строится «смещением середины»: отрезок делится пополам, середина сдвигается вбок на случайную
+     * величину, и так несколько раз с уменьшением сдвига вдвое: получаются и крупные изгибы, и мелкая зубчатость, как у настоящей молнии.
+     * Ветки отходят от случайных точек ствола под углом (с уклоном вниз), короче и тоньше родителя, и начинают расти чуть позже ({@code delay}).
+     *
+     * @param seg грубый шаг в блоках: настоящий шаг в 2.5 раза мельче (чем длиннее молния, тем больше точек, но не больше 65)
      */
     private static void grow(List<Poly> out, Random rng, double[] start, double[] dir, double length, int depth, int maxDepth, double delay,
                              double seg, boolean flat, double childChance) {
-        int segments = Math.max(4, (int) (length / seg));
-        double step = length / segments;
-        double[][] pts = new double[segments + 1][3];
-        pts[0] = start.clone();
         double[] d = dir.clone();
-        norm(d);
-        double[][] dirs = new double[segments + 1][];
-        for (int i = 1; i <= segments; i++) {
-            double[] r = randomUnit(rng, flat);
-            d[0] = d[0] * 0.72 + dir[0] * 0.18 + r[0] * 0.55;
-            d[1] = d[1] * 0.72 + dir[1] * 0.18 + r[1] * 0.55;
-            d[2] = d[2] * 0.72 + dir[2] * 0.18 + r[2] * 0.55;
-            if (flat) {
-                d[1] = 0.0;
-            }
-            norm(d);
-            pts[i][0] = pts[i - 1][0] + d[0] * step;
-            pts[i][1] = pts[i - 1][1] + d[1] * step;
-            pts[i][2] = pts[i - 1][2] + d[2] * step;
-            dirs[i] = d.clone();
+        if (flat) {
+            d[1] = 0.0;
         }
+        norm(d);
+        double[] end = {start[0] + d[0] * length, start[1] + d[1] * length, start[2] + d[2] * length};
+        int levels = (int) Math.max(3, Math.min(6, Math.ceil(Math.log(length / (seg * 0.4)) / Math.log(2.0))));
+        double[][] pts = jag(rng, start, end, levels, 0.24, flat);
         out.add(new Poly(pts, depth, delay, flat));
         if (depth >= maxDepth) {
             return;
         }
-        double chance = childChance * (depth == 0 ? 1.0 : depth == 1 ? 0.75 : 0.5);
-        for (int i = 2; i < segments; i++) {
-            if (rng.nextDouble() < chance) {
-                double[] r = randomUnit(rng, flat);
-                double[] cd = {dirs[i][0] + r[0] * 0.95, dirs[i][1] + r[1] * 0.95, dirs[i][2] + r[2] * 0.95};
-                if (flat) {
-                    cd[1] = 0.0;
-                }
-                norm(cd);
-                double cl = length * (0.22 + 0.34 * rng.nextDouble()) * (depth == 0 ? 1.0 : 0.8);
-                grow(out, rng, pts[i], cd, cl, depth + 1, maxDepth, Math.min(1.0, delay + (double) i / segments * 0.35 + 0.05), seg, flat, childChance);
+        double chance = childChance * (depth == 0 ? 1.0 : depth == 1 ? 0.8 : 0.55) * 0.55; // шанс на каждую 2-ю точку из-за мелкого шага
+        for (int i = 3; i < pts.length - 2; i++) {
+            if (rng.nextDouble() >= chance * (depth == 0 ? 0.55 : 1.0) * Math.min(1.0, 22.0 / pts.length) * 1.4) {
+                continue;
             }
+            double[] t = {pts[i + 1][0] - pts[i - 1][0], pts[i + 1][1] - pts[i - 1][1], pts[i + 1][2] - pts[i - 1][2]};
+            norm(t);
+            double[] r = randomUnit(rng, flat);
+            double[] cd = {t[0] * 0.5 + r[0] * 0.9, t[1] * 0.5 + r[1] * 0.9 - (flat ? 0.0 : 0.12), t[2] * 0.5 + r[2] * 0.9};
+            if (flat) {
+                cd[1] = 0.0;
+            }
+            norm(cd);
+            double cl = length * (0.16 + 0.26 * rng.nextDouble()) * (depth == 0 ? 1.0 : 0.85);
+            grow(out, rng, pts[i], cd, cl, depth + 1, maxDepth, Math.min(1.0, delay + (double) i / pts.length * 0.35 + 0.05), seg, flat, childChance);
         }
+    }
+
+    /** Ломаная от {@code a} к {@code b} смещением середины: {@code levels} делений, сдвиг середины {@code amp} от длины отрезка, уменьшается ×0.55. */
+    private static double[][] jag(Random rng, double[] a, double[] b, int levels, double amp, boolean flat) {
+        List<double[]> pts = new ArrayList<>();
+        pts.add(a.clone());
+        pts.add(b.clone());
+        double scale = amp;
+        for (int lv = 0; lv < levels; lv++) {
+            List<double[]> next = new ArrayList<>(pts.size() * 2);
+            for (int i = 0; i < pts.size() - 1; i++) {
+                double[] p0 = pts.get(i);
+                double[] p1 = pts.get(i + 1);
+                double dx = p1[0] - p0[0];
+                double dy = p1[1] - p0[1];
+                double dz = p1[2] - p0[2];
+                double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                double[] r = randomUnit(rng, flat);
+                // сдвиг только поперёк отрезка
+                double dot = (r[0] * dx + r[1] * dy + r[2] * dz) / (len < 1.0e-9 ? 1.0 : len * len);
+                double ox = r[0] - dx * dot;
+                double oy = r[1] - dy * dot;
+                double oz = r[2] - dz * dot;
+                double ol = Math.sqrt(ox * ox + oy * oy + oz * oz);
+                double k = ol < 1.0e-9 ? 0.0 : len * scale * (0.4 + 0.6 * rng.nextDouble()) / ol;
+                next.add(p0);
+                next.add(new double[] {(p0[0] + p1[0]) * 0.5 + ox * k, (p0[1] + p1[1]) * 0.5 + (flat ? 0.0 : oy * k), (p0[2] + p1[2]) * 0.5 + oz * k});
+            }
+            next.add(pts.get(pts.size() - 1));
+            pts = next;
+            scale *= 0.55;
+        }
+        return pts.toArray(new double[0][]);
     }
 
     /** Дерево молний разряда: сверху вниз по зоне, веером в стороны над землёй и плоские трещины по земле. */
@@ -379,7 +405,7 @@ public final class ElectraArcs {
             }
             double alpha = smooth(u / 0.15) * smooth((1.0 - u) / 0.4) * (0.55 + 0.45 * charge);
             double grow = smooth(u / 0.5) * 1.5;
-            drawPolys(web.polys, grow, 1.0, 0.022, 0.9F, 0.94F, 1.0F, alpha, dist, true);
+            drawPolys(web.polys, grow, 1.0, 0.014, 0.9F, 0.94F, 1.0F, alpha, dist, true);
         }
 
         // дуга в центре: мерцает по плавному сигналу, чаще и выше при зарядке
@@ -395,7 +421,7 @@ public final class ElectraArcs {
                 BOLT_SLOTS.put(key, slot);
                 BOLTS.put(key, centerBolt(slot * 104729L + key, cx, cy, cz, 0.9 + 0.7 * charge + 0.12 * radius));
             }
-            drawPolys(BOLTS.get(key), 3.0, 1.0, 0.026, 0.88F, 0.95F, 1.0F, boltAlpha * (0.6 + 0.4 * charge), dist, false);
+            drawPolys(BOLTS.get(key), 3.0, 1.0, 0.017, 0.88F, 0.95F, 1.0F, boltAlpha * (0.6 + 0.4 * charge), dist, false);
             glow += 0.35 * boltAlpha;
         }
         drawGlow(cx, cy + 0.7, cz, 0.45 + 0.55 * charge + 0.04 * radius, (float) (glow * 0.45), 0.62F, 0.7F, 1.0F);
@@ -418,7 +444,7 @@ public final class ElectraArcs {
                 web.index = lIndex;
                 web.polys = groundWeb(lIndex * 15485863L + key, cx, cy, cz, radius, 5);
             }
-            drawPolys(web.polys, smooth(lu / 0.6) * 1.5, 1.0, 0.022, 0.92F, 0.95F, 1.0F, e, dist, true);
+            drawPolys(web.polys, smooth(lu / 0.6) * 1.5, 1.0, 0.015, 0.92F, 0.95F, 1.0F, e, dist, true);
             drawGlow(cx, cy + 0.9, cz, 0.8 + 0.07 * radius, (float) (0.55 * e), 0.7F, 0.76F, 1.0F);
             flashNear = 0.07 * e * proximity(dist, radius);
         }
@@ -443,7 +469,7 @@ public final class ElectraArcs {
         // земля вспыхивает белым и тут же тускнеет
         drawGround(cx, cy + 0.06, cz, b.radius * 1.6 + 2.0, (float) (0.65 * env));
         drawGlow(cx, cy + 1.8, cz, b.radius * 1.4 + 2.0, (float) (0.5 * env), 0.66F, 0.66F, 1.0F);
-        drawPolys(b.tree, grow, keep, 0.032, 0.92F, 0.94F, 1.0F, env, dist, false);
+        drawPolys(b.tree, grow, keep, 0.02, 0.92F, 0.94F, 1.0F, env, dist, false);
         return 0.62 * env * proximity(dist, b.radius);
     }
 
@@ -481,17 +507,21 @@ public final class ElectraArcs {
             double[][] pts = p.pts;
             int n = Math.max(2, (int) Math.ceil((pts.length - 1) * reveal) + 1);
             n = Math.min(n, pts.length);
-            ribbon(pts, n, w * 3.4, r * 0.55F, g * 0.7F, b, (float) (alpha * 0.16), p.flat);
-            ribbon(pts, n, w, r, g, b, (float) alpha, p.flat);
+            ribbon(pts, n, w * 6.0, r * 0.5F, g * 0.6F, b, (float) (alpha * 0.22), p.flat);
+            ribbon(pts, n, w * 2.4, r * 0.8F, g * 0.88F, b, (float) (alpha * 0.55), p.flat);
+            ribbon(pts, n, w * 1.1, 1.0F, 1.0F, 1.0F, (float) Math.min(1.0, alpha * 1.15), p.flat);
         }
     }
 
-    /** Лента вдоль ломаной ({@code n} первых точек): на земле лежит плашмя, иначе повёрнута лицом к камере; яркость падает к концу. */
+    /**
+     * Лента вдоль ломаной ({@code n} первых точек): на земле лежит плашмя, иначе повёрнута лицом к камере. Ширина плавно сужается к концу,
+     * яркость тоже; поперёк ленты яркость идёт градиентом (яркая середина, прозрачные края), поэтому линия выглядит мягкой, без резких квадратных краёв.
+     */
     private static void ribbon(double[][] pts, int n, double half, float r, float g, float b, float a, boolean flat) {
         double[][] side = new double[n][3];
         for (int i = 0; i < n; i++) {
-            double[] p0 = pts[Math.max(0, i - 1)];
-            double[] p1 = pts[Math.min(n - 1, i + 1)];
+            double[] p0 = pts[Math.max(0, i - 2)];
+            double[] p1 = pts[Math.min(n - 1, i + 2)];
             double dx = p1[0] - p0[0];
             double dy = p1[1] - p0[1];
             double dz = p1[2] - p0[2];
@@ -517,20 +547,31 @@ public final class ElectraArcs {
                 sz = 0.0;
                 len = 1.0;
             }
-            side[i][0] = sx / len * half;
-            side[i][1] = sy / len * half;
-            side[i][2] = sz / len * half;
+            double taper = 1.0 - 0.6 * i / (double) Math.max(1, n - 1);
+            side[i][0] = sx / len * half * taper;
+            side[i][1] = sy / len * half * taper;
+            side[i][2] = sz / len * half * taper;
         }
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
         for (int i = 0; i < n - 1; i++) {
-            float a0 = a * (1.0F - 0.55F * i / (float) (n - 1));
-            float a1 = a * (1.0F - 0.55F * (i + 1) / (float) (n - 1));
-            buf.pos(pts[i][0] - side[i][0], pts[i][1] - side[i][1], pts[i][2] - side[i][2]).color(r, g, b, a0).endVertex();
-            buf.pos(pts[i][0] + side[i][0], pts[i][1] + side[i][1], pts[i][2] + side[i][2]).color(r, g, b, a0).endVertex();
-            buf.pos(pts[i + 1][0] + side[i + 1][0], pts[i + 1][1] + side[i + 1][1], pts[i + 1][2] + side[i + 1][2]).color(r, g, b, a1).endVertex();
-            buf.pos(pts[i + 1][0] - side[i + 1][0], pts[i + 1][1] - side[i + 1][1], pts[i + 1][2] - side[i + 1][2]).color(r, g, b, a1).endVertex();
+            float a0 = a * (1.0F - 0.7F * i / (float) (n - 1));
+            float a1 = a * (1.0F - 0.7F * (i + 1) / (float) (n - 1));
+            double[] c0 = pts[i];
+            double[] c1 = pts[i + 1];
+            double[] s0 = side[i];
+            double[] s1 = side[i + 1];
+            // левая половина ленты: край прозрачный, середина яркая
+            buf.pos(c0[0] - s0[0], c0[1] - s0[1], c0[2] - s0[2]).color(r, g, b, 0.0F).endVertex();
+            buf.pos(c0[0], c0[1], c0[2]).color(r, g, b, a0).endVertex();
+            buf.pos(c1[0], c1[1], c1[2]).color(r, g, b, a1).endVertex();
+            buf.pos(c1[0] - s1[0], c1[1] - s1[1], c1[2] - s1[2]).color(r, g, b, 0.0F).endVertex();
+            // правая половина
+            buf.pos(c0[0], c0[1], c0[2]).color(r, g, b, a0).endVertex();
+            buf.pos(c0[0] + s0[0], c0[1] + s0[1], c0[2] + s0[2]).color(r, g, b, 0.0F).endVertex();
+            buf.pos(c1[0] + s1[0], c1[1] + s1[1], c1[2] + s1[2]).color(r, g, b, 0.0F).endVertex();
+            buf.pos(c1[0], c1[1], c1[2]).color(r, g, b, a1).endVertex();
         }
         tess.draw();
     }
