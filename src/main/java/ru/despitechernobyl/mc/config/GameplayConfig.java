@@ -33,9 +33,23 @@ public class GameplayConfig {
     @Config.Comment("Пси-излучение (пси-зоны): урон от высоких доз.")
     public static final Psi psi = new Psi();
 
+    @Config.Name("wear")
+    @Config.Comment("Износ брони: состояние предметов в процентах (броня защищает пропорционально состоянию, сломанная остаётся на 0% и чинится на верстаке).")
+    public static final Wear wear = new Wear();
+
     @Config.Name("anomaly")
     @Config.Comment("Аномалии: «Трамплин» (подбрасывает вверх).")
     public static final Anomaly anomaly = new Anomaly();
+
+    public static class Wear {
+
+        @Config.Comment("Изнашивается ли надетая броня от урона. false: состояние не меняется (удобно для проверок).")
+        public boolean enabled = true;
+
+        @Config.Comment("Сколько процентов состояния теряет надетая броня на каждую единицу полученного урона (2 единицы это одно сердечко). 1.5: удар на 5 единиц стоит около 7.5%. Радиация, химия, пси и падение броню не изнашивают.")
+        @Config.RangeDouble(min = 0.0, max = 50.0)
+        public double percentPerDamage = 1.5;
+    }
 
     public static class Anomaly {
 

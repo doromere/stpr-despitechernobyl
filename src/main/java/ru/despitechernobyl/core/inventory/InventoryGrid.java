@@ -68,15 +68,20 @@ public final class InventoryGrid {
         return canPlaceIgnoring(spec, x, y, rotated, null);
     }
 
-    /** Кладёт стопку в точное место. false, если не помещается или данные неверны. */
+    /** Кладёт стопку в точное место (новый предмет, состояние 100%). false, если не помещается или данные неверны. */
     public boolean place(ItemSpec spec, int count, int x, int y, boolean rotated) {
+        return place(spec, count, x, y, rotated, Condition.MAX);
+    }
+
+    /** То же с состоянием в процентах (у предметов без износа оно игнорируется). */
+    public boolean place(ItemSpec spec, int count, int x, int y, boolean rotated, float condition) {
         if (spec == null || count < 1 || count > spec.getMaxStack() || !rotationValid(spec, rotated)) {
             return false;
         }
         if (!canPlace(spec, x, y, rotated)) {
             return false;
         }
-        insert(new PlacedItem(spec, count, x, y, rotated));
+        insert(new PlacedItem(spec, count, x, y, rotated, condition));
         return true;
     }
 
@@ -103,6 +108,14 @@ public final class InventoryGrid {
      * в свободных местах. Возвращает, сколько НЕ поместилось (0 = всё добавлено).
      */
     public int add(ItemSpec spec, int count) {
+        return add(spec, count, Condition.MAX);
+    }
+
+    /**
+     * То же с состоянием в процентах: доливаются только стопки того же предмета с тем же состоянием
+     * (предметы с износом одиночные, поэтому на деле каждый занимает своё место).
+     */
+    public int add(ItemSpec spec, int count, float condition) {
         if (spec == null || count < 1) {
             return Math.max(count, 0);
         }
@@ -111,7 +124,7 @@ public final class InventoryGrid {
             if (left == 0) {
                 break;
             }
-            if (sameItem(item, spec) && item.getCount() < spec.getMaxStack()) {
+            if (sameItem(item, spec, condition) && item.getCount() < spec.getMaxStack()) {
                 int add = Math.min(left, spec.getMaxStack() - item.getCount());
                 replace(item, item.withCount(item.getCount() + add));
                 left -= add;
@@ -123,7 +136,7 @@ public final class InventoryGrid {
                 break;
             }
             int put = Math.min(left, spec.getMaxStack());
-            insert(new PlacedItem(spec, put, p.x, p.y, p.rotated));
+            insert(new PlacedItem(spec, put, p.x, p.y, p.rotated, condition));
             left -= put;
         }
         return left;
@@ -156,7 +169,7 @@ public final class InventoryGrid {
         }
         PlacedItem target = cells[toX][toY];
         if (target != null && target != item) {
-            if (sameItem(target, item.getSpec()) && target.getCount() < item.getSpec().getMaxStack()) {
+            if (sameItem(target, item.getSpec(), item.getCondition()) && target.getCount() < item.getSpec().getMaxStack()) {
                 int room = item.getSpec().getMaxStack() - target.getCount();
                 int moved = Math.min(room, item.getCount());
                 replace(target, target.withCount(target.getCount() + moved));
@@ -194,7 +207,7 @@ public final class InventoryGrid {
             return MoveResult.BLOCKED;
         }
         if (target != null) {
-            if (!sameItem(target, item.getSpec()) || target.getCount() >= item.getSpec().getMaxStack()) {
+            if (!sameItem(target, item.getSpec(), item.getCondition()) || target.getCount() >= item.getSpec().getMaxStack()) {
                 return MoveResult.BLOCKED;
             }
             int moved = Math.min(count, item.getSpec().getMaxStack() - target.getCount());
@@ -206,7 +219,7 @@ public final class InventoryGrid {
             return MoveResult.BLOCKED;
         }
         replace(item, item.withCount(item.getCount() - count));
-        insert(new PlacedItem(item.getSpec(), count, toX, toY, rotated));
+        insert(new PlacedItem(item.getSpec(), count, toX, toY, rotated, item.getCondition()));
         return MoveResult.MOVED;
     }
 
@@ -235,6 +248,16 @@ public final class InventoryGrid {
         }
         replace(item, item.movedTo(item.getX(), item.getY(), flipped));
         return MoveResult.MOVED;
+    }
+
+    /** Меняет состояние предмета в клетке (x, y), например при ремонте. false, если там пусто или у предмета нет износа. */
+    public boolean setCondition(int x, int y, float condition) {
+        PlacedItem item = itemAt(x, y);
+        if (item == null || !item.getSpec().isDurable()) {
+            return false;
+        }
+        replace(item, item.withCondition(condition));
+        return true;
     }
 
     /** Суммарный вес (вес предмета × количество). */
@@ -271,8 +294,9 @@ public final class InventoryGrid {
         return x >= 0 && y >= 0 && x < width && y < height;
     }
 
-    private static boolean sameItem(PlacedItem item, ItemSpec spec) {
-        return item.getSpec().getId().equals(spec.getId());
+    private static boolean sameItem(PlacedItem item, ItemSpec spec, float condition) {
+        float wanted = spec.isDurable() ? Condition.clamp(condition) : Condition.MAX;
+        return item.getSpec().getId().equals(spec.getId()) && Float.compare(item.getCondition(), wanted) == 0;
     }
 
     private boolean canPlaceIgnoring(ItemSpec spec, int x, int y, boolean rotated, PlacedItem ignore) {

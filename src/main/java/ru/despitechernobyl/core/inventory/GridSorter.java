@@ -19,25 +19,34 @@ public final class GridSorter {
 
     /** Сортирует сетку. true, если расположение изменилось; false, если уже отсортировано или пересобрать не удалось. */
     public static boolean sort(InventoryGrid grid) {
-        Map<String, ItemSpec> specs = new LinkedHashMap<>();
-        Map<String, Integer> totals = new LinkedHashMap<>();
+        // группы «предмет + состояние»: предметы с разным износом в одну стопку не собираются
+        Map<String, Group> groups = new LinkedHashMap<>();
         for (PlacedItem item : grid.items()) {
-            String id = item.getSpec().getId();
-            specs.put(id, item.getSpec());
-            Integer have = totals.get(id);
-            totals.put(id, (have == null ? 0 : have) + item.getCount());
+            String key = item.getSpec().getId() + "|" + item.getCondition();
+            Group g = groups.get(key);
+            if (g == null) {
+                g = new Group(item.getSpec(), item.getCondition());
+                groups.put(key, g);
+            }
+            g.total += item.getCount();
         }
-        List<ItemSpec> order = new ArrayList<>(specs.values());
-        Collections.sort(order, new Comparator<ItemSpec>() {
+        List<Group> order = new ArrayList<>(groups.values());
+        Collections.sort(order, new Comparator<Group>() {
             @Override
-            public int compare(ItemSpec a, ItemSpec b) {
-                int byArea = Integer.compare(b.getWidth() * b.getHeight(), a.getWidth() * a.getHeight());
-                return byArea != 0 ? byArea : a.getId().compareTo(b.getId());
+            public int compare(Group a, Group b) {
+                ItemSpec sa = a.spec;
+                ItemSpec sb = b.spec;
+                int byArea = Integer.compare(sb.getWidth() * sb.getHeight(), sa.getWidth() * sa.getHeight());
+                if (byArea != 0) {
+                    return byArea;
+                }
+                int byId = sa.getId().compareTo(sb.getId());
+                return byId != 0 ? byId : Float.compare(b.condition, a.condition); // сначала целые, потом изношенные
             }
         });
         InventoryGrid fresh = new InventoryGrid(grid.getWidth(), grid.getHeight(), grid.isRotationAllowed());
-        for (ItemSpec spec : order) {
-            if (fresh.add(spec, totals.get(spec.getId())) > 0) {
+        for (Group g : order) {
+            if (fresh.add(g.spec, g.total, g.condition) > 0) {
                 return false;
             }
         }
@@ -46,6 +55,17 @@ public final class GridSorter {
         }
         grid.replaceWith(fresh);
         return true;
+    }
+
+    private static final class Group {
+        final ItemSpec spec;
+        final float condition;
+        int total;
+
+        Group(ItemSpec spec, float condition) {
+            this.spec = spec;
+            this.condition = condition;
+        }
     }
 
     private static boolean sameLayout(InventoryGrid a, InventoryGrid b) {
@@ -57,7 +77,8 @@ public final class GridSorter {
         for (PlacedItem item : x) {
             PlacedItem other = b.itemAt(item.getX(), item.getY());
             if (other == null || other.getX() != item.getX() || other.getY() != item.getY() || other.isRotated() != item.isRotated()
-                    || other.getCount() != item.getCount() || !other.getSpec().getId().equals(item.getSpec().getId())) {
+                    || other.getCount() != item.getCount() || !other.getSpec().getId().equals(item.getSpec().getId())
+                    || Float.compare(other.getCondition(), item.getCondition()) != 0) {
                 return false;
             }
         }

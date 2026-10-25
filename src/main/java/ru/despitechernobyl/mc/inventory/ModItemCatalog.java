@@ -81,6 +81,9 @@ public final class ModItemCatalog {
                             spec = spec.withProtection(HazardType.valueOf(prot.getKey().toUpperCase()), prot.getValue().getAsDouble());
                         }
                     }
+                    if (o.has("durable")) {
+                        spec = spec.withDurable(o.get("durable").getAsBoolean());
+                    }
                     if (o.has("personal")) {
                         spec = spec.withPersonal(o.get("personal").getAsBoolean());
                     }

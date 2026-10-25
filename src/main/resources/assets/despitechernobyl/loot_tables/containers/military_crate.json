@@ -115,6 +115,66 @@
           "weight": 4
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:suit_stalker",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "set_nbt",
+              "tag": "{DcCondition:90.0f}"
+            }
+          ],
+          "entryName": "suit_stalker_90"
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:suit_stalker",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "set_nbt",
+              "tag": "{DcCondition:60.0f}"
+            }
+          ],
+          "entryName": "suit_stalker_60"
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:suit_stalker",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "set_nbt",
+              "tag": "{DcCondition:30.0f}"
+            }
+          ],
+          "entryName": "suit_stalker_30"
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:suit_hazmat",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "set_nbt",
+              "tag": "{DcCondition:70.0f}"
+            }
+          ],
+          "entryName": "suit_hazmat_70"
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:suit_hazmat",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "set_nbt",
+              "tag": "{DcCondition:35.0f}"
+            }
+          ],
+          "entryName": "suit_hazmat_35"
+        },
+        {
           "type": "empty",
           "weight": 10
         }

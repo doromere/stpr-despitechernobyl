@@ -7,18 +7,23 @@ import net.minecraft.item.Item;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.TextComponentString;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.inventory.ArmorWear;
+import ru.despitechernobyl.core.inventory.Condition;
 import ru.despitechernobyl.core.inventory.Encumbrance;
 import ru.despitechernobyl.core.inventory.InventoryAction;
 import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.inventory.SlotKind;
+import ru.despitechernobyl.mc.config.GameplayConfig;
 import ru.despitechernobyl.mc.network.ModNetwork;
 
 /**
  * Временная диагностика инвентаря-сетки, пока нет экрана (подкоманды /dc inv ...):
  *   /dc inv                          показать содержимое, вес, перегруз
- *   /dc inv give <предмет> [число]   положить в сетку (имя без модуля = despitechernobyl:)
+ *   /dc inv give <предмет> [число] [состояние%]   положить в сетку (имя без модуля = despitechernobyl:)
+ *   /dc inv condition x y <проценты> выставить состояние предмета в клетке (только для брони и оружия)
+ *   /dc inv wear <урон>              износить надетую броню, как от удара на столько единиц здоровья
  *   /dc inv move x1 y1 x2 y2         перенести стопку (как будет делать мышь)
  *   /dc inv equip x y <слот> [номер] надеть предмет из клетки
  *   /dc inv unequip <слот> [номер]   снять в сетку
@@ -43,6 +48,16 @@ public final class InventoryCommands {
             case "give":
                 give(player, inv, args);
                 break;
+            case "condition":
+                need(args, 5);
+                say(player, inv.getGrid().setCondition(num(args[2]), num(args[3]), num(args[4]))
+                        ? "Состояние выставлено" : "Нет предмета с износом в этой клетке");
+                break;
+            case "wear":
+                need(args, 3);
+                say(player, ArmorWear.apply(inv.getLoadout(), num(args[2]), GameplayConfig.wear.percentPerDamage)
+                        ? "Броня изношена" : "Нечего изнашивать (нет брони, она уже сломана или износ выключен)");
+                break;
             case "move":
                 need(args, 6);
                 apply(player, inv, InventoryAction.move(num(args[2]), num(args[3]), num(args[4]), num(args[5])));
@@ -60,7 +75,7 @@ public final class InventoryCommands {
                 say(player, "Инвентарь очищен");
                 break;
             default:
-                throw new WrongUsageException("/dc inv [list | give <предмет> [число] | move x1 y1 x2 y2 | equip x y <слот> [номер] | unequip <слот> [номер] | clear]");
+                throw new WrongUsageException("/dc inv [list | give <предмет> [число] [состояние] | condition x y % | wear <урон> | move x1 y1 x2 y2 | equip x y <слот> [номер] | unequip <слот> [номер] | clear]");
         }
         ModNetwork.syncInventory(player);
         list(player, PlayerInventoryHolder.of(player));
@@ -75,7 +90,7 @@ public final class InventoryCommands {
         }
         int count = args.length > 3 ? num(args[3]) : 1;
         ItemSpec spec = ModItemCatalog.get().get(item.getRegistryName().toString());
-        int left = inv.getGrid().add(spec, count);
+        int left = inv.getGrid().add(spec, count, args.length > 4 ? num(args[4]) : Condition.MAX);
         say(player, left == 0 ? "Добавлено: " + count : "Добавлено: " + (count - left) + ", не поместилось: " + left);
     }
 
@@ -88,13 +103,15 @@ public final class InventoryCommands {
                 + ", свободно клеток: " + inv.getGrid().freeCells());
         for (PlacedItem p : inv.getGrid().items()) {
             say(player, "  [" + p.getX() + "," + p.getY() + "] " + p.getSpec().getId() + " x" + p.getCount()
-                    + " (" + p.getWidth() + "x" + p.getHeight() + ")");
+                    + " (" + p.getWidth() + "x" + p.getHeight() + ")"
+                    + (p.getSpec().isDurable() ? " состояние " + Math.round(p.getCondition()) + "%" : ""));
         }
         for (SlotKind kind : SlotKind.values()) {
             for (int i = 0; i < inv.getLoadout().slotCount(kind); i++) {
                 ItemSpec spec = inv.getLoadout().get(kind, i);
                 if (spec != null) {
-                    say(player, "  надето " + kind + "#" + i + ": " + spec.getId());
+                    say(player, "  надето " + kind + "#" + i + ": " + spec.getId()
+                            + (spec.isDurable() ? " состояние " + Math.round(inv.getLoadout().getCondition(kind, i)) + "%" : ""));
                 }
             }
         }

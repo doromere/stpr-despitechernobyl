@@ -7,6 +7,7 @@ import java.io.IOException;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import ru.despitechernobyl.mc.inventory.ItemCondition;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
@@ -73,7 +74,7 @@ public class PacketInventoryAction implements IMessage {
                 return; // пусто или такого предмета нет в игре: стопка остаётся в сетке
             }
             PlacedItem taken = inv.takeStack(action.getCellX(), action.getCellY(), action.getDropCount());
-            player.dropItem(new ItemStack(item, taken.getCount()), false, true);
+            player.dropItem(ItemCondition.write(new ItemStack(item, taken.getCount()), taken.getCondition()), false, true);
         }
     }
 }

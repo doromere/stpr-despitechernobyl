@@ -20,6 +20,7 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import ru.despitechernobyl.core.inventory.Condition;
 import ru.despitechernobyl.core.inventory.Encumbrance;
 import ru.despitechernobyl.core.inventory.EquipmentLoadout;
 import ru.despitechernobyl.core.inventory.InventoryAction;
@@ -120,6 +121,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
     private SlotKind heldKind;
     private int heldIndex;
     private ItemSpec heldSpec;
+    private float heldCondition = Condition.MAX;
     private int heldCount;
     private boolean heldRotated; // предмет в руке повёрнут (R)
     private boolean heldSplit; // в руке только часть стопки (правая кнопка или Ctrl+клик)
@@ -264,6 +266,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
                 heldOffX = hitX - item.getX();
                 heldOffY = hitY - item.getY();
                 heldSpec = item.getSpec();
+                heldCondition = item.getCondition();
                 heldRotated = item.isRotated();
                 heldSplit = split && item.getCount() > 1;
                 heldCount = heldSplit ? (item.getCount() + 1) / 2 : item.getCount();
@@ -278,6 +281,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
                 heldOffX = 0;
                 heldOffY = 0;
                 heldSpec = spec;
+                heldCondition = inv.getLoadout().getCondition(hitSlot.kind, hitSlot.index);
                 heldRotated = false;
                 heldSplit = false;
                 heldCount = 1;
@@ -506,10 +510,12 @@ public class GuiGridInventory extends GuiCanvasScreen {
         boolean tall = s.y1 - s.y0 >= 120;
         if (!tall) {
             drawItem(spec, 1, s.x0 + 8, s.y0 + 14, s.x1 - s.x0 - 16, s.y1 - s.y0 - 22, dim, 56);
+            drawConditionBar(spec, inv.getLoadout().getCondition(s.kind, s.index), s.x0 + 8, s.y0 + 14, s.x1 - s.x0 - 16, s.y1 - s.y0 - 22);
             return; // низкие карточки (детектор, нож, граната): без подписи внизу, как в макете
         }
         boolean armor = s.kind == SlotKind.ARMOR;
         drawItem(spec, 1, s.x0 + 8, s.y0 + 24, s.x1 - s.x0 - 16, s.y1 - s.y0 - (armor ? 74 : 54), dim, 150);
+        drawConditionBar(spec, inv.getLoadout().getCondition(s.kind, s.index), s.x0 + 8, s.y0 + 24, s.x1 - s.x0 - 16, s.y1 - s.y0 - (armor ? 74 : 54));
         int left = s.x0 + 10;
         int right = s.x1 - 10;
         int row = s.y1 - 26;
@@ -567,6 +573,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
             drawItemCell(item.getSpec(), x, y, w, h);
             boolean dim = holding && heldFromGrid && !heldSplit && item.getX() == heldX && item.getY() == heldY;
             drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
+            drawConditionBar(item.getSpec(), item.getCondition(), x, y, w, h);
             boolean hovered = hitType == HIT_GRID && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
                 outline(x, y, x + w, y + h, C_TEXT);
@@ -664,7 +671,10 @@ public class GuiGridInventory extends GuiCanvasScreen {
         }
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, 0, 300);
-        drawItem(heldSpec, heldCount, (int) dmx - heldOffX * STEP - CELL / 2, (int) dmy - heldOffY * STEP - CELL / 2, w, h, false);
+        int hx = (int) dmx - heldOffX * STEP - CELL / 2;
+        int hy = (int) dmy - heldOffY * STEP - CELL / 2;
+        drawItem(heldSpec, heldCount, hx, hy, w, h, false);
+        drawConditionBar(heldSpec, heldCondition, hx, hy, w, h);
         GlStateManager.popMatrix();
     }
 
@@ -677,20 +687,23 @@ public class GuiGridInventory extends GuiCanvasScreen {
         List<String> lines = new ArrayList<>();
         ItemSpec spec = null;
         int count = 1;
+        float condition = Condition.MAX;
         if (hitType == HIT_GRID) {
             PlacedItem item = inv.getGrid().itemAt(hitX, hitY);
             if (item != null) {
                 spec = item.getSpec();
                 count = item.getCount();
+                condition = item.getCondition();
             }
         } else {
             spec = inv.getLoadout().get(hitSlot.kind, hitSlot.index);
+            condition = inv.getLoadout().getCondition(hitSlot.kind, hitSlot.index);
             if (spec == null) {
                 lines.add(I18n.format("slot.despitechernobyl.full." + hitSlot.kind.name()));
             }
         }
         if (spec != null) {
-            lines.addAll(itemTooltipLines(spec, count));
+            lines.addAll(itemTooltipLines(spec, count, condition));
         }
         drawTooltipLines(lines, dmx, dmy);
     }

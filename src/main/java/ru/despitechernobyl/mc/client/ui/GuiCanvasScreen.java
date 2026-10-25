@@ -25,6 +25,7 @@ import org.lwjgl.opengl.GL12;
 import java.util.ArrayList;
 import java.util.List;
 import ru.despitechernobyl.core.inventory.Encumbrance;
+import ru.despitechernobyl.core.inventory.Condition;
 import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.Rarity;
@@ -310,6 +311,31 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         }
     }
 
+    /**
+     * Полоска состояния внизу области предмета (для брони и оружия): зелёная, жёлтая, красная; сломанный предмет (0%) с пустой красной рамкой.
+     * Предметы без износа ничего не получают.
+     */
+    protected void drawConditionBar(ItemSpec spec, float condition, int x, int y, int w, int h) {
+        if (!spec.isDurable()) {
+            return;
+        }
+        int left = x + 8;
+        int right = x + w - 8;
+        int top = y + h - 11;
+        int bottom = y + h - 5;
+        if (right - left < 12) {
+            return;
+        }
+        boolean broken = Condition.isBroken(condition);
+        int color = condition >= 60.0F ? 0xFF7FB77E : condition >= 30.0F ? 0xFFC9A646 : 0xFFC0524A;
+        drawRect(left - 1, top - 1, right + 1, bottom + 1, broken ? 0xFFC0524A : 0xFF000000);
+        drawRect(left, top, right, bottom, 0xFF141414);
+        int filled = (int) Math.round((right - left) * Condition.clamp(condition) / Condition.MAX);
+        if (filled > 0) {
+            drawRect(left, top, left + filled, bottom, color);
+        }
+    }
+
     protected static final Map<String, ResourceLocation> ICONS = new HashMap<>();
 
     /** Своя гладкая иконка из textures/gui/icons/<имя>.png, если файл есть (иначе null). */
@@ -426,6 +452,11 @@ public abstract class GuiCanvasScreen extends GuiScreen {
 
     /** Строки подсказки для предмета: название, количество, размер, вес, защита и свойства. */
     protected List<String> itemTooltipLines(ItemSpec spec, int count) {
+        return itemTooltipLines(spec, count, Condition.MAX);
+    }
+
+    /** То же с состоянием в процентах: для брони и оружия строка «Состояние», защита с поправкой на износ. */
+    protected List<String> itemTooltipLines(ItemSpec spec, int count, float condition) {
         List<String> lines = new ArrayList<>();
         lines.add(RARITY_MARK + String.valueOf(RarityColors.of(spec.getId()).ordinal()) + stackFor(spec, 1).getDisplayName());
         String description = ItemNames.description(spec.getId(), mc.gameSettings.language);
@@ -437,9 +468,17 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         }
         lines.add(I18n.format("gui.despitechernobyl.inventory.tip.size", spec.getWidth(), spec.getHeight()));
         lines.add(I18n.format("gui.despitechernobyl.inventory.tip.weight", String.format(Locale.ROOT, "%.2f", spec.getWeight() * count)));
+        if (spec.isDurable()) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.condition", Math.round(condition) + "%"));
+            if (Condition.isBroken(condition)) {
+                lines.add(I18n.format("gui.despitechernobyl.inventory.tip.broken"));
+            }
+        }
         for (HazardType t : HazardType.values()) {
             if (spec.getProtection(t) > 0.0) {
-                lines.add(I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + (int) spec.getProtection(t));
+                double now = spec.getProtection(t) * (spec.isDurable() ? Condition.effectiveness(condition) : 1.0);
+                lines.add(I18n.format("ui.despitechernobyl.hazard." + t.name()) + " " + (int) now
+                        + (now < spec.getProtection(t) ? " / " + (int) spec.getProtection(t) : ""));
             }
         }
         if (spec.getRadiationCure() > 0.0) {

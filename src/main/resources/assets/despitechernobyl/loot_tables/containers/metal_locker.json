@@ -110,6 +110,42 @@
           "weight": 4
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:suit_stalker",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "set_nbt",
+              "tag": "{DcCondition:75.0f}"
+            }
+          ],
+          "entryName": "suit_stalker_75"
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:suit_stalker",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "set_nbt",
+              "tag": "{DcCondition:40.0f}"
+            }
+          ],
+          "entryName": "suit_stalker_40"
+        },
+        {
+          "type": "item",
+          "name": "despitechernobyl:suit_stalker",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "set_nbt",
+              "tag": "{DcCondition:15.0f}"
+            }
+          ],
+          "entryName": "suit_stalker_15"
+        },
+        {
           "type": "empty",
           "weight": 15
         }

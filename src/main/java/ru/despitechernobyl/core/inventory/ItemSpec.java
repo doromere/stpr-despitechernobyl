@@ -22,6 +22,7 @@ public final class ItemSpec {
     private final double staminaBonus; // для рюкзаков: прибавка к выносливости
     private final Map<HazardType, Double> protection; // рейтинги защиты (костюм, модули)
     private final Boolean personal; // null: решает вид предмета (надеваемое личное, остальное расходуется); true/false: задано явно в items.json
+    private final Boolean durable; // null: решает вид предмета (броня и оружие изнашиваются); true/false: задано явно в items.json
     private final UseProfile use; // что делает применение (антирад, бинт, аптечка, еда) и сколько секунд длится (под эту длину потом делается анимация)
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable) {
@@ -29,12 +30,12 @@ public final class ItemSpec {
     }
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind) {
-        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap(), UseProfile.NONE, null);
+        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap(), UseProfile.NONE, null, null);
     }
 
     private ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind,
                      double capacityBonus, double staminaBonus, Map<HazardType, Double> protection,
-                     UseProfile use, Boolean personal) {
+                     UseProfile use, Boolean personal, Boolean durable) {
         if (id == null || id.isEmpty()) {
             throw new IllegalArgumentException("item id must not be empty");
         }
@@ -59,6 +60,7 @@ public final class ItemSpec {
         }
         this.use = use == null ? UseProfile.NONE : use;
         this.personal = personal;
+        this.durable = durable;
         this.slotKind = slotKind;
         this.capacityBonus = capacityBonus;
         this.staminaBonus = staminaBonus;
@@ -75,7 +77,7 @@ public final class ItemSpec {
 
     /** Копия с бонусами рюкзака: прибавка к вместимости (вес) и к выносливости. */
     public ItemSpec withBonuses(double capacityBonus, double staminaBonus) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable);
     }
 
     /** Копия с рейтингом защиты от опасности (100 закрывает уровень 1, 200 уровни 1 и 2 и т.д.). */
@@ -83,7 +85,7 @@ public final class ItemSpec {
         EnumMap<HazardType, Double> next = new EnumMap<>(HazardType.class);
         next.putAll(protection);
         next.put(type, rating);
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next, use, personal);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next, use, personal, durable);
     }
 
     /** Копия, которую можно применить (антирад): одно применение снижает дозу на {@code radiationCure} и длится {@code useSeconds}. */
@@ -93,12 +95,28 @@ public final class ItemSpec {
 
     /** Копия с полным описанием применения (лечение радиации, здоровья, еда и время). */
     public ItemSpec withUse(UseProfile profile) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, profile, personal);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, profile, personal, durable);
     }
 
     /** Копия с явной пометкой «личный» (остаётся при смерти) или «расходуемый» (теряется). */
     public ItemSpec withPersonal(boolean personal) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable);
+    }
+
+    /** Копия с явной пометкой «изнашивается» (есть состояние в процентах) или «не изнашивается». */
+    public ItemSpec withDurable(boolean durable) {
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable);
+    }
+
+    /**
+     * Есть ли у предмета состояние в процентах. Если в items.json не задано явно: броня, основное оружие и пистолет изнашиваются,
+     * всё остальное нет (лечение, еда, рюкзаки, приборы).
+     */
+    public boolean isDurable() {
+        if (durable != null) {
+            return durable;
+        }
+        return slotKind == SlotKind.ARMOR || slotKind == SlotKind.PRIMARY_WEAPON || slotKind == SlotKind.SIDEARM;
     }
 
     /**

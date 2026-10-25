@@ -2,9 +2,7 @@ package ru.despitechernobyl.mc.inventory;
 
 import java.util.List;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
@@ -44,9 +42,9 @@ public final class DeathHandler {
             return;
         }
         for (PlacedItem stack : lost) {
-            Item item = Item.REGISTRY.getObject(new ResourceLocation(stack.getSpec().getId()));
-            if (item != null) {
-                player.entityDropItem(new ItemStack(item, stack.getCount()), 0.5F);
+            ItemStack dropped = ItemCondition.toStack(stack, stack.getCount());
+            if (dropped != null) {
+                player.entityDropItem(dropped, 0.5F);
             }
         }
     }

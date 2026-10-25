@@ -12,7 +12,7 @@ import java.io.IOException;
  */
 public final class GridCodec {
 
-    private static final int VERSION = 1;
+    private static final int VERSION = 2; // 2: у каждой стопки добавилось состояние в процентах; версия 1 читается как 100%
     private static final int MAX_STACKS = 4096;
 
     private GridCodec() {
@@ -31,6 +31,7 @@ public final class GridCodec {
                 out.writeByte(item.getX());
                 out.writeByte(item.getY());
                 out.writeBoolean(item.isRotated());
+                out.writeFloat(item.getCondition());
             }
             out.flush();
             return bytes.toByteArray();
@@ -47,7 +48,7 @@ public final class GridCodec {
         try {
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(data));
             int version = in.readUnsignedByte();
-            if (version != VERSION) {
+            if (version < 1 || version > VERSION) {
                 throw new IllegalArgumentException("unknown grid version: " + version);
             }
             InventoryGrid grid = new InventoryGrid(width, height, InventoryDefaults.ALLOW_ROTATION);
@@ -61,12 +62,13 @@ public final class GridCodec {
                 int x = in.readUnsignedByte();
                 int y = in.readUnsignedByte();
                 boolean rotated = in.readBoolean();
+                float condition = version >= 2 ? in.readFloat() : Condition.MAX;
                 if (count < 1) {
                     continue;
                 }
                 ItemSpec spec = catalog.get(id);
-                if (!(count <= spec.getMaxStack() && grid.place(spec, count, x, y, rotated))) {
-                    grid.add(spec, count);
+                if (!(count <= spec.getMaxStack() && grid.place(spec, count, x, y, rotated, condition))) {
+                    grid.add(spec, count, condition);
                 }
             }
             return grid;

@@ -22,6 +22,7 @@ import ru.despitechernobyl.core.inventory.GridCodec;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.props.ObjectTransform;
+import ru.despitechernobyl.mc.inventory.ItemCondition;
 import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 
 /**
@@ -77,7 +78,7 @@ public class TileEntityLootContainer extends TileEntity {
             if (stack.isEmpty() || stack.getItem().getRegistryName() == null) {
                 continue;
             }
-            grid.add(ModItemCatalog.get().get(stack.getItem().getRegistryName().toString()), stack.getCount());
+            grid.add(ModItemCatalog.get().get(stack.getItem().getRegistryName().toString()), stack.getCount(), ItemCondition.read(stack));
         }
     }
 
@@ -184,9 +185,9 @@ public class TileEntityLootContainer extends TileEntity {
     public List<ItemStack> toItemStacks() {
         List<ItemStack> result = new ArrayList<>();
         for (PlacedItem placed : grid.items()) {
-            Item item = Item.REGISTRY.getObject(new ResourceLocation(placed.getSpec().getId()));
-            if (item != null) {
-                result.add(new ItemStack(item, placed.getCount()));
+            ItemStack stack = ItemCondition.toStack(placed, placed.getCount());
+            if (stack != null) {
+                result.add(stack);
             }
         }
         return result;

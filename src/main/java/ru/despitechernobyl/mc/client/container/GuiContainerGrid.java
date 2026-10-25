@@ -11,6 +11,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import ru.despitechernobyl.core.inventory.Condition;
 import ru.despitechernobyl.core.inventory.ContainerAction;
 import ru.despitechernobyl.core.inventory.GridCodec;
 import ru.despitechernobyl.core.inventory.GridTransfer;
@@ -71,6 +72,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private int heldOffX;
     private int heldOffY;
     private ItemSpec heldSpec;
+    private float heldCondition = Condition.MAX;
     private int heldCount;
     private boolean heldRotated; // предмет в руке повёрнут (R)
     private boolean heldSplit; // в руке только часть стопки (правая кнопка или Ctrl+клик)
@@ -317,6 +319,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         heldOffX = hitX - item.getX();
         heldOffY = hitY - item.getY();
         heldSpec = item.getSpec();
+        heldCondition = item.getCondition();
         heldRotated = item.isRotated();
         heldSplit = split && item.getCount() > 1;
         heldCount = heldSplit ? (item.getCount() + 1) / 2 : item.getCount();
@@ -464,6 +467,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             drawItemCell(item.getSpec(), x, y, w, h);
             boolean dim = holding && dimHeld && !heldSplit && item.getX() == heldX && item.getY() == heldY;
             drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim);
+            drawConditionBar(item.getSpec(), item.getCondition(), x, y, w, h);
             boolean hovered = hitType == hitSide && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
                 outline(x, y, x + w, y + h, C_TEXT);
@@ -546,7 +550,10 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         int h = heldSpec.getHeight() * STEP - (STEP - CELL);
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, 0, 300);
-        drawItem(heldSpec, heldCount, (int) dmx - heldOffX * STEP - CELL / 2, (int) dmy - heldOffY * STEP - CELL / 2, w, h, false);
+        int hx = (int) dmx - heldOffX * STEP - CELL / 2;
+        int hy = (int) dmy - heldOffY * STEP - CELL / 2;
+        drawItem(heldSpec, heldCount, hx, hy, w, h, false);
+        drawConditionBar(heldSpec, heldCondition, hx, hy, w, h);
         GlStateManager.popMatrix();
     }
 
@@ -558,7 +565,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         if (item == null) {
             return;
         }
-        List<String> lines = itemTooltipLines(item.getSpec(), item.getCount());
+        List<String> lines = itemTooltipLines(item.getSpec(), item.getCount(), item.getCondition());
         drawTooltipLines(lines, dmx, dmy);
     }
 }
