@@ -269,4 +269,6 @@ tile.despitechernobyl.anomaly_vortex.name=Anomaly: Vortex
 death.attack.anomaly_vortex=%1$s was torn apart by a vortex
 tile.despitechernobyl.anomaly_electra.name=Anomaly: Electra
 death.attack.anomaly_electra=%1$s was electrocuted by an electra
+tile.despitechernobyl.anomaly_fry.name=Anomaly: Fry
+death.attack.anomaly_fry=%1$s was burned to a crisp by a fry
 key.despitechernobyl.bolt=Throw a bolt

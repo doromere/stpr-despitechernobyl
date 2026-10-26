@@ -268,4 +268,6 @@ tile.despitechernobyl.anomaly_vortex.name=Аномалия: Воронка
 death.attack.anomaly_vortex=%1$s был разорван воронкой
 tile.despitechernobyl.anomaly_electra.name=Аномалия: Электра
 death.attack.anomaly_electra=%1$s был убит разрядом электры
+tile.despitechernobyl.anomaly_fry.name=Аномалия: Жарка
+death.attack.anomaly_fry=%1$s сгорел в жарке
 key.despitechernobyl.bolt=Бросить болт

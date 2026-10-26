@@ -38,7 +38,7 @@ public class GameplayConfig {
     public static final Wear wear = new Wear();
 
     @Config.Name("anomaly")
-    @Config.Comment("Аномалии: «Трамплин» (подбрасывает вверх), «Воронка» (втягивает), «Электра» (бьёт током).")
+    @Config.Comment("Аномалии: «Трамплин» (подбрасывает вверх), «Воронка» (втягивает), «Электра» (бьёт током), «Жарка» (жжёт огнём).")
     public static final Anomaly anomaly = new Anomaly();
 
     public static class Wear {
@@ -108,6 +108,30 @@ public class GameplayConfig {
         @Config.Comment("«Электра»: уровень опасности 1..5. Рейтинг защиты от электричества «уровень × 100» гасит разряд целиком (3: нужно 300), меньший рейтинг гасит часть.")
         @Config.RangeInt(min = 1, max = 5)
         public int electraLevel = 3;
+
+        @Config.Comment("«Жарка»: сколько секунд она разогревается после срабатывания (земля краснеет, воздух дрожит), прежде чем выбросить пламя.")
+        @Config.RangeDouble(min = 0.1, max = 20.0)
+        public double fryChargeSeconds = 0.6;
+
+        @Config.Comment("«Жарка»: сколько секунд горит столб пламени и бьёт огнём (в референсе около 1.3).")
+        @Config.RangeDouble(min = 0.2, max = 20.0)
+        public double fryActiveSeconds = 1.3;
+
+        @Config.Comment("«Жарка»: перезарядка после горения, секунд. Пока в зоне кто-то стоит, она сработает снова.")
+        @Config.RangeDouble(min = 0.5, max = 120.0)
+        public double fryCooldownSeconds = 4.0;
+
+        @Config.Comment("«Жарка»: общий урон огня за всё горение без защиты в единицах здоровья (20 это всё здоровье игрока). Делится на удары каждые 5 тиков. Обычная броня не спасает, урон режет только защита от жара.")
+        @Config.RangeDouble(min = 0.0, max = 1000.0)
+        public double fryDamage = 10.0;
+
+        @Config.Comment("«Жарка»: сколько секунд горит тот, кого она подожгла, без защиты. Защита от жара сокращает время, полная защита не даёт загореться.")
+        @Config.RangeDouble(min = 0.0, max = 60.0)
+        public double fryBurnSeconds = 4.0;
+
+        @Config.Comment("«Жарка»: уровень опасности 1..5. Рейтинг защиты от жара «уровень × 100» гасит огонь целиком (3: нужно 300), меньший рейтинг гасит часть.")
+        @Config.RangeInt(min = 1, max = 5)
+        public int fryLevel = 3;
 
         @Config.Comment("Скорость, с которой игрок бросает болт (клавиша B), и сколько живёт болт на земле после падения (секунд): за это время аномалия успевает его заметить.")
         @Config.RangeDouble(min = 0.5, max = 5.0)
