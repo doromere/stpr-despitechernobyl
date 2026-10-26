@@ -73,9 +73,9 @@ public class FryLookTest {
             assertTrue(li >= 0.0 && li <= 1.0 && e >= 0.0 && e <= 1.0 && w > 0.0 && ht >= 0.3 && ht <= 2.3);
             assertTrue("height jump at t=" + t, Math.abs(h - pHeight) < 0.2);
             assertTrue("lift jump at t=" + t, Math.abs(l - pLift) < 0.1);
-            assertTrue("fireball jump at t=" + t, Math.abs(b - pBall) < 0.35); // вспышка нарастает за 4 кадра
-            assertTrue("jet jump at t=" + t, Math.abs(j - pJet) < 0.2);
-            assertTrue("light jump at t=" + t, Math.abs(li - pLight) < 0.4); // вспышка света нарастает за 3 кадра
+            assertTrue("fireball jump at t=" + t, Math.abs(b - pBall) < 0.42); // вспышка нарастает за 3-4 кадра, как в референсе
+            assertTrue("jet jump at t=" + t, Math.abs(j - pJet) < 0.27); // нарастает за 0.1 с: крутизна 15 в секунду, 0.25 за кадр
+            assertTrue("light jump at t=" + t, Math.abs(li - pLight) < 0.52); // вспышка света за 0.05 с: крутизна 30 в секунду, 0.5 за кадр
             assertTrue("embers jump at t=" + t, Math.abs(e - pEmbers) < 0.1);
             assertTrue("width jump at t=" + t, Math.abs(w - pWidth) < 0.1);
             assertTrue("heat jump at t=" + t, Math.abs(ht - pHeat) < 0.1);
