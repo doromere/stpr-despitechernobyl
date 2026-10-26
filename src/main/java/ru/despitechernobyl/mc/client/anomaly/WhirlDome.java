@@ -29,14 +29,13 @@ import ru.despitechernobyl.mc.config.ModConfig;
  * Вид аномалии «Карусель» по видео-референсу автора (Stalker: Shadow of Chernobyl). Ритм и формулы считает {@link WhirlLook} (без Minecraft,
  * с тестами), здесь рисование:
  * <ul>
- * <li><b>Купол:</b> полупрозрачная сплюснутая полусфера над землёй. У каждой точки яркость и цвет зависят от угла, под которым её видно
- * (как у мыльного пузыря): в середине лёгкая бирюзовая дымка, к краю она переходит в тонкий жёлто-оранжевый светящийся ободок. У земли яркая
- * линия, в центре маленькая яркая точка. Картинку внутри купола закручивает и размазывает шейдер искажения ({@link AnomalyDistortionRenderer}
- * по {@link #swirl}).</li>
+ * <li><b>Образование в покое:</b> почти незаметное: купола-оболочки нет. Видно только, как картинка внутри зоны слегка закручена и размазана
+ * (шейдер искажения {@link AnomalyDistortionRenderer} по {@link #swirl}, как гравитационная линза), едва заметное светлое кольцо у земли и
+ * маленькая тусклая точка в центре.</li>
  * <li><b>Кручение:</b> купол ярче, ободок пульсирует, закрутка сильнее (пыль и листья добавляет {@link AnomalyEffects}).</li>
- * <li><b>Бросок:</b> вспыхивает серо-белый шар со светло-серым краем ({@code textures/fx/whirl_flash.png}, рисует {@code tools/gen_whirl_textures.py}),
- * разлетаются тёмные обломки, земля и предметы вокруг на мгновение освещены (шейдер {@link AnomalyLightShader}); купол почти исчезает и за
- * несколько секунд возвращается.</li>
+ * <li><b>Бросок:</b> плавно проявляется серый светящийся шар (мягкий, с закрученными рукавами и тонким кольцом, {@code textures/fx/whirl_flash.png},
+ * рисует {@code tools/gen_whirl_textures.py}), повёрнутый к игроку и поднятый над землёй, раздувается и плавно гаснет; разлетаются тёмные
+ * обломки, земля вокруг на мгновение освещена (шейдер {@link AnomalyLightShader}).</li>
  * </ul>
  * Всё по времени, без случайных перебросов по кадрам. Шейдерное (закрутка, свет вспышки) отключается вместе с {@code ui.anomalyDistortion}.
  */
@@ -45,8 +44,6 @@ import ru.despitechernobyl.mc.config.ModConfig;
 public final class WhirlDome {
 
     private static final double DRAW_DISTANCE = 72.0;
-    private static final int RINGS = 8;
-    private static final int SEGMENTS = 28;
     /** Если сообщение о броске потерялось, кручение «заканчивается» само через столько секунд после ожидаемого конца. */
     private static final double SPIN_GRACE_SECONDS = 3.0;
     private static final ResourceLocation TEX_FLASH = new ResourceLocation(Reference.MOD_ID, "textures/fx/whirl_flash.png");
@@ -350,10 +347,8 @@ public final class WhirlDome {
     }
 
     private static void drawFx(Fx f, double sky) {
-        double dayDim = 0.55 + 0.45 * (1.0 - sky); // днём бирюзовая дымка на ярком небе была бы почти не видна, ободок слегка приглушаем
         if (f.dome > 0.01 && f.dist > 0.6) {
             GlStateManager.disableTexture2D();
-            drawDome(f, dayDim);
             drawGroundRim(f);
         }
         // яркая точка в центре и вспышка: спрайты
@@ -361,18 +356,18 @@ public final class WhirlDome {
             useTexture(TEX_GLOW);
             additiveBlend();
             double blink = 0.8 + 0.2 * Math.sin(f.time * 3.1 + f.seed % 7);
-            sprite(f.cx, f.cy + 0.35, f.cz, 0.22 * (0.7 + 0.5 * f.dome), 0.9 * f.dome * blink, 0.95F, 0.96F, 1.0F);
+            sprite(f.cx, f.cy + 0.35, f.cz, 0.2 * (0.7 + 0.5 * f.dome), 0.35 * f.dome * blink, 0.95F, 0.96F, 1.0F);
         }
         double fa = WhirlLook.flashAlpha(f.t);
         if (fa > 0.01) {
-            double half = WhirlLook.flashRadius(f.t) * (f.domeRadius * 0.7 + 0.2);
+            double half = WhirlLook.flashRadius(f.t) * (f.domeRadius * 0.7 + 0.3);
             useTexture(TEX_GLOW);
             additiveBlend();
-            sprite(f.cx, f.cy + 0.3, f.cz, half * 2.2, 0.45 * fa, 0.9F, 0.92F, 0.95F); // широкое мягкое серое сияние вокруг шара
+            sprite(f.cx, f.cy + half * 0.6, f.cz, half * 2.0, 0.3 * fa, 0.9F, 0.92F, 0.95F); // широкое мягкое серое сияние вокруг шара
             useTexture(TEX_FLASH);
             premultipliedBlend();
             float a = (float) fa;
-            quad(f.cx, f.cy + 0.25, f.cz, half, a, a, a, a);
+            quad(f.cx, f.cy + half * 0.6, f.cz, half, a, a, a, a); // шар лицом к игроку, поднят над землёй: не обрезается ею
         }
         if (f.t >= 0.0 && f.t < WhirlLook.SPECK_SECONDS) {
             GlStateManager.disableTexture2D();
@@ -381,80 +376,13 @@ public final class WhirlDome {
         }
     }
 
-    /** Купол: сплюснутая полусфера; цвет и непрозрачность каждой точки по углу обзора (бирюзовая дымка в середине, оранжевый ободок по краю). */
-    private static void drawDome(Fx f, double dayDim) {
-        double rd = f.domeRadius;
-        double hd = f.domeHeight;
-        Tessellator tess = Tessellator.getInstance();
-        for (int pass = 0; pass < 2; pass++) {
-            if (pass == 0) {
-                normalBlend();
-            } else {
-                additiveBlend();
-            }
-            BufferBuilder buf = tess.getBuffer();
-            buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-            for (int i = 0; i < RINGS; i++) {
-                double th0 = Math.PI / 2.0 * i / RINGS;
-                double th1 = Math.PI / 2.0 * (i + 1) / RINGS;
-                for (int j = 0; j < SEGMENTS; j++) {
-                    double ph0 = Math.PI * 2.0 * j / SEGMENTS;
-                    double ph1 = Math.PI * 2.0 * (j + 1) / SEGMENTS;
-                    domeVertex(buf, f, th0, ph0, rd, hd, dayDim, pass);
-                    domeVertex(buf, f, th0, ph1, rd, hd, dayDim, pass);
-                    domeVertex(buf, f, th1, ph1, rd, hd, dayDim, pass);
-                    domeVertex(buf, f, th1, ph0, rd, hd, dayDim, pass);
-                }
-            }
-            tess.draw();
-        }
-    }
-
-    private static void domeVertex(BufferBuilder buf, Fx f, double th, double ph, double rd, double hd, double dayDim, int pass) {
-        double wob = 1.0 + 0.025 * Math.sin(ph * 5.0 + f.time * 1.1 + th * 3.0); // края купола слегка дышат
-        double sinT = Math.sin(th);
-        double x = rd * wob * sinT * Math.cos(ph);
-        double y = hd * Math.cos(th);
-        double z = rd * wob * sinT * Math.sin(ph);
-        // нормаль эллипсоида и взгляд на точку: чем «боком» мы её видим, тем ближе к краю купола
-        double nx = x / (rd * rd);
-        double ny = y / (hd * hd);
-        double nz = z / (rd * rd);
-        double nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
-        double vx = camX - (f.cx + x);
-        double vy = camY - (f.cy + y);
-        double vz = camZ - (f.cz + z);
-        double vl = Math.sqrt(vx * vx + vy * vy + vz * vz);
-        double facing = nl < 1.0e-9 || vl < 1.0e-9 ? 1.0 : Math.abs(nx * vx + ny * vy + nz * vz) / (nl * vl);
-        double edge = 1.0 - facing;
-        double rimA = f.dome * f.rim * 0.55 * Math.pow(edge, 5.0) * dayDim;
-        double tealA = f.dome * (0.06 + 0.08 * facing) * dayDim;
-        float cr;
-        float cg;
-        float cb;
-        float ca;
-        if (pass == 0) {
-            double w = rimA / (rimA + tealA + 1.0e-6);
-            cr = (float) (0.66 + (0.92 - 0.66) * w);
-            cg = (float) (0.68 + (0.93 - 0.68) * w);
-            cb = (float) (0.70 + (0.95 - 0.70) * w);
-            ca = (float) Math.min(0.9, tealA + rimA * 0.6);
-        } else {
-            cr = 0.92F;
-            cg = 0.93F;
-            cb = 0.95F;
-            ca = (float) Math.min(0.7, rimA * 0.55);
-        }
-        buf.pos(f.cx + x, f.cy + y, f.cz + z).color(cr, cg, cb, ca).endVertex();
-    }
-
     /** Яркая тонкая линия у земли по краю купола (в кадре референса это оранжево-жёлтый ободок под бирюзовой дымкой). */
     private static void drawGroundRim(Fx f) {
         additiveBlend();
         double rd = f.domeRadius;
         double inner = rd - 0.07;
         double outer = rd + 0.05;
-        float a = (float) Math.min(0.6, f.dome * f.rim * 0.4);
+        float a = (float) Math.min(0.3, f.dome * f.rim * 0.12); // едва заметное кольцо у земли
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);

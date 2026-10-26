@@ -59,8 +59,8 @@ public class WhirlLookTest {
             assertTrue("dome jump at " + e, Math.abs(d - pd) < 0.16); // бросок: купол падает за 0.15 с, до 0.15 за кадр
             assertTrue("rim jump at " + e, Math.abs(r - pr) < 0.15);
             assertTrue("swirl jump at " + e, Math.abs(w - ps) < 0.06);
-            assertTrue("flash light jump at " + e, Math.abs(l - pl) < 0.6);
-            assertTrue("flash jump at " + e, Math.abs(a - pa) < 0.7); // вспышка мгновенная: за 2-3 кадра
+            assertTrue("flash light jump at " + e, Math.abs(l - pl) < 0.11);
+            assertTrue("flash jump at " + e, Math.abs(a - pa) < 0.09);
             pd = d;
             pr = r;
             ps = w;
@@ -70,20 +70,26 @@ public class WhirlLookTest {
     }
 
     @Test
-    public void flashFlaresAtOnceThenSwellsAndFades() {
+    public void ballFadesInAndOutSmoothly() {
         assertEquals(0.0, WhirlLook.flashAlpha(-0.1), 0.0);
         assertEquals(0.0, WhirlLook.flashRadius(0.0), 0.0);
-        assertTrue(WhirlLook.flashAlpha(0.1) > 0.99);
-        assertTrue(WhirlLook.flashAlpha(0.6) < WhirlLook.flashAlpha(0.3));
+        assertTrue(WhirlLook.flashAlpha(0.05) < 0.1); // не вспыхивает мгновенно
+        assertTrue(WhirlLook.flashAlpha(0.4) > 0.99);
+        assertTrue(WhirlLook.flashAlpha(1.0) < WhirlLook.flashAlpha(0.6));
         assertEquals(0.0, WhirlLook.flashAlpha(WhirlLook.FLASH_SECONDS), 0.0);
-        double prev = 0.0;
-        for (double t = FRAME; t < 1.0; t += FRAME) {
+        double prevA = 0.0;
+        double prevR = 0.0;
+        for (double t = FRAME; t < 1.8; t += FRAME) {
+            double a = WhirlLook.flashAlpha(t);
             double r = WhirlLook.flashRadius(t);
-            assertTrue(r >= prev - 1e-12 && r - prev < 0.12 && r <= 1.1 + 1e-9);
-            prev = r;
+            assertTrue("alpha jump at " + t, Math.abs(a - prevA) < 0.09);
+            assertTrue(r >= prevR - 1e-12 && r - prevR < 0.04 && r <= 1.12 + 1e-9);
+            double l = WhirlLook.flashLight(t);
+            assertTrue(l >= 0.0 && l <= 1.0);
+            prevA = a;
+            prevR = r;
         }
-        assertTrue(WhirlLook.flashRadius(0.1) > 0.5); // быстро раздувается
-        assertEquals(0.0, WhirlLook.flashLight(0.7), 0.0);
+        assertEquals(0.0, WhirlLook.flashLight(1.1), 0.0);
     }
 
     @Test

@@ -2,8 +2,7 @@
 """
 Рисует текстуры для аномалии «Карусель»: textures/fx/whirl_flash.png (вспышка, 128x128) и whirl_glow.png (мягкая серая точка, 64x64).
 
-Что на картинке (форма по кадрам видео-референса автора, цвет серый по просьбе автора): светлый шар с белой серединой, светящийся светло-серый край
-с рваной границей, мягкое серое сияние вокруг и маленькое тёмное пятно в центре (брошенный болт). Цвет хранится «предумноженным» на прозрачность
+Что на картинке (серая по просьбе автора): мягкий светящийся шар без резкого края, закрученные рукава от центра, тонкое светлое кольцо у\nграницы и яркая сердцевина. Игра плавно показывает шар при броске и плавно гасит. Цвет хранится «предумноженным» на прозрачность
 (яркие места светятся добавлением, но закрывают фон), как у текстур пламени Жарки.
 
 Запуск (нужны Pillow и numpy: pip install pillow numpy), из корня репозитория:
@@ -35,36 +34,44 @@ def ring_noise(theta, seed, freq):
     return total / 1.6
 
 
+def value_noise(x, y, seed):
+    """Гладкий шум по узлам решётки (по массивам)."""
+    rng = np.random.RandomState(seed)
+    grid = rng.rand(66, 66)
+    xi = np.floor(x).astype(int) % 64
+    yi = np.floor(y).astype(int) % 64
+    fx, fy = x - np.floor(x), y - np.floor(y)
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a = grid[yi, xi] * (1 - fx) + grid[yi, xi + 1] * fx
+    b = grid[yi + 1, xi] * (1 - fx) + grid[yi + 1, xi + 1] * fx
+    return a * (1 - fy) + b * fy
+
+
+def fbm(x, y, seed):
+    return 0.55 * value_noise(x, y, seed) + 0.3 * value_noise(x * 2.1, y * 2.1, seed + 1) + 0.15 * value_noise(x * 4.3, y * 4.3, seed + 2)
+
+
 def flash(size=SIZE):
+    """Серая «гравитационная» сфера: мягкий светящийся шар с закрученными рукавами, тонким светлым кольцом и яркой сердцевиной, без резкого края."""
     xs = (np.arange(size) + 0.5 - size / 2.0) / (size / 2.0)
     X, Y = np.meshgrid(xs, xs)
     r = np.sqrt(X * X + Y * Y)
     th = np.arctan2(Y, X)
-    edge = 0.66 + 0.045 * ring_noise(th, 3, 1.0) + 0.02 * ring_noise(th, 8, 3.0)   # рваная граница шара
-    d = r - edge
-    body = 1.0 - smoothstep(-0.04, 0.05, d)                                      # сам шар
-    glow = np.exp(-np.clip(d, 0.0, None) / 0.11) * (1.0 - smoothstep(0.55, 1.0, r)) * (d > -0.03)  # сияние снаружи
-    streak = 1.0 + 0.10 * ring_noise(th, 11, 4.0)                                   # лёгкие лучи
-    inner = np.clip(r / np.maximum(edge, 1e-3), 0.0, 1.2)
-    # цвет шара: белый центр, жёлтая середина, оранжевый край (линейно, потом гамма)
-    white = np.array([1.0, 1.0, 1.0])
-    yellow = np.array([0.88, 0.90, 0.93])
-    orange = np.array([0.62, 0.65, 0.70])
-    t1 = smoothstep(0.22, 0.66, inner)[..., None]
-    t2 = smoothstep(0.60, 1.0, inner)[..., None]
-    col = white * (1 - t1) + yellow * t1
-    col = col * (1 - t2) + orange * t2
-    rgb = col * (body * streak)[..., None]
-    alpha = np.clip(body * 0.97, 0.0, 1.0)
-    # сияние снаружи: оранжевое, почти чистое добавление
-    g = (glow * 0.8)[..., None]
-    rgb = rgb + g * np.array([0.75, 0.78, 0.82])
-    alpha = np.clip(alpha + glow * 0.25, 0.0, 1.0)
-    # серое пятно в центре (болт)
-    dot = 1.0 - smoothstep(0.045, 0.085, r)
-    rgb = rgb * (1 - dot[..., None] * 0.9) + dot[..., None] * 0.42
-    alpha = np.maximum(alpha, dot)
-    window = 1.0 - smoothstep(0.92, 1.0, r)
+    warp = fbm(X * 3.0 + 10.0, Y * 3.0 + 10.0, 5)                                    # лёгкая рябь границ
+    rr = r * (1.0 + 0.10 * (warp - 0.5))
+    body = (1.0 - smoothstep(0.15, 0.97, rr)) ** 1.35                                   # мягкое тело без обреза
+    twist = th + 3.2 * rr + 2.2 * (fbm(X * 2.2 + 3.0, Y * 2.2 + 3.0, 9) - 0.5)         # закрутка: рукава вьются от центра
+    arms = 0.5 + 0.5 * np.sin(3.0 * twist)
+    fine = fbm(X * 7.0 + 20.0, Y * 7.0 + 20.0, 13)                                      # мелкая зернистость внутри
+    core = np.exp(-(rr / 0.30) ** 2)
+    ring = np.exp(-((rr - 0.80) / 0.045) ** 2)                                          # тонкое светлое кольцо у края
+    ring *= 0.55 + 0.45 * fbm(X * 5.0 + 40.0, Y * 5.0 + 40.0, 17)
+    inten = 0.50 * body * (0.40 + 0.50 * arms + 0.25 * fine) + 1.1 * core + 0.55 * ring
+    lum = 1.0 - np.exp(-1.7 * inten)
+    tint = np.array([0.93, 0.95, 1.0])
+    rgb = lum[..., None] * tint
+    alpha = np.clip(0.80 * body * (0.6 + 0.4 * arms) + 0.9 * core + 0.4 * ring, 0.0, 1.0)
+    window = 1.0 - smoothstep(0.90, 1.0, r)
     rgb = np.clip(rgb * window[..., None], 0.0, 1.0)
     alpha = alpha * window
     return np.concatenate([rgb, alpha[..., None]], axis=-1)
