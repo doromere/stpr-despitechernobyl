@@ -145,7 +145,7 @@ public final class AnomalyDistortionRenderer {
         }
 
         captureFrame(w, h);
-        double time = (System.nanoTime() / 1.0e9) % 10000.0;
+        double time = (AnomalyClock.nanoTime() / 1.0e9) % 10000.0;
         GlStateManager.disableDepth();
         GlStateManager.depthMask(false);
         GlStateManager.disableCull();

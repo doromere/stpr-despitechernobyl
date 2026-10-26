@@ -13,12 +13,12 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 
 /**
- * Проходы «света» Электры поверх кадра мира: копируем цвет (и глубину) кадра в текстуры и перерисовываем кадр через {@link ElectraShader}.
+ * Проходы «света» аномалий (Электра, Жарка) поверх кадра мира: копируем цвет (и глубину) кадра в текстуры и перерисовываем кадр через {@link AnomalyLightShader}.
  * Сначала проход света и затемнения (до молний, чтобы молнии не темнели), потом проход свечения (после молний, чтобы они засияли): свечение
  * считается только от разницы между кадром с молниями и кадром без них, поэтому яркое небо или облака не светятся.
  */
 @SideOnly(Side.CLIENT)
-final class ElectraPost {
+final class AnomalyLightPost {
 
     /** Параметры одного прохода. Не нужные для режима поля игнорируются. */
     static final class Params {
@@ -33,6 +33,9 @@ final class ElectraPost {
         double bloom;
         double bloomPx;
         double regionPx;
+        /** Цвет света на поверхностях и цвет свечения (0..1 по каналам). По умолчанию голубой, как у электричества. */
+        double[] tint = {0.55, 0.72, 1.0};
+        double[] bloomTint = {0.6, 0.78, 1.0};
     }
 
     /** Куда копировать кадр: основной (кадр для света и свечения) или опорный (кадр без молний: из разницы получается «только молнии»). */
@@ -45,7 +48,7 @@ final class ElectraPost {
     private static int texW;
     private static int texH;
 
-    private ElectraPost() {
+    private AnomalyLightPost() {
     }
 
     /** Копирует цвет кадра в текстуру {@code target} ({@link #SCENE} или {@link #BASE}) и, если {@code withDepth}, глубину. */
@@ -110,21 +113,23 @@ final class ElectraPost {
         GlStateManager.bindTexture(depthTexture);
         GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
 
-        GL20.glUseProgram(ElectraShader.program());
-        GL20.glUniform2f(ElectraShader.uScreen, w, h);
-        GL20.glUniform1i(ElectraShader.uScene, 0);
-        GL20.glUniform1i(ElectraShader.uBase, 1);
-        GL20.glUniform1i(ElectraShader.uDepth, 2);
-        GL20.glUniform1f(ElectraShader.uMode, p.mode);
-        GL20.glUniform2f(ElectraShader.uCenter, (float) p.centerU, (float) p.centerV);
-        GL20.glUniform3f(ElectraShader.uCenterEye, (float) p.centerEye[0], (float) p.centerEye[1], (float) p.centerEye[2]);
-        GL20.glUniform4f(ElectraShader.uProj, (float) p.proj[0], (float) p.proj[1], (float) p.proj[2], (float) p.proj[3]);
-        GL20.glUniform1f(ElectraShader.uLightR, (float) p.lightRadius);
-        GL20.glUniform1f(ElectraShader.uLight, (float) p.light);
-        GL20.glUniform1f(ElectraShader.uDark, (float) p.dark);
-        GL20.glUniform1f(ElectraShader.uBloom, (float) p.bloom);
-        GL20.glUniform1f(ElectraShader.uBloomPx, (float) p.bloomPx);
-        GL20.glUniform1f(ElectraShader.uRegionPx, (float) p.regionPx);
+        GL20.glUseProgram(AnomalyLightShader.program());
+        GL20.glUniform2f(AnomalyLightShader.uScreen, w, h);
+        GL20.glUniform1i(AnomalyLightShader.uScene, 0);
+        GL20.glUniform1i(AnomalyLightShader.uBase, 1);
+        GL20.glUniform1i(AnomalyLightShader.uDepth, 2);
+        GL20.glUniform1f(AnomalyLightShader.uMode, p.mode);
+        GL20.glUniform2f(AnomalyLightShader.uCenter, (float) p.centerU, (float) p.centerV);
+        GL20.glUniform3f(AnomalyLightShader.uCenterEye, (float) p.centerEye[0], (float) p.centerEye[1], (float) p.centerEye[2]);
+        GL20.glUniform4f(AnomalyLightShader.uProj, (float) p.proj[0], (float) p.proj[1], (float) p.proj[2], (float) p.proj[3]);
+        GL20.glUniform1f(AnomalyLightShader.uLightR, (float) p.lightRadius);
+        GL20.glUniform1f(AnomalyLightShader.uLight, (float) p.light);
+        GL20.glUniform1f(AnomalyLightShader.uDark, (float) p.dark);
+        GL20.glUniform1f(AnomalyLightShader.uBloom, (float) p.bloom);
+        GL20.glUniform1f(AnomalyLightShader.uBloomPx, (float) p.bloomPx);
+        GL20.glUniform1f(AnomalyLightShader.uRegionPx, (float) p.regionPx);
+        GL20.glUniform3f(AnomalyLightShader.uTint, (float) p.tint[0], (float) p.tint[1], (float) p.tint[2]);
+        GL20.glUniform3f(AnomalyLightShader.uBloomTint, (float) p.bloomTint[0], (float) p.bloomTint[1], (float) p.bloomTint[2]);
 
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();

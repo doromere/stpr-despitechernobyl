@@ -11,7 +11,7 @@ import org.lwjgl.opengl.GLContext;
 import ru.despitechernobyl.Reference;
 
 /**
- * Шейдер «света» аномалии «Электра». Два режима (uniform {@code uMode}), оба берут копию кадра:
+ * Шейдер «света» аномалий («Электра», «Жарка»): цвет света и свечения задаёт вызывающий (голубой у электричества, тёплый оранжевый у огня). Два режима (uniform {@code uMode}), оба берут копию кадра:
  * <ul>
  * <li><b>0, свет:</b> затемняет весь мир (как будто глаз привык к вспышке) и подсвечивает голубым светом поверхности вокруг ядра: по
  * глубине кадра восстанавливается положение каждой точки в метрах от камеры, чем ближе к ядру, тем сильнее свет (цвет самой поверхности
@@ -19,10 +19,10 @@ import ru.despitechernobyl.Reference;
  * <li><b>1, свечение (bloom):</b> картинка «только молнии» (кадр с молниями минус кадр без них) размывается и добавляется к кадру: тонкие линии
  * получают мягкое сияние, а яркое небо и облака не светятся.</li>
  * </ul>
- * Если видеокарта не умеет шейдеры, ничего этого нет, остаются только сами молнии (один раз пишем причину в лог).
+ * Если видеокарта не умеет шейдеры, ничего этого нет, остаются только сами молнии и пламя (один раз пишем причину в лог).
  */
 @SideOnly(Side.CLIENT)
-final class ElectraShader {
+final class AnomalyLightShader {
 
     private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
 
@@ -49,8 +49,9 @@ final class ElectraShader {
             + "uniform float uBloom;\n"
             + "uniform float uBloomPx;\n"
             + "uniform float uRegionPx;\n"
+            + "uniform vec3 uTint;\n"
+            + "uniform vec3 uBloomTint;\n"
             + "varying vec2 vUv;\n"
-            + "const vec3 TINT = vec3(0.55, 0.72, 1.0);\n"
             + "void main() {\n"
             + "    vec3 scene = texture2D(uScene, vUv).rgb;\n"
             + "    vec3 col = scene;\n"
@@ -68,7 +69,7 @@ final class ElectraShader {
             + "            // серый с оттенком самой поверхности (без её яркости), окрашиваем голубым светом и добавляем немного настоящего цвета\n"
             + "            vec3 hue = scene / (max(max(scene.r, scene.g), scene.b) + 0.03);\n"
             + "            vec3 alb = mix(vec3(0.5), hue * 0.55, 0.5);\n"
-            + "            col += (TINT * alb * 1.4 + scene * 0.9) * att * uLight;\n"
+            + "            col += (uTint * alb * 1.4 + scene * 0.9) * att * uLight;\n"
             + "        }\n"
             + "    } else {\n"
             + "        // свечение: размытая картинка «только молнии» (кадр с молниями минус кадр без них)\n"
@@ -87,7 +88,7 @@ final class ElectraShader {
             + "                acc += max(texture2D(uScene, vUv + o * 0.3).rgb - texture2D(uBase, vUv + o * 0.3).rgb, vec3(0.0)) * w;\n"
             + "                ws += w * 2.0;\n"
             + "            }\n"
-            + "            col += (acc / ws) * uBloom * region * vec3(0.6, 0.78, 1.0);\n"
+            + "            col += (acc / ws) * uBloom * region * uBloomTint;\n"
             + "        }\n"
             + "    }\n"            + "    gl_FragColor = vec4(col, 1.0);\n"
             + "}\n";
@@ -109,8 +110,10 @@ final class ElectraShader {
     static int uBloom;
     static int uBloomPx;
     static int uRegionPx;
+    static int uTint;
+    static int uBloomTint;
 
-    private ElectraShader() {
+    private AnomalyLightShader() {
     }
 
     /** Шейдер готов к работе (собирается при первом вызове). */
@@ -151,11 +154,13 @@ final class ElectraShader {
             uBloom = GL20.glGetUniformLocation(p, "uBloom");
             uBloomPx = GL20.glGetUniformLocation(p, "uBloomPx");
             uRegionPx = GL20.glGetUniformLocation(p, "uRegionPx");
+            uTint = GL20.glGetUniformLocation(p, "uTint");
+            uBloomTint = GL20.glGetUniformLocation(p, "uBloomTint");
             program = p;
             return true;
         } catch (RuntimeException e) {
             failed = true;
-            LOG.error("Electra light shader is disabled: {}", e.toString());
+            LOG.error("Anomaly light shader is disabled: {}", e.toString());
             return false;
         }
     }

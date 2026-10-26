@@ -42,7 +42,7 @@ import ru.despitechernobyl.mc.config.ModConfig;
  * {@link ElectraBolts}), рисунок и яркость меняются рывком 30 раз в секунду, как кадры видео ({@link ElectraLook}). Нити целятся в живых
  * существ рядом. За клубком остаются одна-три длинные молнии, они упираются в первый же блок.</li>
  * <li><b>Ядро:</b> ослепительная точка с мягким голубым сиянием (при зарядке разгорается).</li>
- * <li><b>Свет и затемнение</b> ({@link ElectraShader}, режим 0): мир темнеет, а поверхности вокруг ядра освещаются голубым светом с рваным мерцанием.
+ * <li><b>Свет и затемнение</b> ({@link AnomalyLightShader}, режим 0): мир темнеет, а поверхности вокруг ядра освещаются голубым светом с рваным мерцанием.
  * <b>Свечение</b> (режим 1): тонкие молнии получают сияние. Всё отключается вместе с шейдерами аномалий ({@code ui.anomalyDistortion}).</li>
  * <li><b>Покой:</b> по земле плавно ползут и гаснут тонкие дуги ({@link ElectraIdle}), тихий голубой свет ночью. Всё считается от времени и
  * без рваного мерцания: в покое никакого «слайд-шоу».</li>
@@ -59,20 +59,6 @@ public final class ElectraArcs {
     /** Толщина нити в пикселях (полуширина) при высоте экрана 1080; на другом экране масштабируется. */
     private static final double HALF_PX = 1.6;
 
-    // профиль мягкого свечения: радиус (в долях) и яркость на нём
-    private static final int RINGS = 14;
-    private static final double[] RING_R = new double[RINGS + 1];
-    private static final double[] RING_A = new double[RINGS + 1];
-
-    static {
-        for (int i = 0; i <= RINGS; i++) {
-            double r = (double) i / RINGS;
-            RING_R[i] = r;
-            double k = 1.0 - r * r * (3.0 - 2.0 * r); // 1 в центре, 0 на краю, без изломов
-            RING_A[i] = k * k;
-        }
-    }
-
     private static final class Burst {
         final BlockPos pos;
         final long start;
@@ -80,7 +66,7 @@ public final class ElectraArcs {
 
         Burst(BlockPos pos) {
             this.pos = pos;
-            this.start = System.nanoTime();
+            this.start = AnomalyClock.nanoTime();
             this.seed = start ^ (pos.toLong() * 31L);
         }
     }
@@ -132,11 +118,6 @@ public final class ElectraArcs {
     private static double camX;
     private static double camY;
     private static double camZ;
-    private static double rightX;
-    private static double rightZ;
-    private static double upX;
-    private static double upY;
-    private static double upZ;
     /** Размер пикселя в блоках на единицу расстояния: 2 / (pr[5] × высота экрана). */
     private static double pixelScale;
     private static double halfPx;
@@ -181,7 +162,7 @@ public final class ElectraArcs {
         if (mc.world == null || view == null) {
             return;
         }
-        long now = System.nanoTime();
+        long now = AnomalyClock.nanoTime();
         for (int i = BURSTS.size() - 1; i >= 0; i--) {
             if ((now - BURSTS.get(i).start) / 1.0e9 > ElectraLook.TOTAL_SECONDS + 1.0) {
                 BURSTS.remove(i);
@@ -222,22 +203,7 @@ public final class ElectraArcs {
         pixelScale = 2.0 / (Math.max(0.1, pr[5]) * h);
         halfPx = HALF_PX * h / 1080.0;
 
-        // оси камеры для лент и свечений, обращённых лицом к игроку
-        double yaw = Math.toRadians(view.prevRotationYaw + (view.rotationYaw - view.prevRotationYaw) * pt);
-        double pitch = Math.toRadians(view.prevRotationPitch + (view.rotationPitch - view.prevRotationPitch) * pt);
-        double fx = -Math.sin(yaw) * Math.cos(pitch);
-        double fy = -Math.sin(pitch);
-        double fz = Math.cos(yaw) * Math.cos(pitch);
-        double rl = Math.sqrt(fz * fz + fx * fx);
-        rightX = rl < 1.0e-6 ? 1.0 : -fz / rl;
-        rightZ = rl < 1.0e-6 ? 0.0 : fx / rl;
-        upX = -rightZ * fy;
-        upY = fx * rightZ - fz * rightX;
-        upZ = rightX * fy;
-        double ul = Math.sqrt(upX * upX + upY * upY + upZ * upZ);
-        upX /= ul;
-        upY /= ul;
-        upZ /= ul;
+        AnomalyGlow.setCamera(view, pt); // оси камеры для свечений лицом к игроку
 
         // днём затемнять нужно сильнее, ночью мир и так тёмный
         double sun = (mc.world.getSunBrightness((float) pt) - 0.2) / 0.8;
@@ -261,10 +227,10 @@ public final class ElectraArcs {
         }
         CACHES.keySet().retainAll(present);
 
-        boolean post = ModConfig.ui.anomalyDistortion && dominant != null && ElectraShader.ready();
+        boolean post = ModConfig.ui.anomalyDistortion && dominant != null && AnomalyLightShader.ready();
         if (post) {
-            ElectraPost.capture(w, h, ElectraPost.SCENE, true);
-            ElectraPost.Params p = new ElectraPost.Params();
+            AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, true);
+            AnomalyLightPost.Params p = new AnomalyLightPost.Params();
             p.mode = 0;
             fillCenter(p, dominant, mv, pr, px, py, pz);
             p.proj[0] = pr[0];
@@ -274,9 +240,9 @@ public final class ElectraArcs {
             p.lightRadius = dominant.reach * 1.7;
             p.light = dominant.light * dominant.prox;
             p.dark = clamp01(dominant.dark * ModConfig.ui.electraDarkening * (0.25 + 0.75 * sky) * dominant.prox);
-            ElectraPost.run(w, h, p);
+            AnomalyLightPost.run(w, h, p);
             if (ModConfig.ui.electraBloom) {
-                ElectraPost.capture(w, h, ElectraPost.BASE, false); // кадр без молний: пригодится для свечения
+                AnomalyLightPost.capture(w, h, AnomalyLightPost.BASE, false); // кадр без молний: пригодится для свечения
             }
         }
 
@@ -304,22 +270,22 @@ public final class ElectraArcs {
         GlStateManager.popMatrix();
 
         if (post && ModConfig.ui.electraBloom && dominant.activity > 0.02) {
-            ElectraPost.Params p = new ElectraPost.Params();
+            AnomalyLightPost.Params p = new AnomalyLightPost.Params();
             p.mode = 1;
             if (fillCenter(p, dominant, mv, pr, px, py, pz)) {
                 double distEye = Math.max(0.5, -p.centerEye[2]);
                 double reachPx = dominant.reach * pr[5] * h / (2.0 * distEye);
-                ElectraPost.capture(w, h, ElectraPost.SCENE, false);
+                AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, false);
                 p.bloom = 3.5 * dominant.activity * dominant.prox;
                 p.bloomPx = h * 0.02;
                 p.regionPx = Math.min(h * 1.2, reachPx * 1.9 + h * 0.08);
-                ElectraPost.run(w, h, p);
+                AnomalyLightPost.run(w, h, p);
             }
         }
     }
 
     /** Положение ядра в координатах камеры и на экране (0..1). Ложь, если ядро за спиной камеры. */
-    private static boolean fillCenter(ElectraPost.Params p, Fx f, float[] mv, float[] pr, double px, double py, double pz) {
+    private static boolean fillCenter(AnomalyLightPost.Params p, Fx f, float[] mv, float[] pr, double px, double py, double pz) {
         // вершины мира рисуются относительно ног игрока; в видовой матрице уже есть смещение на высоту глаз
         double dx = f.cx - px;
         double dy = f.coreY - py;
@@ -435,9 +401,9 @@ public final class ElectraArcs {
         if (f.coreAmt > 0.01) {
             double a = f.coreAmt;
             double r = 0.5 + 0.12 * radius;
-            drawGlow(f.cx, f.coreY, f.cz, r * 2.2, 0.16 * a, 0.28F, 0.46F, 1.0F);
-            drawGlow(f.cx, f.coreY, f.cz, r * 0.85, 0.50 * a, 0.5F, 0.68F, 1.0F);
-            drawGlow(f.cx, f.coreY, f.cz, 0.10 + 0.12 * a, Math.min(1.0, 1.3 * a), 0.97F, 0.99F, 1.0F);
+            AnomalyGlow.glow(f.cx, f.coreY, f.cz, r * 2.2, 0.16 * a, 0.28F, 0.46F, 1.0F);
+            AnomalyGlow.glow(f.cx, f.coreY, f.cz, r * 0.85, 0.50 * a, 0.5F, 0.68F, 1.0F);
+            AnomalyGlow.glow(f.cx, f.coreY, f.cz, 0.10 + 0.12 * a, Math.min(1.0, 1.3 * a), 0.97F, 0.99F, 1.0F);
         }
     }
 
@@ -609,37 +575,5 @@ public final class ElectraArcs {
             buf.pos(c1[0], c1[1], c1[2]).color(r, g, b, a1).endVertex();
         }
         tess.draw();
-    }
-
-    /** Мягкое круглое свечение лицом к камере: яркость падает от центра к краю по плавному профилю. */
-    private static void drawGlow(double x, double y, double z, double radius, double alpha, float r, float g, float b) {
-        if (alpha <= 0.004) {
-            return;
-        }
-        int steps = 20;
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-        for (int k = 0; k + 1 < RING_R.length; k++) {
-            double r0 = RING_R[k] * radius;
-            double r1 = RING_R[k + 1] * radius;
-            float a0 = (float) (RING_A[k] * alpha);
-            float a1 = (float) (RING_A[k + 1] * alpha);
-            for (int j = 0; j < steps; j++) {
-                double ang0 = Math.PI * 2.0 * j / steps;
-                double ang1 = Math.PI * 2.0 * (j + 1) / steps;
-                vertex(buf, x, y, z, r0, ang0, r, g, b, a0);
-                vertex(buf, x, y, z, r1, ang0, r, g, b, a1);
-                vertex(buf, x, y, z, r1, ang1, r, g, b, a1);
-                vertex(buf, x, y, z, r0, ang1, r, g, b, a0);
-            }
-        }
-        tess.draw();
-    }
-
-    private static void vertex(BufferBuilder buf, double x, double y, double z, double rad, double ang, float r, float g, float b, float a) {
-        double c = Math.cos(ang) * rad;
-        double s = Math.sin(ang) * rad;
-        buf.pos(x + rightX * c + upX * s, y + upY * s, z + rightZ * c + upZ * s).color(r, g, b, a).endVertex();
     }
 }

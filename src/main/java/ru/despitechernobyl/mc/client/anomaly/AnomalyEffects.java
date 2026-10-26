@@ -55,7 +55,7 @@ public final class AnomalyEffects {
     /** Аномалия в {@code pos} сработала (вызывается из пакета; можно звать с любого потока). */
     public static void trigger(final BlockPos pos, final int radius, final int event) {
         Minecraft.getMinecraft().addScheduledTask(() -> {
-            long now = System.nanoTime();
+            long now = AnomalyClock.nanoTime();
             switch (event) {
                 case PacketAnomalyTrigger.VORTEX_CHARGE:
                     CHARGING.put(pos.toImmutable(), now);
@@ -88,7 +88,7 @@ public final class AnomalyEffects {
         if (start == null) {
             return -1.0;
         }
-        double t = (System.nanoTime() - start) / 1.0e9;
+        double t = (AnomalyClock.nanoTime() - start) / 1.0e9;
         if (t > PULSE_SECONDS) {
             TRIGGERS.remove(pos);
             return -1.0;
@@ -102,7 +102,7 @@ public final class AnomalyEffects {
         if (start == null) {
             return 0.0;
         }
-        double t = (System.nanoTime() - start) / 1.0e9;
+        double t = (AnomalyClock.nanoTime() - start) / 1.0e9;
         if (t > 30.0) {
             CHARGING.remove(pos); // сообщение о разряде потерялось: не держим закрутку вечно
             return 0.0;
@@ -116,7 +116,7 @@ public final class AnomalyEffects {
         if (start == null) {
             return 0.0;
         }
-        double t = (System.nanoTime() - start) / 1.0e9;
+        double t = (AnomalyClock.nanoTime() - start) / 1.0e9;
         if (t > 30.0) {
             CHARGING.remove(pos); // сообщение о разряде потерялось
             return 0.0;
@@ -148,7 +148,7 @@ public final class AnomalyEffects {
      */
     public static double shock(BlockPos pos) {
         double charge = chargeLevel(pos);
-        double now = System.nanoTime() / 1.0e9;
+        double now = AnomalyClock.nanoTime() / 1.0e9;
         double period = charge > 0.0 ? 0.75 : 2.0;
         double base = charge > 0.0 ? 0.8 + 0.2 * charge : 0.85;
         double phase = (pos.getX() * 0.37 + pos.getZ() * 0.61) % period;
