@@ -16,7 +16,8 @@ import ru.despitechernobyl.Reference;
  * <li><b>0, свет:</b> затемняет весь мир (как будто глаз привык к вспышке) и подсвечивает голубым светом поверхности вокруг ядра: по
  * глубине кадра восстанавливается положение каждой точки в метрах от камеры, чем ближе к ядру, тем сильнее свет (цвет самой поверхности
  * умножается на свет, поэтому земля и стены проступают из темноты, как в референсе). Небо не подсвечивается.</li>
- * <li><b>1, свечение (bloom):</b> самые яркие пиксели (молнии, ядро) размываются вокруг себя, и тонкие линии получают мягкое сияние.</li>
+ * <li><b>1, свечение (bloom):</b> картинка «только молнии» (кадр с молниями минус кадр без них) размывается и добавляется к кадру: тонкие линии
+ * получают мягкое сияние, а яркое небо и облака не светятся.</li>
  * </ul>
  * Если видеокарта не умеет шейдеры, ничего этого нет, остаются только сами молнии (один раз пишем причину в лог).
  */
@@ -35,6 +36,7 @@ final class ElectraShader {
 
     private static final String FRAGMENT = "#version 120\n"
             + "uniform sampler2D uScene;\n"
+            + "uniform sampler2D uBase;\n"
             + "uniform sampler2D uDepth;\n"
             + "uniform vec2 uScreen;\n"
             + "uniform float uMode;\n"
@@ -69,6 +71,7 @@ final class ElectraShader {
             + "            col += (TINT * alb * 1.4 + scene * 0.9) * att * uLight;\n"
             + "        }\n"
             + "    } else {\n"
+            + "        // свечение: размытая картинка «только молнии» (кадр с молниями минус кадр без них)\n"
             + "        vec2 dpx = (vUv - uCenter) * uScreen;\n"
             + "        float region = 1.0 - smoothstep(0.55, 1.0, length(dpx) / uRegionPx);\n"
             + "        if (region > 0.001) {\n"
@@ -79,21 +82,14 @@ final class ElectraShader {
             + "                float a = fi * 2.39996;\n"
             + "                float rr = sqrt((fi + 0.5) / 14.0);\n"
             + "                vec2 o = vec2(cos(a), sin(a)) * rr * uBloomPx / uScreen;\n"
-            + "                vec3 s = texture2D(uScene, vUv + o).rgb;\n"
-            + "                float m = smoothstep(0.45, 1.0, dot(s, vec3(0.2126, 0.7152, 0.0722)));\n"
             + "                float w = 1.0 - rr * 0.6;\n"
-            + "                acc += s * m * w;\n"
-            + "                ws += w;\n"
-            + "                vec2 o2 = o * 0.3;\n"
-            + "                vec3 s2 = texture2D(uScene, vUv + o2).rgb;\n"
-            + "                float m2 = smoothstep(0.45, 1.0, dot(s2, vec3(0.2126, 0.7152, 0.0722)));\n"
-            + "                acc += s2 * m2 * w;\n"
-            + "                ws += w;\n"
+            + "                acc += max(texture2D(uScene, vUv + o).rgb - texture2D(uBase, vUv + o).rgb, vec3(0.0)) * w;\n"
+            + "                acc += max(texture2D(uScene, vUv + o * 0.3).rgb - texture2D(uBase, vUv + o * 0.3).rgb, vec3(0.0)) * w;\n"
+            + "                ws += w * 2.0;\n"
             + "            }\n"
             + "            col += (acc / ws) * uBloom * region * vec3(0.6, 0.78, 1.0);\n"
             + "        }\n"
-            + "    }\n"
-            + "    gl_FragColor = vec4(col, 1.0);\n"
+            + "    }\n"            + "    gl_FragColor = vec4(col, 1.0);\n"
             + "}\n";
 
     private static int program = -1;
@@ -101,6 +97,7 @@ final class ElectraShader {
 
     static int uScreen;
     static int uScene;
+    static int uBase;
     static int uDepth;
     static int uMode;
     static int uCenter;
@@ -142,6 +139,7 @@ final class ElectraShader {
             GL20.glDeleteShader(fs);
             uScreen = GL20.glGetUniformLocation(p, "uScreen");
             uScene = GL20.glGetUniformLocation(p, "uScene");
+            uBase = GL20.glGetUniformLocation(p, "uBase");
             uDepth = GL20.glGetUniformLocation(p, "uDepth");
             uMode = GL20.glGetUniformLocation(p, "uMode");
             uCenter = GL20.glGetUniformLocation(p, "uCenter");

@@ -14,7 +14,8 @@ import org.lwjgl.opengl.GL20;
 
 /**
  * Проходы «света» Электры поверх кадра мира: копируем цвет (и глубину) кадра в текстуры и перерисовываем кадр через {@link ElectraShader}.
- * Сначала проход света и затемнения (до молний, чтобы молнии не темнели), потом проход свечения (после молний, чтобы они засияли).
+ * Сначала проход света и затемнения (до молний, чтобы молнии не темнели), потом проход свечения (после молний, чтобы они засияли): свечение
+ * считается только от разницы между кадром с молниями и кадром без них, поэтому яркое небо или облака не светятся.
  */
 @SideOnly(Side.CLIENT)
 final class ElectraPost {
@@ -34,7 +35,12 @@ final class ElectraPost {
         double regionPx;
     }
 
+    /** Куда копировать кадр: основной (кадр для света и свечения) или опорный (кадр без молний: из разницы получается «только молнии»). */
+    static final int SCENE = 0;
+    static final int BASE = 1;
+
     private static int sceneTexture = -1;
+    private static int baseTexture = -1;
     private static int depthTexture = -1;
     private static int texW;
     private static int texH;
@@ -42,24 +48,27 @@ final class ElectraPost {
     private ElectraPost() {
     }
 
-    /** Копирует цвет кадра (и глубину, если {@code withDepth}) в текстуры. */
-    static void capture(int w, int h, boolean withDepth) {
+    /** Копирует цвет кадра в текстуру {@code target} ({@link #SCENE} или {@link #BASE}) и, если {@code withDepth}, глубину. */
+    static void capture(int w, int h, int target, boolean withDepth) {
         if (sceneTexture < 0) {
             sceneTexture = GlStateManager.generateTexture();
+            baseTexture = GlStateManager.generateTexture();
             depthTexture = GlStateManager.generateTexture();
             texW = 0;
         }
         if (texW != w || texH != h) {
-            GlStateManager.bindTexture(sceneTexture);
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
-            setupTexture(GL11.GL_LINEAR);
+            for (int tex : new int[] {sceneTexture, baseTexture}) {
+                GlStateManager.bindTexture(tex);
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+                setupTexture(GL11.GL_LINEAR);
+            }
             GlStateManager.bindTexture(depthTexture);
             GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_DEPTH_COMPONENT, w, h, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
             setupTexture(GL11.GL_NEAREST);
             texW = w;
             texH = h;
         }
-        GlStateManager.bindTexture(sceneTexture);
+        GlStateManager.bindTexture(target == BASE ? baseTexture : sceneTexture);
         GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
         if (withDepth) {
             GlStateManager.bindTexture(depthTexture);
@@ -95,6 +104,8 @@ final class ElectraPost {
         GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
         GlStateManager.enableTexture2D();
         GlStateManager.bindTexture(sceneTexture);
+        GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
+        GlStateManager.bindTexture(baseTexture);
         GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
         GlStateManager.bindTexture(depthTexture);
         GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
@@ -102,6 +113,7 @@ final class ElectraPost {
         GL20.glUseProgram(ElectraShader.program());
         GL20.glUniform2f(ElectraShader.uScreen, w, h);
         GL20.glUniform1i(ElectraShader.uScene, 0);
+        GL20.glUniform1i(ElectraShader.uBase, 1);
         GL20.glUniform1i(ElectraShader.uDepth, 2);
         GL20.glUniform1f(ElectraShader.uMode, p.mode);
         GL20.glUniform2f(ElectraShader.uCenter, (float) p.centerU, (float) p.centerV);

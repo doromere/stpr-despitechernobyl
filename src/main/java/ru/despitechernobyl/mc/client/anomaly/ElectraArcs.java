@@ -257,7 +257,7 @@ public final class ElectraArcs {
 
         boolean post = ModConfig.ui.anomalyDistortion && dominant != null && ElectraShader.ready();
         if (post) {
-            ElectraPost.capture(w, h, true);
+            ElectraPost.capture(w, h, ElectraPost.SCENE, true);
             ElectraPost.Params p = new ElectraPost.Params();
             p.mode = 0;
             fillCenter(p, dominant, mv, pr, px, py, pz);
@@ -269,6 +269,9 @@ public final class ElectraArcs {
             p.light = dominant.light * dominant.prox;
             p.dark = clamp01(dominant.dark * ModConfig.ui.electraDarkening * (0.25 + 0.75 * sky) * dominant.prox);
             ElectraPost.run(w, h, p);
+            if (ModConfig.ui.electraBloom) {
+                ElectraPost.capture(w, h, ElectraPost.BASE, false); // кадр без молний: пригодится для свечения
+            }
         }
 
         GlStateManager.pushMatrix();
@@ -300,8 +303,8 @@ public final class ElectraArcs {
             if (fillCenter(p, dominant, mv, pr, px, py, pz)) {
                 double distEye = Math.max(0.5, -p.centerEye[2]);
                 double reachPx = dominant.reach * pr[5] * h / (2.0 * distEye);
-                ElectraPost.capture(w, h, false);
-                p.bloom = 4.0 * dominant.activity * dominant.prox;
+                ElectraPost.capture(w, h, ElectraPost.SCENE, false);
+                p.bloom = 3.5 * dominant.activity * dominant.prox;
                 p.bloomPx = h * 0.02;
                 p.regionPx = Math.min(h * 1.2, reachPx * 1.9 + h * 0.08);
                 ElectraPost.run(w, h, p);
