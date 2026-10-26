@@ -11,15 +11,18 @@ import org.lwjgl.opengl.GLContext;
 import ru.despitechernobyl.Reference;
 
 /**
- * Шейдер лужи «Киселя»: рисует всю лужу одним квадратом на земле, без текстур (всё считается по формулам, поэтому нет повторов и швов).
+ * Шейдер лужи «Киселя»: рисует всю плёнку одним квадратом на земле, без текстур (всё считается по формулам, поэтому нет повторов и швов).
+ * Вид снят с видео-референса автора (S.T.A.L.K.E.R. 2): матовая серно-жёлтая плёнка с рваными пятнами разной толщины.
  * <ul>
- * <li><b>Край:</b> неровный, медленно «дышит» (шум по направлению, периодический, без шва); у края светлый валик, как у капли геля.</li>
- * <li><b>Жилки:</b> тонкие светящиеся прожилки (шум «гребней» в двух масштабах с искажением и медленным дрейфом), по ним бежит пульсация.</li>
- * <li><b>Пузыри:</b> {@link ru.despitechernobyl.core.anomaly.KisselLook#bubble}: вспухают, держат блик и лопаются со вспышкой и кольцом.</li>
- * <li><b>Свечение:</b> за краем мягкое сияние на землю (без затемнения мира).</li>
+ * <li><b>Пятна:</b> «толщина» плёнки это шум в пять слоёв, искажённый другим шумом; слои медленно сползают в разные стороны, поэтому рисунок
+ * лениво «кипит». Толстые места яркие и плотные, тонкие тёмные и полупрозрачные (сквозь них видна земля), как проплешины на референсе.</li>
+ * <li><b>Край:</b> рваный, с островками: чем дальше от центра, тем больше проплешин, у самого края плёнка рассыпается пятнами.</li>
+ * <li><b>Зерно:</b> мелкая зернистость, чтобы плёнка не выглядела гладкой пластмассой. Блеска и белых бликов нет.</li>
+ * <li><b>Пузыри:</b> {@link ru.despitechernobyl.core.anomaly.KisselLook#bubble}: мелкие вздутия с бликом и тенью, после лопания слабое кольцо ряби.
+ * Видны только там, где плёнка толстая.</li>
  * </ul>
- * Выход с предумноженной прозрачностью (смешивание ONE, ONE_MINUS_SRC_ALPHA): тело лужи плотное и видно днём, свечение только добавляет света.
- * Если видеокарта не умеет шейдеры, лужи не видно (один раз пишем причину в лог).
+ * Выход с предумноженной прозрачностью (смешивание ONE, ONE_MINUS_SRC_ALPHA). Тёмные места почти не светятся, яркие около 65% яркости, поэтому
+ * днём это матовое пятно, а ночью оно заметно, но не слепит. Если видеокарта не умеет шейдеры, лужи не видно (один раз пишем причину в лог).
  */
 @SideOnly(Side.CLIENT)
 final class KisselShader {
@@ -35,17 +38,21 @@ final class KisselShader {
 
     private static final String FRAGMENT = "#version 120\n"
             + "uniform float uTime;\n"
+            + "uniform float uFlow;\n"
             + "uniform float uRadius;\n"
             + "uniform float uSeed;\n"
             + "uniform float uGlow;\n"
-            + "uniform float uStir;\n"
             + "uniform float uAlpha;\n"
-            + "uniform vec3 uColor;\n"
-            + "uniform vec3 uBase;\n"
-            + "uniform vec4 uBub[9];\n"
+            + "uniform vec3 uBright;\n"
+            + "uniform vec3 uMid;\n"
+            + "uniform vec3 uDark;\n"
+            + "uniform vec4 uBubA[12];\n"
+            + "uniform vec4 uBubB[12];\n"
             + "varying vec2 vP;\n"
             + "float hash(vec2 p) {\n"
-            + "    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n"
+            + "    vec3 p3 = fract(vec3(p.xyx) * 0.1031);\n"
+            + "    p3 += dot(p3, p3.yzx + 33.33);\n"
+            + "    return fract((p3.x + p3.y) * p3.z);\n"
             + "}\n"
             + "float noise(vec2 p) {\n"
             + "    vec2 i = floor(p);\n"
@@ -53,69 +60,69 @@ final class KisselShader {
             + "    f = f * f * (3.0 - 2.0 * f);\n"
             + "    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n"
             + "}\n"
-            + "float ridge(vec2 p) {\n"
-            + "    return 1.0 - abs(noise(p) * 2.0 - 1.0);\n"
+            + "float fbm(vec2 p, float t) {\n"
+            + "    float s = 0.0;\n"
+            + "    float a = 0.5;\n"
+            + "    for (int i = 0; i < 5; i++) {\n"
+            + "        float fi = float(i);\n"
+            + "        vec2 drift = vec2(cos(fi * 2.1 + uSeed), sin(fi * 1.7 + uSeed * 0.7)) * (0.035 + 0.02 * fi) * t;\n"
+            + "        s += a * noise(p + drift);\n"
+            + "        p = p * 2.03 + vec2(17.1, 9.3);\n"
+            + "        a *= 0.5;\n"
+            + "    }\n"
+            + "    return s / 0.96875;\n"
             + "}\n"
             + "void main() {\n"
             + "    vec2 p = vP / uRadius;\n"
             + "    float r = length(p);\n"
-            + "    if (r > 1.6) discard;\n"
-            + "    float t = uTime;\n"
+            + "    if (r > 1.4) discard;\n"
             + "    vec2 dir = p / max(r, 0.0001);\n"
-            + "    // край: неровный и медленно дышащий (шум по направлению, поэтому без шва на повороте угла)\n"
-            + "    float e = 0.86 + 0.09 * (noise(dir * 1.7 + vec2(uSeed, t * 0.11)) - 0.5) * 2.0\n"
-            + "            + 0.045 * (noise(dir * 4.3 + vec2(t * 0.19, uSeed * 1.7)) - 0.5) * 2.0\n"
-            + "            + 0.012 * sin(t * 1.3 + uSeed + dot(dir, vec2(3.0, 1.0)) * 5.0);\n"
-            + "    float body = 1.0 - smoothstep(e - 0.045, e, r);\n"
-            + "    vec3 add = vec3(0.0);\n"
-            + "    float a = 0.0;\n"
-            + "    // сияние за краем (на землю вокруг)\n"
-            + "    float halo = exp(-max(r - e, 0.0) * 4.2) * (1.0 - smoothstep(1.1, 1.6, r)) * (1.0 - body);\n"
-            + "    add += uColor * halo * 0.30 * uGlow;\n"
-            + "    if (body > 0.001) {\n"
-            + "        // жилки: гребни шума в двух масштабах, искажённые медленно текущим шумом\n"
-            + "        vec2 w = p * 3.0 + uSeed * 3.1;\n"
-            + "        w += 0.65 * vec2(noise(p * 2.1 + vec2(t * 0.13, 0.0)), noise(p * 2.1 + vec2(7.7, -t * 0.11))) ;\n"
-            + "        float v1 = pow(ridge(w + vec2(t * 0.05, 0.0)), 5.0);\n"
-            + "        float v2 = pow(ridge(w * 2.3 + vec2(3.3, -t * 0.07)), 6.0);\n"
-            + "        float v3 = pow(ridge(w * 4.1 + vec2(-t * 0.09, 8.1)), 7.0);\n"
-            + "        float veins = clamp(max(v1, max(v2 * 0.8, v3 * 0.55)), 0.0, 1.0);\n"
-            + "        // по жилкам бежит пульсация\n"
-            + "        float wave = 0.72 + 0.28 * sin(r * 6.5 - t * 1.6 + noise(p * 3.0 + uSeed) * 4.0);\n"
-            + "        float lump = 0.35 + 0.65 * noise(p * 2.4 + vec2(uSeed, t * 0.1));\n"
-            + "        float rim = smoothstep(e - 0.22, e - 0.02, r);\n"
-            + "        float core = 1.0 - smoothstep(0.0, e, r);\n"
-            + "        float glowK = uGlow * (1.0 + 0.2 * uStir);\n"
-            + "        vec3 dark = uBase * (0.55 + 0.6 * lump);\n"
-            + "        vec3 lit = uColor * (0.14 + 0.28 * lump * core + 0.55 * veins * wave + 0.38 * rim) * glowK;\n"
-            + "        vec3 body_col = dark + lit + uColor * veins * veins * 0.25 * glowK;\n"
-            + "        add += body_col * body;\n"
-            + "        a = body * 0.94;\n"
-            + "    }\n"
-            + "    // пузыри\n"
-            + "    for (int i = 0; i < 9; i++) {\n"
-            + "        vec4 b = uBub[i];\n"
-            + "        if (b.z > 0.002) {\n"
-            + "            vec2 d = (p - b.xy) / b.z;\n"
-            + "            float rr = length(d);\n"
-            + "            if (rr < 2.6) {\n"
-            + "                float disc = 1.0 - smoothstep(0.92, 1.0, rr);\n"
-            + "                float ring = smoothstep(0.62, 0.93, rr) * (1.0 - smoothstep(0.93, 1.0, rr));\n"
-            + "                float hi = 1.0 - smoothstep(0.0, 0.34, length(d - vec2(-0.38, -0.42)));\n"
-            + "                float dome = (1.0 - rr * rr) * disc;\n"
-            + "                vec3 bc = mix(uColor, vec3(1.0), 0.55);\n"
-            + "                vec3 c = uBase * 0.2 * dome + uColor * (0.22 * dome + 0.9 * ring) * uGlow + bc * hi * 0.95 * disc;\n"
-            + "                float ba = disc * (0.35 + 0.55 * ring) + hi * 0.5 * disc;\n"
-            + "                // вспышка и кольцо брызг при лопании\n"
-            + "                float flash = b.w * exp(-rr * rr * 1.1);\n"
-            + "                float splash = b.w * exp(-pow((rr - (1.15 + 0.9 * b.w)) * 3.2, 2.0)) * 0.7;\n"
-            + "                c += bc * (flash * 0.8 + splash) * uGlow;\n"
-            + "                ba = max(ba, min(1.0, flash * 0.5 + splash * 0.6));\n"
-            + "                add = add * (1.0 - ba * 0.55) + c;\n"
-            + "                a = max(a, min(1.0, ba));\n"
-            + "            }\n"
+            + "    // толщина плёнки: искажённый шум, слои течут в разные стороны\n"
+            + "    vec2 q = vP * 1.5 + vec2(uSeed * 1.3, uSeed * 0.7);\n"
+            + "    vec2 w = vec2(fbm(q * 0.55 + 3.7, uFlow * 0.8), fbm(q * 0.55 - 8.1, uFlow * 0.7));\n"
+            + "    vec2 qw = q + (w - 0.5) * 2.4;\n"
+            + "    float n = fbm(qw, uFlow);\n"
+            + "    float n2 = fbm(qw * 2.6 + 11.0, uFlow * 1.4);\n"
+            + "    float f = n * 0.72 + n2 * 0.28;\n"
+            + "    // рваный край: проплешин больше к краю, плёнка рассыпается островками\n"
+            + "    float rim = (noise(dir * 2.4 + vec2(uSeed, uTime * 0.05)) - 0.5) * 0.30\n"
+            + "              + (noise(dir * 6.5 - vec2(uSeed, uTime * 0.07)) - 0.5) * 0.12;\n"
+            + "    float bias = 0.10 - 0.24 * smoothstep(0.30, 1.0, r + rim);\n"
+            + "    float th = smoothstep(0.40, 0.58, f + bias);\n"
+            + "    float edgeMask = 1.0 - smoothstep(0.88, 1.22, r + rim * 1.3);\n"
+            + "    // цвет: тёмная грязь, средний, яркий жёлтый на самых толстых местах\n"
+            + "    vec3 col = mix(uDark, uMid, smoothstep(0.05, 0.55, th));\n"
+            + "    col = mix(col, uBright, smoothstep(0.55, 1.0, th) * (0.55 + 0.45 * smoothstep(0.30, 0.70, n2)));\n"
+            + "    float grain = noise(vP * 26.0 + uSeed * 3.0);\n"
+            + "    col *= (0.86 + 0.28 * grain) * uGlow;\n"
+            + "    float a = edgeMask * mix(0.30, 0.94, smoothstep(0.0, 0.75, th));\n"
+            + "    vec3 add = col * a;\n"
+            + "    // пузыри: мелкие вздутия плёнки и кольца ряби\n"
+            + "    float filmHere = smoothstep(0.35, 0.75, th) * edgeMask;\n"
+            + "    float block = 1.0 / uRadius;\n"
+            + "    for (int i = 0; i < 12; i++) {\n"
+            + "        vec4 A = uBubA[i];\n"
+            + "        vec2 d = p - A.xy;\n"
+            + "        float dl = length(d);\n"
+            + "        if (A.z > 0.0004 && dl < A.z * 1.3) {\n"
+            + "            vec2 e = d / A.z;\n"
+            + "            float rr = length(e);\n"
+            + "            float disc = 1.0 - smoothstep(0.88, 1.0, rr);\n"
+            + "            float lit = dot(e, vec2(-0.55, -0.83));\n"
+            + "            float shade = 1.0 + 0.55 * lit * smoothstep(0.15, 1.0, rr);\n"
+            + "            float spec = exp(-pow(length(e - vec2(-0.38, -0.42)) * 2.8, 2.0));\n"
+            + "            vec3 c2 = (col * shade + vec3(0.85, 0.80, 0.35) * spec * 0.45 * uGlow) * max(a, 0.6);\n"
+            + "            add = mix(add, c2, disc * filmHere);\n"
+            + "        }\n"
+            + "        float ra = uBubB[i].x;\n"
+            + "        if (ra > 0.01) {\n"
+            + "            float ring = exp(-pow((dl - A.w) / (0.03 * block), 2.0));\n"
+            + "            add += uBright * 0.30 * ring * ra * filmHere;\n"
             + "        }\n"
             + "    }\n"
+            + "    // слабый отсвет на земле у самого края (ночью заметно, днём нет)\n"
+            + "    float spill = exp(-max(r - 0.95, 0.0) * 4.0) * (1.0 - smoothstep(1.0, 1.4, r));\n"
+            + "    add += uMid * spill * 0.05 * (1.0 - a);\n"
             + "    gl_FragColor = vec4(add * uAlpha, a * uAlpha);\n"
             + "}\n";
 
@@ -123,14 +130,16 @@ final class KisselShader {
     private static boolean failed;
 
     static int uTime;
+    static int uFlow;
     static int uRadius;
     static int uSeed;
     static int uGlow;
-    static int uStir;
     static int uAlpha;
-    static int uColor;
-    static int uBase;
-    static int uBub;
+    static int uBright;
+    static int uMid;
+    static int uDark;
+    static int uBubA;
+    static int uBubB;
 
     private KisselShader() {
     }
@@ -160,14 +169,16 @@ final class KisselShader {
             GL20.glDeleteShader(vs);
             GL20.glDeleteShader(fs);
             uTime = GL20.glGetUniformLocation(p, "uTime");
+            uFlow = GL20.glGetUniformLocation(p, "uFlow");
             uRadius = GL20.glGetUniformLocation(p, "uRadius");
             uSeed = GL20.glGetUniformLocation(p, "uSeed");
             uGlow = GL20.glGetUniformLocation(p, "uGlow");
-            uStir = GL20.glGetUniformLocation(p, "uStir");
             uAlpha = GL20.glGetUniformLocation(p, "uAlpha");
-            uColor = GL20.glGetUniformLocation(p, "uColor");
-            uBase = GL20.glGetUniformLocation(p, "uBase");
-            uBub = GL20.glGetUniformLocation(p, "uBub");
+            uBright = GL20.glGetUniformLocation(p, "uBright");
+            uMid = GL20.glGetUniformLocation(p, "uMid");
+            uDark = GL20.glGetUniformLocation(p, "uDark");
+            uBubA = GL20.glGetUniformLocation(p, "uBubA");
+            uBubB = GL20.glGetUniformLocation(p, "uBubB");
             program = p;
             return true;
         } catch (RuntimeException e) {

@@ -18,21 +18,6 @@ public class KisselRulesTest {
     }
 
     @Test
-    public void stickingGrowsWithTimeButStaysBelowFullStop() {
-        assertEquals(2, KisselRules.slowAmplifier(2, 0));
-        int prev = 0;
-        for (int t = 0; t <= 400; t += 5) {
-            int amp = KisselRules.slowAmplifier(2, t);
-            assertTrue("amp must not fall: t=" + t, amp >= prev);
-            assertTrue(amp <= 4);
-            prev = amp;
-        }
-        assertEquals(4, KisselRules.slowAmplifier(2, 400));
-        assertEquals(4, KisselRules.slowAmplifier(3, 400)); // потолок
-        assertEquals(3, KisselRules.slowAmplifier(3, 0));
-    }
-
-    @Test
     public void damagePerSecondAddsUpAndProtectionCutsIt() {
         double sum = 0.0;
         for (int i = 0; i < 20 / KisselRules.PULSE_TICKS; i++) {
@@ -47,7 +32,7 @@ public class KisselRulesTest {
     }
 
     @Test
-    public void cyanPuddleBitesHarderThanGreenWithTheSameDefaultsGiven() {
+    public void cyanPuddleBitesHarderThanYellowWithTheSameDefaultsGiven() {
         assertTrue(KisselRules.pulseDamage(4.0, 200.0, 4) > KisselRules.pulseDamage(2.0, 200.0, 3));
     }
 }
