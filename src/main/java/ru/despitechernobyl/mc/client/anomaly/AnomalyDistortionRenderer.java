@@ -98,16 +98,17 @@ public final class AnomalyDistortionRenderer {
         for (TileEntityAnomaly tile : anomalies) {
             boolean vortex = tile.getKind() == TileEntityAnomaly.Kind.VORTEX;
             boolean fry = tile.getKind() == TileEntityAnomaly.Kind.FRY;
+            boolean whirl = tile.getKind() == TileEntityAnomaly.Kind.WHIRL;
             if (tile.getKind() == TileEntityAnomaly.Kind.ELECTRA) {
                 continue; // электра воздух не искажает: её вид рисует ElectraArcs (молнии, свечение, засветка кадра)
             }
             // у воронки искажение покрывает всю область втягивания, у трамплина зону срабатывания
             // у жарки марево над всей зоной и выше (столб пламени высокий)
             double radius = vortex ? VortexRules.pullRadius(tile.getRadius(), GameplayConfig.anomaly.vortexPullRadiusScale) * 0.85
-                    : fry ? tile.getRadius() * 1.2 + 0.4 : tile.getRadius();
+                    : fry ? tile.getRadius() * 1.2 + 0.4 : whirl ? tile.getRadius() + 0.4 : tile.getRadius();
             // центр искажения: купол над землёй, чуть выше маркера
             double cx = tile.getPos().getX() + 0.5;
-            double cy = tile.getPos().getY() + (vortex ? 0.9 : fry ? 1.6 + 0.2 * tile.getRadius() : radius * 0.45); // у воронки центр купола чуть выше земли
+            double cy = tile.getPos().getY() + (vortex ? 0.9 : fry ? 1.6 + 0.2 * tile.getRadius() : whirl ? radius * 0.3 : radius * 0.45); // у воронки центр купола чуть выше земли
             double cz = tile.getPos().getZ() + 0.5;
             double dx = cx - camX;
             double dy = cy - camY;
@@ -140,7 +141,7 @@ public final class AnomalyDistortionRenderer {
             double cw2 = pr[3] * ex + pr[7] * ey + pr[11] * ez2 + pr[15];
             s.front = cw2 > 1.0e-3 ? Math.max(0.0, Math.min(1.0, (cz2 / cw2) * 0.5 + 0.5)) : 0.0;
             s.strength = Math.max(0.0, Math.min(1.0, (maxDist - dist) / 24.0));
-            s.swirl = vortex ? 0.12 + 0.8 * AnomalyEffects.chargeLevel(tile.getPos()) : 0.0; // в покое едва заметная закрутка воздуха
+            s.swirl = vortex ? 0.12 + 0.8 * AnomalyEffects.chargeLevel(tile.getPos()) : whirl ? WhirlDome.swirl(tile.getPos()) : 0.0; // у воронки в покое едва заметная закрутка воздуха
             // купол дымки: примерно с зону срабатывания, в долях области искажения
             s.core = vortex ? Math.max(0.28, Math.min(0.62, tile.getRadius() * 1.15 / radius)) : 0.0;
             s.dome = vortex ? AnomalyEffects.shock(tile.getPos()) : 0.0;

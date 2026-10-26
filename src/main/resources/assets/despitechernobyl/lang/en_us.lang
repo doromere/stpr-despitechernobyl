@@ -272,3 +272,5 @@ death.attack.anomaly_electra=%1$s was electrocuted by an electra
 tile.despitechernobyl.anomaly_fry.name=Anomaly: Fry
 death.attack.anomaly_fry=%1$s was burned to a crisp by a fry
 key.despitechernobyl.bolt=Throw a bolt
+tile.despitechernobyl.anomaly_whirl.name=Anomaly: Whirligig
+death.attack.anomaly_whirl=%1$s was thrown around by a whirligig

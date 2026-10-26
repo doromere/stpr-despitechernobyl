@@ -271,3 +271,5 @@ death.attack.anomaly_electra=%1$s был убит разрядом электр�
 tile.despitechernobyl.anomaly_fry.name=Аномалия: Жарка
 death.attack.anomaly_fry=%1$s сгорел в жарке
 key.despitechernobyl.bolt=Бросить болт
+tile.despitechernobyl.anomaly_whirl.name=Аномалия: Карусель
+death.attack.anomaly_whirl=%1$s был закручен каруселью

@@ -18,6 +18,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.anomaly.FryLook;
 import ru.despitechernobyl.core.anomaly.VortexRules;
+import ru.despitechernobyl.core.anomaly.WhirlRules;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
 import ru.despitechernobyl.mc.config.GameplayConfig;
@@ -84,6 +85,14 @@ public final class AnomalyEffects {
                 case PacketAnomalyTrigger.FRY_ERUPT:
                     CHARGING.remove(pos);
                     FryFlames.erupt(pos, a > 0 ? a / 20.0 : FryLook.DEFAULT_FLAME_SECONDS, b > 0 ? b / 20.0 : FryLook.DEFAULT_FADE_SECONDS); // само пламя, искры и угольки рисует FryFlames
+                    break;
+                case PacketAnomalyTrigger.WHIRL_SPIN:
+                    WhirlDome.spin(pos, a > 0 ? a / 20.0 : GameplayConfig.anomaly.whirlSpinSeconds);
+                    break;
+                case PacketAnomalyTrigger.WHIRL_THROW:
+                    WhirlDome.thrown(pos);
+                    TRIGGERS.put(pos.toImmutable(), now); // кольцо ударной волны в шейдере искажения
+                    spawnWhirlThrow(Minecraft.getMinecraft().world, pos, radius);
                     break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:
                     CHARGING.remove(pos);
@@ -167,6 +176,8 @@ public final class AnomalyEffects {
             }
             if (tile.getKind() == TileEntityAnomaly.Kind.VORTEX) {
                 spawnVortexAmbient(mc.world, tile.getPos(), tile.getRadius(), chargeLevel(tile.getPos()));
+            } else if (tile.getKind() == TileEntityAnomaly.Kind.WHIRL) {
+                spawnWhirlAmbient(mc.world, tile.getPos(), tile.getRadius(), WhirlDome.spinProgress(tile.getPos()), WhirlDome.spinSeconds(tile.getPos()) >= 0.0);
             }
         }
     }
@@ -190,6 +201,58 @@ public final class AnomalyEffects {
             value = Math.max(value, 1.0 - pulse * 0.8); // разряд: дымка вспыхивает сразу и держится
         }
         return Math.max(0.0, Math.min(1.0, value));
+    }
+
+    /** Карусель в покое и при кручении: пыль и листья кружат внутри купола (при кручении гуще, быстрее и поднимаются вверх). */
+    private static void spawnWhirlAmbient(World world, BlockPos pos, int radius, double progress, boolean spinning) {
+        double cx = pos.getX() + 0.5;
+        double cy = pos.getY() + 0.1;
+        double cz = pos.getZ() + 0.5;
+        int count = spinning ? 2 + (int) (progress * 5.0) : (world.getTotalWorldTime() % 5 == 0 ? 1 : 0);
+        double omega = WhirlRules.omega(progress) / 20.0; // радиан за тик
+        for (int i = 0; i < count; i++) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double dist = (0.3 + RANDOM.nextDouble() * 0.7) * (radius + 0.2);
+            double tangent = omega * dist * (spinning ? 1.0 : 0.5);
+            double rise = spinning ? 0.03 + RANDOM.nextDouble() * 0.05 : 0.01;
+            double height = spinning ? RANDOM.nextDouble() * 2.6 : RANDOM.nextDouble() * 0.8;
+            int id = RANDOM.nextInt(3) == 0 ? CHIP_ID : LITTER_ID;
+            world.spawnParticle(EnumParticleTypes.BLOCK_DUST, cx + Math.cos(ang) * dist, cy + height, cz + Math.sin(ang) * dist,
+                    -Math.sin(ang) * tangent, rise, Math.cos(ang) * tangent, id);
+        }
+        if (spinning && RANDOM.nextInt(2) == 0) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double dist = (0.4 + RANDOM.nextDouble() * 0.6) * radius;
+            world.spawnParticle(EnumParticleTypes.CLOUD, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * 1.5, cz + Math.sin(ang) * dist,
+                    -Math.sin(ang) * omega * dist, 0.02, Math.cos(ang) * omega * dist);
+        }
+    }
+
+    /** Бросок карусели: пыль и комья земли разлетаются от центра (вспышку и обломки рисует {@link WhirlDome}). */
+    private static void spawnWhirlThrow(World world, BlockPos pos, int radius) {
+        if (world == null) {
+            return;
+        }
+        double cx = pos.getX() + 0.5;
+        double cy = pos.getY() + 0.3;
+        double cz = pos.getZ() + 0.5;
+        IBlockState ground = world.getBlockState(pos.down());
+        if (ground.getBlock() == Blocks.AIR) {
+            ground = Blocks.DIRT.getDefaultState();
+        }
+        int groundId = Block.getStateId(ground);
+        for (int i = 0; i < 20 + radius * 5; i++) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double speed = 0.08 + RANDOM.nextDouble() * 0.20;
+            world.spawnParticle(EnumParticleTypes.EXPLOSION_NORMAL, cx, cy + RANDOM.nextDouble() * 0.6, cz,
+                    Math.cos(ang) * speed, 0.02 + RANDOM.nextDouble() * 0.06, Math.sin(ang) * speed);
+        }
+        for (int i = 0; i < 18 + radius * 4; i++) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double speed = 0.15 + RANDOM.nextDouble() * 0.40;
+            world.spawnParticle(EnumParticleTypes.BLOCK_DUST, cx, cy + RANDOM.nextDouble() * 0.6, cz,
+                    Math.cos(ang) * speed, 0.2 + RANDOM.nextDouble() * 0.4, Math.sin(ang) * speed, i % 4 == 0 ? CHIP_ID : groundId);
+        }
     }
 
     /** Разряд электры: несколько комьев земли подпрыгивают у центра (молнии, свет и ядро рисует {@link ElectraArcs}). */

@@ -137,6 +137,26 @@ public class GameplayConfig {
         @Config.RangeInt(min = 1, max = 5)
         public int fryLevel = 3;
 
+        @Config.Comment("«Карусель»: сколько секунд она поднимает и крутит всех в зоне, прежде чем швырнуть наружу.")
+        @Config.RangeDouble(min = 1.0, max = 30.0)
+        public double whirlSpinSeconds = 5.5;
+
+        @Config.Comment("«Карусель»: перезарядка после броска, секунд. Если в зоне кто-то остался, она сработает снова.")
+        @Config.RangeDouble(min = 0.5, max = 120.0)
+        public double whirlCooldownSeconds = 8.0;
+
+        @Config.Comment("«Карусель»: общий урон тому, кого она крутила от начала до броска, в единицах здоровья (20 это всё здоровье игрока). 40% достаётся от кручения (понемногу), остальное от броска. Обычная броня не спасает.")
+        @Config.RangeDouble(min = 0.0, max = 1000.0)
+        public double whirlDamage = 12.0;
+
+        @Config.Comment("«Карусель»: скорость броска наружу, блоков за тик (0.8 это около 10 блоков полёта).")
+        @Config.RangeDouble(min = 0.1, max = 3.0)
+        public double whirlThrowSpeed = 0.8;
+
+        @Config.Comment("«Карусель»: на какую высоту над маркером она поднимает кружащихся, блоков.")
+        @Config.RangeDouble(min = 0.5, max = 3.3)
+        public double whirlLiftHeight = 2.2;
+
         @Config.Comment("Скорость, с которой игрок бросает болт (клавиша B), и сколько живёт болт на земле после падения (секунд): за это время аномалия успевает его заметить.")
         @Config.RangeDouble(min = 0.5, max = 5.0)
         public double boltThrowSpeed = 1.6;
