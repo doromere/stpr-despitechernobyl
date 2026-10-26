@@ -104,7 +104,7 @@ public final class FryStream {
         double hmax = 0.62 + 0.38 * AnomalyNoise.rand(gs, i, 403);
         double h = Math.pow(a, 1.55) * hmax;
         double ang = AnomalyNoise.rand(gs, i, 404) * Math.PI * 2.0;
-        double rad = Math.sqrt(AnomalyNoise.rand(gs, i, 405)) * 0.85;
+        double rad = Math.sqrt(AnomalyNoise.rand(gs, i, 405)) * 0.60;
         double cone = 1.0 - 0.50 * Math.pow(a, 1.2);
         double wf = 0.7 + 0.6 * AnomalyNoise.rand(seed, i, 408);
         double wp = AnomalyNoise.rand(seed, i, 409) * Math.PI * 2.0;
@@ -118,7 +118,7 @@ public final class FryStream {
         out.x = Math.cos(ang) * rad * cone + wob + swayX;
         out.z = Math.sin(ang) * rad * cone + wob2 + swayZ;
         out.y = 0.05 + Math.pow(s, 0.85) * h;
-        out.halfWidth = sz * grow * shrink * Math.pow(s, 0.45);
+        out.halfWidth = 0.62 * sz * grow * shrink * Math.pow(s, 0.45);
         out.stretch = 1.30 + 0.55 * Math.sin(Math.PI * Math.min(1.0, a * 1.15)) + 0.25 * AnomalyNoise.rand(gs, i, 410);
         out.lean = 0.35 * a * Math.sin(time * Math.PI * 2.0 * 0.8 + wp);
         out.frame = a * (FRAMES - 1);
@@ -149,7 +149,7 @@ public final class FryStream {
         out.x = Math.cos(ang) * (rad + drift);
         out.z = Math.sin(ang) * (rad + drift);
         out.y = 0.10 + hmax * (1.0 - Math.pow(1.0 - a, 2.2));
-        out.halfWidth = (0.95 + 1.10 * Math.sqrt(a)) * (0.90 + 0.30 * AnomalyNoise.rand(seed, k, 426));
+        out.halfWidth = 0.8 * (0.95 + 1.10 * Math.sqrt(a)) * (0.90 + 0.30 * AnomalyNoise.rand(seed, k, 426));
         out.stretch = 1.05 + 0.35 * AnomalyNoise.rand(seed, k, 427);
         out.lean = 0.2 * Math.sin(ang + 3.0 * a);
         out.frame = a * 0.8 * (FRAMES - 1);

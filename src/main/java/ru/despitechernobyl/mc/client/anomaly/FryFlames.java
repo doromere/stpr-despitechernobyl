@@ -405,7 +405,7 @@ public final class FryFlames {
                 double dist = Math.sqrt(AnomalyNoise.rand(seed, i, 222)) * zoneR * 0.85;
                 double a = FryLook.emberGlow(time, seed, i) * (0.6 + boost);
                 double rad = 0.09 + 0.07 * AnomalyNoise.rand(seed, i, 223);
-                dot(f.cx + Math.cos(ang) * dist, groundY + 0.04, f.cz + Math.sin(ang) * dist, rad * 2.2, Math.min(1.0, a), 1.0, 0.42, 0.12);
+                dot(f.cx + Math.cos(ang) * dist, groundY + 0.04, f.cz + Math.sin(ang) * dist, rad * 1.5, Math.min(0.7, a), 1.0, 0.42, 0.12);
             }
         }
         if (t >= 0.0) {
@@ -418,14 +418,37 @@ public final class FryFlames {
             drawQuads(n, Math.min(1.0, flick + 0.04));
         }
 
-        // --- общее свечение вокруг пламени
-        GlStateManager.disableTexture2D();
-        additive();
+        // --- общее свечение вокруг пламени: мягкий спрайт со сглаженным профилем (кольца AnomalyGlow на таком большом размере видны ступеньками)
+        useTexture(TEX_SPARK);
         if (f.body > 0.01) {
-            AnomalyGlow.glow(f.cx, f.cy + f.height * 0.45, f.cz, f.height * 0.9, 0.10 * f.body * flick, 1.0F, 0.5F, 0.15F);
+            halo(f.cx, f.cy + f.height * 0.45, f.cz, f.height * 0.95, 0.11 * f.body * flick);
         } else if (t >= 0.0 && lightT > 0.01) {
-            AnomalyGlow.glow(f.cx, f.cy + 0.5, f.cz, f.height * 0.6, 0.07 * lightT, 1.0F, 0.45F, 0.12F);
+            halo(f.cx, f.cy + 0.5, f.cz, f.height * 0.65, 0.08 * lightT);
         }
+    }
+
+    /** Большое мягкое сияние лицом к камере: чистое добавление света (без затемнения фона), профиль берётся из спрайта искры. */
+    private static void halo(double x, double y, double z, double half, double alpha) {
+        if (alpha <= 0.003) {
+            return;
+        }
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ONE,
+                GlStateManager.DestFactor.ZERO);
+        float a = (float) Math.min(1.0, alpha);
+        float cr = a;
+        float cg = a * 0.80F;
+        float cb = a * 0.50F;
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+        double[][] corner = {{-1, -1, 0, 1}, {1, -1, 1, 1}, {1, 1, 1, 0}, {-1, 1, 0, 0}};
+        for (double[] c : corner) {
+            double rx = c[0] * half;
+            double ry = c[1] * half;
+            buf.pos(x + AnomalyGlow.rightX * rx + AnomalyGlow.upX * ry, y + AnomalyGlow.upY * ry, z + AnomalyGlow.rightZ * rx + AnomalyGlow.upZ * ry)
+                    .tex(c[2], c[3]).color(cr, cg, cb, a).endVertex();
+        }
+        tess.draw();
     }
 
     // ---------- сборка клубов
@@ -546,8 +569,8 @@ public final class FryFlames {
             int fa = (int) Math.floor(frame);
             double mix = frame - fa;
             double a = Math.min(1.0, q.alpha * flick);
-            float tintG = (float) (0.80 + 0.20 * q.heat);
-            float tintB = (float) (0.55 + 0.45 * q.heat);
+            float tintG = (float) (0.62 + 0.38 * Math.pow(q.heat, 1.5));
+            float tintB = (float) (0.25 + 0.75 * q.heat * q.heat);
             quad(buf, q, rx, rz, fa, a * (1.0 - mix), tintG, tintB);
             if (mix > 0.02 && fa + 1 < FryStream.FRAMES) {
                 quad(buf, q, rx, rz, fa + 1, a * mix, tintG, tintB);
@@ -607,7 +630,7 @@ public final class FryFlames {
                 continue;
             }
             double heat = SPARK.heat;
-            dot(f.cx + SPARK.x, f.cy + SPARK.y, f.cz + SPARK.z, SPARK.radius * 2.4, SPARK.alpha, 1.0, 0.30 + 0.60 * heat, 0.08 + 0.32 * heat);
+            dot(f.cx + SPARK.x, f.cy + SPARK.y, f.cz + SPARK.z, SPARK.radius * 1.7, SPARK.alpha, 1.0, 0.30 + 0.60 * heat, 0.08 + 0.32 * heat);
         }
     }
 }
