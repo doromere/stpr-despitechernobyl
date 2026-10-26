@@ -40,7 +40,7 @@ public class KisselLookTest {
         }
         assertTrue("min " + min, min > 0.78);
         assertTrue("max " + max, max < 1.02);
-        assertTrue(KisselLook.glow(5.0, SEED, 1.0) > KisselLook.glow(5.0, SEED, 0.0) * 1.25);
+        assertTrue(KisselLook.glow(5.0, SEED, 1.0) > KisselLook.glow(5.0, SEED, 0.0) * 1.15);
     }
 
     @Test

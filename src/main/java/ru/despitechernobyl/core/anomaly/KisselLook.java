@@ -51,12 +51,12 @@ public final class KisselLook {
         return smooth(sinceFirstTouch / STIR_RISE_SECONDS);
     }
 
-    /** Общая яркость жилок и свечения: тихое «дыхание» в покое (0.8..1.0), при кипении ярче (до 1.3). */
+    /** Общая яркость жилок и свечения: тихое «дыхание» в покое (0.8..1.0), при кипении ярче (до 1.2). */
     public static double glow(double time, long seed, double stir) {
         double p = AnomalyNoise.rand(seed, 1, 501) * Math.PI * 2.0;
         double q = AnomalyNoise.rand(seed, 2, 502) * Math.PI * 2.0;
         double breath = 0.9 + 0.07 * Math.sin(time * 0.9 + p) + 0.03 * Math.sin(time * 2.3 + q);
-        return breath * (1.0 + 0.3 * smooth(stir));
+        return breath * (1.0 + 0.2 * smooth(stir));
     }
 
     /** Во сколько раз быстрее идёт жизнь пузырей при полном кипении (клиент накапливает по этому множителю свои «часы пузырей»). */

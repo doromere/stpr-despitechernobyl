@@ -85,7 +85,7 @@ final class KisselShader {
             + "        float lump = 0.35 + 0.65 * noise(p * 2.4 + vec2(uSeed, t * 0.1));\n"
             + "        float rim = smoothstep(e - 0.22, e - 0.02, r);\n"
             + "        float core = 1.0 - smoothstep(0.0, e, r);\n"
-            + "        float glowK = uGlow * (1.0 + 0.5 * uStir);\n"
+            + "        float glowK = uGlow * (1.0 + 0.2 * uStir);\n"
             + "        vec3 dark = uBase * (0.55 + 0.6 * lump);\n"
             + "        vec3 lit = uColor * (0.14 + 0.28 * lump * core + 0.55 * veins * wave + 0.38 * rim) * glowK;\n"
             + "        vec3 body_col = dark + lit + uColor * veins * veins * 0.25 * glowK;\n"
