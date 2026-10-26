@@ -321,7 +321,7 @@ public final class KisselRenderer {
             float cr = w * q.r;
             float cg = w * q.g;
             float cb = w * q.b;
-            float wa = w * 0.30F;
+            float wa = w * 0.40F;
             double hw = q.half;
             double hh = q.half * 0.85;
             buf.pos(q.x - rx * hw, q.y - hh, q.z - rz * hw).tex(uLeft, vb).color(cr, cg, cb, wa).endVertex();

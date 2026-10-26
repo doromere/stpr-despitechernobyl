@@ -38,7 +38,7 @@ public class KisselVapourTest {
         }
         assertTrue("vapour exists", seen > 1000);
         assertTrue("it is a haze, not a column: " + top, top < 0.8);
-        assertTrue("and it is faint: " + maxAlpha, maxAlpha < 0.25);
+        assertTrue("and it is faint: " + maxAlpha, maxAlpha < 0.32);
     }
 
     @Test

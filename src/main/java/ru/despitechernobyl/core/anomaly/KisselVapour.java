@@ -70,7 +70,7 @@ public final class KisselVapour {
         double rise = 0.25 + 0.40 * AnomalyNoise.rand(gs, i, 606);
         out.y = 0.06 + rise * Math.pow(a, 0.8);
         out.halfWidth = (0.30 + 0.35 * AnomalyNoise.rand(gs, i, 607)) * (0.7 + 0.5 * Math.pow(a, 0.6));
-        double peak = 0.10 + 0.12 * AnomalyNoise.rand(gs, i, 608);
+        double peak = 0.16 + 0.14 * AnomalyNoise.rand(gs, i, 608);
         out.alpha = peak * level * smooth(a / 0.22) * (1.0 - smooth((a - 0.40) / 0.60));
         out.frame = (int) (AnomalyNoise.rand(gs, i, 609) * FRAMES) % FRAMES;
         out.flip = AnomalyNoise.rand(gs, i, 610) < 0.5;
