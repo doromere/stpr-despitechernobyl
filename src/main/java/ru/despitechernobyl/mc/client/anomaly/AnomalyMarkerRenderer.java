@@ -21,6 +21,7 @@ import ru.despitechernobyl.core.anomaly.VortexRules;
 import ru.despitechernobyl.mc.config.GameplayConfig;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
+import ru.despitechernobyl.mc.anomaly.TileEntityFuzz;
 import ru.despitechernobyl.mc.init.ModBlocks;
 
 /**
@@ -49,12 +50,13 @@ public final class AnomalyMarkerRenderer {
         Item whirlMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_WHIRL);
         Item kisselMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_KISSEL);
         Item kisselCyanMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_KISSEL_CYAN);
+        Item fuzzMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_FUZZ);
         Item held = player.getHeldItemMainhand().getItem();
         Item heldOff = player.getHeldItemOffhand().getItem();
         boolean show = player.isCreative() || held == marker || heldOff == marker || held == vortexMarker || heldOff == vortexMarker
                 || held == electraMarker || heldOff == electraMarker || held == fryMarker || heldOff == fryMarker
                 || held == whirlMarker || heldOff == whirlMarker || held == kisselMarker || heldOff == kisselMarker
-                || held == kisselCyanMarker || heldOff == kisselCyanMarker;
+                || held == kisselCyanMarker || heldOff == kisselCyanMarker || held == fuzzMarker || heldOff == fuzzMarker;
         if (!show) {
             return;
         }
@@ -79,6 +81,11 @@ public final class AnomalyMarkerRenderer {
             double cz = a.getPos().getZ() + 0.5;
             double y0 = a.getPos().getY() - SpringboardRules.ZONE_DEPTH;
             double y1 = a.getPos().getY() + zoneHeight(a.getKind()); // у жарки и карусели зона выше
+            if (a instanceof TileEntityFuzz) { // пух свисает с потолка вниз: зона от нижнего конца до верхней грани маркера
+                y0 = ((TileEntityFuzz) a).bottom();
+                y1 = ((TileEntityFuzz) a).top();
+                columnLines(cx, y0, y1, cz, a.getRadius(), 1.0F, 0.65F, 0.15F);
+            }
             ring(cx, y0, cz, a.getRadius(), 1.0F, 0.65F, 0.15F);
             ring(cx, y1, cz, a.getRadius(), 1.0F, 0.65F, 0.15F);
             if (a.getKind() == TileEntityAnomaly.Kind.VORTEX) {
@@ -106,6 +113,21 @@ public final class AnomalyMarkerRenderer {
             default:
                 return SpringboardRules.ZONE_HEIGHT;
         }
+    }
+
+    /** Четыре вертикальные линии по краю столба (чтобы строитель видел, докуда свисает пух). */
+    private static void columnLines(double cx, double y0, double y1, double cz, double r, float red, float green, float blue) {
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
+        for (int i = 0; i < 4; i++) {
+            double ang = Math.PI * 0.5 * i;
+            double x = cx + Math.cos(ang) * r;
+            double z = cz + Math.sin(ang) * r;
+            buf.pos(x, y0, z).color(red, green, blue, 0.9F).endVertex();
+            buf.pos(x, y1, z).color(red, green, blue, 0.9F).endVertex();
+        }
+        tess.draw();
     }
 
     private static void ring(double cx, double y, double cz, double r, float red, float green, float blue) {

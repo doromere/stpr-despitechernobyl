@@ -99,6 +99,9 @@ public final class AnomalyEffects {
                 case PacketAnomalyTrigger.KISSEL_STIR:
                     KisselRenderer.stir(pos);
                     break;
+                case PacketAnomalyTrigger.FUZZ_TOUCH:
+                    FuzzRenderer.touch(pos);
+                    break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:
                     CHARGING.remove(pos);
                     TRIGGERS.put(pos.toImmutable(), now);

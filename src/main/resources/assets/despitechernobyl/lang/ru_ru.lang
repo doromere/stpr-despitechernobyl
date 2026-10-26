@@ -276,3 +276,5 @@ death.attack.anomaly_whirl=%1$s был закручен каруселью
 tile.despitechernobyl.anomaly_kissel.name=Аномалия: Кисель
 tile.despitechernobyl.anomaly_kissel_cyan.name=Аномалия: Кисель (бирюзовый)
 death.attack.anomaly_kissel=%1$s был растворён киселём
+tile.despitechernobyl.anomaly_fuzz.name=Аномалия: Жгучий пух
+death.attack.anomaly_fuzz=%1$s был обожжён жгучим пухом

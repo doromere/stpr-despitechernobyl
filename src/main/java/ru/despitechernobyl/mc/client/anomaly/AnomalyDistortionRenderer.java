@@ -105,6 +105,9 @@ public final class AnomalyDistortionRenderer {
             if (tile.getKind() == TileEntityAnomaly.Kind.KISSEL) {
                 continue; // кисель это лужа на земле, воздух над ним не дрожит: рисует KisselRenderer
             }
+            if (tile.getKind() == TileEntityAnomaly.Kind.FUZZ) {
+                continue; // жгучий пух это свисающий занавес, воздух не искажает: рисует FuzzRenderer
+            }
             // у воронки искажение покрывает всю область втягивания, у трамплина зону срабатывания
             // у жарки марево над всей зоной и выше (столб пламени высокий)
             double radius = vortex ? VortexRules.pullRadius(tile.getRadius(), GameplayConfig.anomaly.vortexPullRadiusScale) * 0.85

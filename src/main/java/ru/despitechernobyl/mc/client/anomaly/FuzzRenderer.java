@@ -1,0 +1,359 @@
+package ru.despitechernobyl.mc.client.anomaly;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BufferBuilder;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.anomaly.FuzzLook;
+import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
+import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
+import ru.despitechernobyl.mc.anomaly.TileEntityFuzz;
+
+/**
+ * Вид аномалии «Жгучий пух» по референсу автора (кадр из S.T.A.L.K.E.R.: высокий бледно-серый полупрозрачный столб, свисающий с балки; в оригинале пух
+ * похож на мох или лианы, свисающие занавесом). Столб это несколько десятков длинных прядей: у каждой спрайт с волокнистой текстурой
+ * ({@code textures/fx/fuzz_strands.png}, рисует {@code tools/gen_fuzz_textures.py}), закреплённый вверху у потолка и качающийся свободным концом
+ * ({@link FuzzLook#sway}); много тонких полупрозрачных прядей друг на друге дают мягкий объём, сквозь который видно, что за ним. Пряди всегда повёрнуты
+ * к игроку вокруг своей вертикали и рисуются от дальних к ближним; пряди вплотную к камере тают, чтобы не закрывать экран, когда стоишь внутри.
+ * Вокруг медленно падают хлопья ({@code fuzz_flake.png}). Яркость зависит от освещённости места (в тёмном помещении пух тусклый, но не пропадает).
+ * Когда существо касается пуха (сообщение {@code FUZZ_TOUCH} от сервера, раз в 5 тиков), пряди дрожат сильнее и чуть светлеют с тёплым оттенком;
+ * потом за секунду успокаиваются. Всё считается от времени, без случайных перебросов по кадрам. Положения, форму и ритм считает {@link FuzzLook}
+ * (без Minecraft, с тестами); длину столба передаёт сервер.
+ */
+@Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
+@SideOnly(Side.CLIENT)
+public final class FuzzRenderer {
+
+    private static final double DRAW_DISTANCE = 72.0;
+    private static final int MAX_STRAND_ITEMS = 320;
+    private static final int MAX_COLUMNS = 8;
+    private static final ResourceLocation TEX_STRANDS = new ResourceLocation(Reference.MOD_ID, "textures/fx/fuzz_strands.png");
+    private static final ResourceLocation TEX_FLAKE = new ResourceLocation(Reference.MOD_ID, "textures/fx/fuzz_flake.png");
+    private static final double INSET_U = 0.5 / 512.0;
+    private static final double INSET_V = 0.5 / 512.0;
+    /** Видимая часть текстуры пряди уже самого квада (волокна занимают примерно три пятых ширины), поэтому квад делаем шире желаемой ширины пряди. */
+    private static final double QUAD_WIDEN = 1.6;
+
+    /** Состояние одного столба: реакция на касание, часы качания, неизменные пряди. */
+    private static final class Column {
+        long lastTouch = Long.MIN_VALUE;
+        double flare;
+        /** Часы качания и хлопьев: идут как время, но быстрее при касании (накапливаются по кадрам, чтобы скорость менялась без скачков). */
+        double phase;
+        long lastFrame = Long.MIN_VALUE;
+        int cachedRadius = -1;
+        FuzzLook.Strand[] strands = new FuzzLook.Strand[0];
+    }
+
+    /** Одна прядь в этом кадре (для сортировки по расстоянию). */
+    private static final class Item {
+        FuzzLook.Strand s;
+        double bx;
+        double bz;
+        double top;
+        double length;
+        double time;
+        double alpha;
+        float r;
+        float g;
+        float b;
+        double dist2;
+    }
+
+    private static final Map<BlockPos, Column> COLUMNS = new HashMap<>();
+    private static final Item[] ITEMS = new Item[MAX_STRAND_ITEMS];
+    private static final FuzzLook.Flake FLAKE = new FuzzLook.Flake();
+    private static final double[] SWAY = new double[2];
+    private static final double[] TINT = new double[3];
+    private static int itemCount;
+
+    static {
+        for (int i = 0; i < ITEMS.length; i++) {
+            ITEMS[i] = new Item();
+        }
+    }
+
+    private FuzzRenderer() {
+    }
+
+    /** Кто-то касается пуха в {@code pos}: он дрожит (вызывается с клиентского потока). */
+    static void touch(BlockPos pos) {
+        COLUMNS.computeIfAbsent(pos.toImmutable(), k -> new Column()).lastTouch = AnomalyClock.nanoTime();
+    }
+
+    /** Вспышка касания 0..1 сейчас (для проверок). */
+    public static double flareLevel(BlockPos pos) {
+        Column c = COLUMNS.get(pos);
+        return c == null ? 0.0 : c.flare;
+    }
+
+    private static long seedOf(BlockPos pos) {
+        return pos.getX() * 73856093L ^ pos.getZ() * 19349663L ^ pos.getY() * 83492791L;
+    }
+
+    @SubscribeEvent
+    public static void onRender(RenderWorldLastEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        Entity view = mc.getRenderViewEntity();
+        if (mc.world == null || view == null) {
+            return;
+        }
+        boolean any = false;
+        for (TileEntityAnomaly a : AnomalyRegistry.anomaliesIn(mc.world)) {
+            if (a.getKind() == TileEntityAnomaly.Kind.FUZZ) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            COLUMNS.clear();
+            return;
+        }
+        double pt = event.getPartialTicks();
+        double px = view.lastTickPosX + (view.posX - view.lastTickPosX) * pt;
+        double py = view.lastTickPosY + (view.posY - view.lastTickPosY) * pt;
+        double pz = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * pt;
+        long now = AnomalyClock.nanoTime();
+        double time = (now / 1.0e9) % 100000.0;
+
+        itemCount = 0;
+        int columns = 0;
+        // хлопья нужно рисовать после прядей, поэтому сначала собираем всё, потом рисуем; параметры столбов для хлопьев запоминаем в этих списках
+        java.util.List<double[]> flakeColumns = new java.util.ArrayList<>();
+        java.util.List<TileEntityFuzz> flakeTiles = new java.util.ArrayList<>();
+        for (TileEntityAnomaly a : AnomalyRegistry.anomaliesIn(mc.world)) {
+            if (a.getKind() != TileEntityAnomaly.Kind.FUZZ || !(a instanceof TileEntityFuzz) || columns >= MAX_COLUMNS) {
+                continue;
+            }
+            TileEntityFuzz tile = (TileEntityFuzz) a;
+            BlockPos pos = tile.getPos();
+            double cx = pos.getX() + 0.5;
+            double cz = pos.getZ() + 0.5;
+            double top = tile.top();
+            double length = tile.length();
+            double midY = top - length * 0.5;
+            double dx = cx - px;
+            double dz = cz - pz;
+            double dy = midY - py;
+            double dist = Math.sqrt(dx * dx + dz * dz + dy * dy);
+            if (dist - length - tile.getRadius() > DRAW_DISTANCE) {
+                continue;
+            }
+            columns++;
+            Column col = COLUMNS.computeIfAbsent(pos.toImmutable(), k -> new Column());
+            double dt = col.lastFrame == Long.MIN_VALUE ? 0.0 : Math.min(0.25, (now - col.lastFrame) / 1.0e9);
+            col.lastFrame = now;
+            double since = col.lastTouch == Long.MIN_VALUE ? -1.0 : (now - col.lastTouch) / 1.0e9;
+            col.flare = FuzzLook.approach(col.flare, FuzzLook.flareTarget(since), dt);
+            col.phase += dt * FuzzLook.shiver(col.flare);
+            int radius = tile.getRadius();
+            long seed = seedOf(pos);
+            if (col.cachedRadius != radius) {
+                int n = FuzzLook.strandCount(radius);
+                col.strands = new FuzzLook.Strand[n];
+                for (int i = 0; i < n; i++) {
+                    col.strands[i] = new FuzzLook.Strand();
+                    FuzzLook.strand(col.strands[i], seed, i, radius);
+                }
+                col.cachedRadius = radius;
+            }
+            int light = mc.world.getLight(new BlockPos(pos.getX(), (int) Math.floor(midY), pos.getZ()));
+            double bright = FuzzLook.brightness(light, col.flare);
+            FuzzLook.tint(TINT, col.flare);
+            double distFade = Math.max(0.0, Math.min(1.0, (DRAW_DISTANCE - dist) / 12.0));
+            for (FuzzLook.Strand s : col.strands) {
+                if (itemCount >= MAX_STRAND_ITEMS) {
+                    break;
+                }
+                Item it = ITEMS[itemCount];
+                it.s = s;
+                it.bx = cx + s.x;
+                it.bz = cz + s.z;
+                it.top = top;
+                it.length = s.length * length;
+                it.time = col.phase;
+                double ddx = it.bx - px;
+                double ddz = it.bz - pz;
+                it.dist2 = ddx * ddx + ddz * ddz;
+                it.alpha = s.alpha * FuzzLook.breath(s, time) * FuzzLook.cameraFade(Math.sqrt(it.dist2)) * distFade;
+                double k = bright * s.tint;
+                it.r = (float) (TINT[0] * k);
+                it.g = (float) (TINT[1] * k);
+                it.b = (float) (TINT[2] * k);
+                itemCount++;
+            }
+            flakeColumns.add(new double[] {cx, cz, top, length, radius, bright * distFade, col.phase, seed});
+            flakeTiles.add(tile);
+        }
+        if (itemCount == 0 && flakeColumns.isEmpty()) {
+            return;
+        }
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(-px, -py, -pz);
+        GlStateManager.disableLighting();
+        GlStateManager.disableCull();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+        GlStateManager.depthMask(false);
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        drawStrands(px, pz);
+        drawFlakes(flakeColumns, view, px, pz);
+        GlStateManager.depthMask(true);
+        GlStateManager.enableCull();
+        GlStateManager.disableBlend();
+        GlStateManager.popMatrix();
+        // забываем столбы, которых больше нет
+        Iterator<BlockPos> it = COLUMNS.keySet().iterator();
+        while (it.hasNext()) {
+            BlockPos pos = it.next();
+            if (!(mc.world.getTileEntity(pos) instanceof TileEntityFuzz)) {
+                it.remove();
+            }
+        }
+    }
+
+    private static void useTexture(ResourceLocation rl) {
+        Minecraft.getMinecraft().getTextureManager().bindTexture(rl);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+    }
+
+    /** Рисует пряди от дальних к ближним: каждая из {@link FuzzLook#SEGMENTS} отрезков, повёрнутых вокруг вертикали лицом к камере. */
+    private static void drawStrands(double camX, double camZ) {
+        if (itemCount == 0) {
+            return;
+        }
+        for (int i = 1; i < itemCount; i++) {
+            Item key = ITEMS[i];
+            int j = i - 1;
+            while (j >= 0 && ITEMS[j].dist2 < key.dist2) {
+                ITEMS[j + 1] = ITEMS[j];
+                j--;
+            }
+            ITEMS[j + 1] = key;
+        }
+        useTexture(TEX_STRANDS);
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+        int segs = FuzzLook.SEGMENTS;
+        double[] lx = new double[segs + 1];
+        double[] lz = new double[segs + 1];
+        double[] rx2 = new double[segs + 1];
+        double[] rz2 = new double[segs + 1];
+        double[] yy = new double[segs + 1];
+        double[] aa = new double[segs + 1];
+        double[] vv = new double[segs + 1];
+        for (int n = 0; n < itemCount; n++) {
+            Item it = ITEMS[n];
+            if (it.alpha < 0.003) {
+                continue;
+            }
+            FuzzLook.Strand s = it.s;
+            double tx = camX - it.bx;
+            double tz = camZ - it.bz;
+            double len = Math.sqrt(tx * tx + tz * tz);
+            double rx = len < 1.0e-6 ? 1.0 : -tz / len;
+            double rz = len < 1.0e-6 ? 0.0 : tx / len;
+            double hw0 = s.width * 0.5 * QUAD_WIDEN;
+            for (int k = 0; k <= segs; k++) {
+                double h = (double) k / segs;
+                FuzzLook.sway(SWAY, s, it.time, h);
+                double x = it.bx + SWAY[0];
+                double z = it.bz + SWAY[1];
+                double hw = hw0 * FuzzLook.widthAt(h);
+                lx[k] = x - rx * hw;
+                lz[k] = z - rz * hw;
+                rx2[k] = x + rx * hw;
+                rz2[k] = z + rz * hw;
+                yy[k] = it.top - it.length * h;
+                aa[k] = it.alpha * FuzzLook.lengthAlpha(h);
+                vv[k] = INSET_V + h * (1.0 - 2.0 * INSET_V);
+            }
+            double ua = (double) s.variant / FuzzLook.VARIANTS + INSET_U;
+            double ub = (double) (s.variant + 1) / FuzzLook.VARIANTS - INSET_U;
+            double uLeft = s.flip ? ub : ua;
+            double uRight = s.flip ? ua : ub;
+            for (int k = 0; k < segs; k++) {
+                float a0 = (float) aa[k];
+                float a1 = (float) aa[k + 1];
+                buf.pos(lx[k], yy[k], lz[k]).tex(uLeft, vv[k]).color(a0 * it.r, a0 * it.g, a0 * it.b, a0).endVertex();
+                buf.pos(rx2[k], yy[k], rz2[k]).tex(uRight, vv[k]).color(a0 * it.r, a0 * it.g, a0 * it.b, a0).endVertex();
+                buf.pos(rx2[k + 1], yy[k + 1], rz2[k + 1]).tex(uRight, vv[k + 1]).color(a1 * it.r, a1 * it.g, a1 * it.b, a1).endVertex();
+                buf.pos(lx[k + 1], yy[k + 1], lz[k + 1]).tex(uLeft, vv[k + 1]).color(a1 * it.r, a1 * it.g, a1 * it.b, a1).endVertex();
+            }
+        }
+        tess.draw();
+    }
+
+    /** Хлопья пуха: маленькие мягкие спрайты лицом к камере медленно падают вдоль столба. */
+    private static void drawFlakes(java.util.List<double[]> columns, Entity view, double camX, double camZ) {
+        if (columns.isEmpty()) {
+            return;
+        }
+        useTexture(TEX_FLAKE);
+        double yaw = Math.toRadians(view.rotationYaw);
+        double rx = -Math.cos(yaw);
+        double rz = -Math.sin(yaw);
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+        for (double[] c : columns) {
+            double cx = c[0];
+            double cz = c[1];
+            double top = c[2];
+            double length = c[3];
+            int radius = (int) c[4];
+            double level = Math.max(0.0, Math.min(1.0, c[5]));
+            double phase = c[6];
+            long seed = (long) c[7];
+            int n = FuzzLook.flakeCount(radius);
+            for (int i = 0; i < n; i++) {
+                if (!FuzzLook.flake(FLAKE, seed, i, phase, radius, length, level)) {
+                    continue;
+                }
+                double x = cx + FLAKE.x;
+                double y = top - FLAKE.depth;
+                double z = cz + FLAKE.z;
+                double th = Math.toRadians(FLAKE.rotation);
+                double c0 = Math.cos(th) * FLAKE.size;
+                double s0 = Math.sin(th) * FLAKE.size;
+                // оси спрайта: «вправо» от камеры и «вверх», повёрнутые на угол хлопка
+                double ux = rx * c0;
+                double uy = s0;
+                double uz = rz * c0;
+                double vx = -rx * s0;
+                double vy = c0;
+                double vz = -rz * s0;
+                float w = (float) FLAKE.alpha;
+                float cr = w * 0.92F;
+                float cg = w * 0.92F;
+                float cb = w * 0.88F;
+                buf.pos(x - ux - vx, y - uy - vy, z - uz - vz).tex(0.0, 1.0).color(cr, cg, cb, w).endVertex();
+                buf.pos(x + ux - vx, y + uy - vy, z + uz - vz).tex(1.0, 1.0).color(cr, cg, cb, w).endVertex();
+                buf.pos(x + ux + vx, y + uy + vy, z + uz + vz).tex(1.0, 0.0).color(cr, cg, cb, w).endVertex();
+                buf.pos(x - ux + vx, y - uy + vy, z - uz + vz).tex(0.0, 0.0).color(cr, cg, cb, w).endVertex();
+            }
+        }
+        tess.draw();
+    }
+}

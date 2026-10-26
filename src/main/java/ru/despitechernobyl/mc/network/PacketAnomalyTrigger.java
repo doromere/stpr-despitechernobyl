@@ -28,6 +28,8 @@ public class PacketAnomalyTrigger implements IMessage {
     public static final int WHIRL_REST = 9;
     /** Кто-то стоит в киселе: лужа «закипает» (пузыри чаще, жилки ярче) ещё на пару секунд. */
     public static final int KISSEL_STIR = 10;
+    /** Кто-то касается жгучего пуха (раз в 5 тиков, пока касается): пух дрожит и чуть теплеет. */
+    public static final int FUZZ_TOUCH = 11;
 
     private long pos;
     private int radius;
