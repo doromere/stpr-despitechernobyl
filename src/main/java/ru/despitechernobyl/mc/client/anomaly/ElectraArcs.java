@@ -356,8 +356,7 @@ public final class ElectraArcs {
         double lightBase;
         if (f.blastT >= 0.0) {
             lightBase = ElectraLook.lightEnvelope(f.blastT);
-            f.coreAmt = clamp01(Math.max(ElectraLook.ballEnvelope(f.blastT) * 0.9 + 0.1, ElectraLook.lightEnvelope(f.blastT) * 0.5)
-                    * (0.7 + 0.3 * f.flick));
+            f.coreAmt = clamp01(Math.max(ElectraLook.ballEnvelope(f.blastT), ElectraLook.lightEnvelope(f.blastT) * 0.5) * (0.7 + 0.3 * f.flick));
             f.activity = Math.max(ElectraLook.ballEnvelope(f.blastT), ElectraLook.boltEnvelope(f.blastT) * 0.7);
         } else if (f.charge > 0.0) {
             lightBase = ElectraLook.chargeLight(f.charge);
