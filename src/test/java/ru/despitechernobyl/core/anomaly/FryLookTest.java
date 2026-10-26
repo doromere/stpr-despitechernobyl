@@ -8,154 +8,119 @@ import org.junit.Test;
 public class FryLookTest {
 
     private static final double FRAME = 1.0 / 60.0;
-    private static final double END = FryLook.ERUPT_SECONDS + FryLook.AFTERGLOW_SECONDS;
+    private static final double FLAME = 4.0;
+    private static final double FADE = 2.5;
+    private static final double END = FryLook.endSeconds(FLAME, FADE);
+    private static final double LAST = END + FryLook.AFTERGLOW_SECONDS;
 
     @Test
     public void nothingBeforeTheEruption() {
-        assertEquals(0.0, FryLook.height(-0.1), 0.0);
-        assertEquals(0.0, FryLook.fireball(-0.1), 0.0);
-        assertEquals(0.0, FryLook.jet(-0.1), 0.0);
-        assertEquals(0.0, FryLook.light(-0.1), 0.0);
-        assertEquals(0.0, FryLook.embers(-0.1), 0.0);
+        assertEquals(0.0, FryLook.body(-0.1, FLAME, FADE), 0.0);
+        assertEquals(0.0, FryLook.light(-0.1, FLAME, FADE), 0.0);
+        assertEquals(0.0, FryLook.embers(-0.1, FLAME, FADE), 0.0);
     }
 
     @Test
-    public void columnShootsUpFastThenHoldsThenLiftsOffAndVanishes() {
-        assertTrue("fast rise: " + FryLook.height(0.14), FryLook.height(0.14) >= 0.69);
-        assertTrue(FryLook.height(0.5) >= 0.9);
-        assertEquals(1.0, FryLook.height(1.1), 1e-9);
-        assertEquals(0.0, FryLook.lift(1.0), 0.0);
-        assertTrue(FryLook.lift(1.3) > 0.2 && FryLook.lift(1.3) < 0.8);
-        assertEquals(1.0, FryLook.lift(FryLook.ERUPT_SECONDS), 1e-9);
-        assertEquals(0.0, FryLook.jet(FryLook.ERUPT_SECONDS), 1e-9);
+    public void levelGrowsWhileChargingThenIgnitesToFull() {
+        assertEquals(0.0, FryLook.level(0.0, -1.0), 0.0);
+        assertEquals(FryLook.CHARGE_LEVEL, FryLook.level(1.0, -1.0), 1e-9);
+        assertEquals(FryLook.CHARGE_LEVEL, FryLook.level(0.0, 0.0), 1e-9); // без скачка на выбросе
+        assertEquals(1.0, FryLook.level(0.0, FryLook.IGNITION_SECONDS), 1e-9);
+        assertEquals(1.0, FryLook.level(0.0, 5.0), 0.0);
     }
 
     @Test
-    public void fireballFlashesFirstThenSettles() {
-        assertEquals(1.0, FryLook.fireball(0.2), 1e-9);
-        assertTrue(FryLook.fireball(0.5) < FryLook.fireball(0.2));
-        assertEquals(0.0, FryLook.fireball(0.75), 1e-9);
-        assertEquals(1.0, FryLook.jet(0.6), 1e-9);
-        // шар шире струи
-        assertTrue(FryLook.widthFactor(0.3) > FryLook.widthFactor(1.0) * 2.0);
+    public void bodyFlaresThenBurnsFullyThenDiesDown() {
+        assertTrue(FryLook.body(0.07, FLAME, FADE) > 0.0 && FryLook.body(0.07, FLAME, FADE) < 1.0);
+        assertEquals(1.0, FryLook.body(0.3, FLAME, FADE), 1e-9);
+        assertEquals(1.0, FryLook.body(FLAME, FLAME, FADE), 1e-9);
+        assertTrue(FryLook.body(FLAME + FADE / 2.0, FLAME, FADE) > 0.3 && FryLook.body(FLAME + FADE / 2.0, FLAME, FADE) < 0.7);
+        assertEquals(0.0, FryLook.body(END, FLAME, FADE), 1e-9);
     }
 
     @Test
-    public void lightAndEmbersFadeSlowlyAfterTheFlames() {
-        assertTrue(FryLook.light(FryLook.ERUPT_SECONDS + 1.0) > 0.0);
-        assertEquals(0.0, FryLook.light(END), 1e-9);
-        assertEquals(1.0, FryLook.embers(1.0), 1e-9);
-        assertTrue(FryLook.embers(FryLook.ERUPT_SECONDS + 2.0) > 0.0);
-        assertTrue(FryLook.embers(FryLook.ERUPT_SECONDS + 2.0) < 1.0);
-        assertEquals(0.0, FryLook.embers(END), 1e-9);
+    public void flameStaysForSecondsAndDiesGraduallyNotAtOnce() {
+        // главное требование: после вспышки пламя не исчезает сразу, а горит всё заданное время
+        for (double t = 0.3; t <= FLAME; t += 0.25) {
+            assertEquals("burning at " + t, 1.0, FryLook.body(t, FLAME, FADE), 1e-9);
+        }
+        double half = FryLook.body(FLAME + FADE * 0.5, FLAME, FADE);
+        assertTrue(half > 0.3);
+        assertTrue(FryLook.body(FLAME + FADE * 0.9, FLAME, FADE) < half);
+    }
+
+    @Test
+    public void lightHoldsWhileBurningThenFadesAndLeavesAnAfterglow() {
+        assertTrue(FryLook.light(1.0, FLAME, FADE) >= 0.85);
+        assertTrue(FryLook.light(FLAME, FLAME, FADE) >= 0.85);
+        assertTrue(FryLook.light(END + 1.0, FLAME, FADE) > 0.0); // после пламени ещё тлеет
+        assertTrue(FryLook.light(END + 1.0, FLAME, FADE) < 0.3);
+        assertEquals(0.0, FryLook.light(LAST, FLAME, FADE), 1e-9);
+        assertEquals(1.0, FryLook.embers(1.0, FLAME, FADE), 1e-9);
+        assertEquals(1.0, FryLook.embers(END - 0.1, FLAME, FADE), 1e-9);
+        assertTrue(FryLook.embers(END + 2.0, FLAME, FADE) > 0.0 && FryLook.embers(END + 2.0, FLAME, FADE) < 1.0);
+        assertEquals(0.0, FryLook.embers(LAST, FLAME, FADE), 1e-9);
     }
 
     @Test
     public void allEnvelopesStayInRangeAndChangeSmoothlyFromFrameToFrame() {
-        double pHeight = 0.0;
-        double pLift = 0.0;
-        double pBall = 0.0;
-        double pJet = 0.0;
+        double pBody = 0.0;
         double pLight = 0.0;
         double pEmbers = 0.0;
-        double pWidth = FryLook.widthFactor(0.0);
-        double pHeat = FryLook.heat(1.0, -1.0); // горению всегда предшествует полный разогрев
-        for (double t = FRAME; t < END + 1.0; t += FRAME) {
-            double h = FryLook.height(t);
-            double l = FryLook.lift(t);
-            double b = FryLook.fireball(t);
-            double j = FryLook.jet(t);
-            double li = FryLook.light(t);
-            double e = FryLook.embers(t);
-            double w = FryLook.widthFactor(t);
-            double ht = FryLook.heat(0.0, t);
-            assertTrue(h >= 0.0 && h <= 1.0 && l >= 0.0 && l <= 1.0 && b >= 0.0 && b <= 1.0 && j >= 0.0 && j <= 1.0);
-            assertTrue(li >= 0.0 && li <= 1.0 && e >= 0.0 && e <= 1.0 && w > 0.0 && ht >= 0.3 && ht <= 2.3);
-            assertTrue("height jump at t=" + t, Math.abs(h - pHeight) < 0.2);
-            assertTrue("lift jump at t=" + t, Math.abs(l - pLift) < 0.1);
-            assertTrue("fireball jump at t=" + t, Math.abs(b - pBall) < 0.42); // вспышка нарастает за 3-4 кадра, как в референсе
-            assertTrue("jet jump at t=" + t, Math.abs(j - pJet) < 0.27); // нарастает за 0.1 с: крутизна 15 в секунду, 0.25 за кадр
-            assertTrue("light jump at t=" + t, Math.abs(li - pLight) < 0.52); // вспышка света за 0.05 с: крутизна 30 в секунду, 0.5 за кадр
+        double pLevel = FryLook.level(1.0, -1.0);
+        double pHeat = FryLook.heat(1.0, -1.0, FLAME, FADE); // горению всегда предшествует полный разогрев
+        double pIdle = FryLook.idleFade(1.0, -1.0, FLAME, FADE);
+        for (double t = FRAME; t < LAST + 1.0; t += FRAME) {
+            double b = FryLook.body(t, FLAME, FADE);
+            double li = FryLook.light(t, FLAME, FADE);
+            double e = FryLook.embers(t, FLAME, FADE);
+            double lv = FryLook.level(0.0, t);
+            double ht = FryLook.heat(0.0, t, FLAME, FADE);
+            double idle = FryLook.idleFade(0.0, t, FLAME, FADE);
+            assertTrue(b >= 0.0 && b <= 1.0 && li >= 0.0 && li <= 1.0 && e >= 0.0 && e <= 1.0 && lv >= 0.0 && lv <= 1.0);
+            assertTrue(ht >= 0.3 && ht <= 2.3 && idle >= 0.0 && idle <= 1.0);
+            assertTrue("body jump at t=" + t, Math.abs(b - pBody) < 0.3); // вспышка за 0.14 с: до 0.2 за кадр
+            assertTrue("light jump at t=" + t, Math.abs(li - pLight) < 0.52); // вспышка света за 0.05 с: крутизна 30 в секунду
             assertTrue("embers jump at t=" + t, Math.abs(e - pEmbers) < 0.1);
-            assertTrue("width jump at t=" + t, Math.abs(w - pWidth) < 0.1);
-            assertTrue("heat jump at t=" + t, Math.abs(ht - pHeat) < 0.1);
-            pHeight = h;
-            pLift = l;
-            pBall = b;
-            pJet = j;
+            assertTrue("level jump at t=" + t, Math.abs(lv - pLevel) < 0.2);
+            assertTrue("heat jump at t=" + t, Math.abs(ht - pHeat) < 0.15);
+            assertTrue("idle jump at t=" + t, Math.abs(idle - pIdle) < 0.1);
+            pBody = b;
             pLight = li;
             pEmbers = e;
-            pWidth = w;
+            pLevel = lv;
             pHeat = ht;
+            pIdle = idle;
         }
     }
 
     @Test
     public void heatIsContinuousAcrossChargeEruptionAndRecovery() {
-        assertEquals(0.35, FryLook.heat(0.0, -1.0), 1e-9);
-        double prev = FryLook.heat(0.0, -1.0);
+        assertEquals(0.35, FryLook.heat(0.0, -1.0, FLAME, FADE), 1e-9);
+        double prev = FryLook.heat(0.0, -1.0, FLAME, FADE);
         for (int i = 1; i <= 60; i++) {
-            double h = FryLook.heat(i / 60.0, -1.0);
+            double h = FryLook.heat(i / 60.0, -1.0, FLAME, FADE);
             assertTrue(h >= prev - 1e-12 && h - prev < 0.1);
             prev = h;
         }
         // стык разогрева и горения: оба 1.4
-        assertEquals(FryLook.heat(1.0, -1.0), FryLook.heat(0.0, 0.0), 1e-9);
-        assertEquals(0.35, FryLook.heat(0.0, FryLook.ERUPT_SECONDS + 3.0), 1e-9);
+        assertEquals(FryLook.heat(1.0, -1.0, FLAME, FADE), FryLook.heat(0.0, 0.0, FLAME, FADE), 1e-9);
+        // при горении марево сильнее, чем при разогреве; после пламени возвращается к покою
+        assertTrue(FryLook.heat(0.0, 1.0, FLAME, FADE) > 2.0);
+        assertEquals(0.35, FryLook.heat(0.0, END + 3.0, FLAME, FADE), 1e-9);
     }
 
     @Test
-    public void flameShapeIsASpearNarrowAtTheGroundWidestAroundTheMiddle() {
-        assertEquals(0.0, FryLook.tongueShape(0.0), 1e-9);
-        assertEquals(0.0, FryLook.tongueShape(1.0), 1e-9);
-        double best = 0.0;
-        double bestH = 0.0;
-        for (double h = 0.0; h <= 1.0; h += 0.01) {
-            double v = FryLook.tongueShape(h);
-            assertTrue(v >= 0.0 && v <= 1.0 + 1e-9);
-            if (v > best) {
-                best = v;
-                bestH = h;
-            }
-        }
-        assertTrue("widest part at " + bestH, bestH > 0.4 && bestH < 0.65);
-        assertTrue("narrow near the ground", FryLook.tongueShape(0.05) < 0.25);
-    }
-
-    @Test
-    public void flickerSwayAndEdgeAreSmoothInTime() {
+    public void flickerIsSmoothInTimeAndStaysInANarrowBand() {
         for (long seed = 0; seed < 20; seed++) {
             double pf = FryLook.flicker(0.0, seed);
-            double ps = FryLook.sway(0.8, 0.0, seed, 1);
-            double pe = FryLook.edge(0.5, 0.0, seed, 2);
             for (double t = FRAME; t < 10.0; t += FRAME) {
                 double f = FryLook.flicker(t, seed);
-                double s = FryLook.sway(0.8, t, seed, 1);
-                double e = FryLook.edge(0.5, t, seed, 2);
                 assertTrue(f > 0.8 && f < 1.1);
-                assertTrue(Math.abs(s) <= 0.35 + 1e-9);
                 assertTrue("flicker jump " + Math.abs(f - pf), Math.abs(f - pf) < 0.11);
-                assertTrue("sway jump " + Math.abs(s - ps), Math.abs(s - ps) < 0.06);
-                assertTrue("edge jump " + Math.abs(e - pe), Math.abs(e - pe) < 0.12);
                 pf = f;
-                ps = s;
-                pe = e;
             }
         }
-    }
-
-    @Test
-    public void swayGrowsTowardsTheTipAndIsZeroAtTheGround() {
-        for (double t = 0.0; t < 3.0; t += 0.1) {
-            assertEquals(0.0, FryLook.sway(0.0, t, 5L, 0), 1e-12);
-        }
-        double maxLow = 0.0;
-        double maxHigh = 0.0;
-        for (double t = 0.0; t < 10.0; t += 0.01) {
-            maxLow = Math.max(maxLow, Math.abs(FryLook.sway(0.3, t, 5L, 0)));
-            maxHigh = Math.max(maxHigh, Math.abs(FryLook.sway(1.0, t, 5L, 0)));
-        }
-        assertTrue(maxHigh > maxLow * 2.0);
     }
 
     // ---------- покой
@@ -220,23 +185,23 @@ public class FryLookTest {
 
     @Test
     public void idleFadeHasNoJumpsAcrossStates() {
-        assertEquals(1.0, FryLook.idleFade(0.0, -1.0), 1e-12);
+        assertEquals(1.0, FryLook.idleFade(0.0, -1.0, FLAME, FADE), 1e-12);
         double prev = 1.0;
         for (int i = 0; i <= 60; i++) {
-            double f = FryLook.idleFade(i / 60.0, -1.0);
+            double f = FryLook.idleFade(i / 60.0, -1.0, FLAME, FADE);
             assertTrue(f <= prev + 1e-12 && prev - f < 0.15);
             prev = f;
         }
-        assertEquals(0.0, FryLook.idleFade(1.0, -1.0), 1e-12);
-        assertEquals(0.0, FryLook.idleFade(0.0, 0.0), 1e-12);
-        assertEquals(0.0, FryLook.idleFade(0.0, FryLook.ERUPT_SECONDS), 1e-12);
+        assertEquals(0.0, FryLook.idleFade(1.0, -1.0, FLAME, FADE), 1e-12);
+        assertEquals(0.0, FryLook.idleFade(0.0, 0.0, FLAME, FADE), 1e-12);
+        assertEquals(0.0, FryLook.idleFade(0.0, END, FLAME, FADE), 1e-12);
         prev = 0.0;
-        for (double t = FryLook.ERUPT_SECONDS; t < FryLook.ERUPT_SECONDS + 2.5; t += FRAME) {
-            double f = FryLook.idleFade(0.0, t);
+        for (double t = END; t < END + 2.5; t += FRAME) {
+            double f = FryLook.idleFade(0.0, t, FLAME, FADE);
             assertTrue(f >= prev - 1e-12 && f - prev < 0.1);
             prev = f;
         }
-        // когда запись о горении удаляется (через шесть секунд), покой уже полностью виден
-        assertEquals(FryLook.idleFade(0.0, -1.0), FryLook.idleFade(0.0, END + 0.5), 1e-12);
+        // когда запись о горении удаляется (после послесвечения), покой уже полностью виден
+        assertEquals(FryLook.idleFade(0.0, -1.0, FLAME, FADE), FryLook.idleFade(0.0, LAST, FLAME, FADE), 1e-12);
     }
 }

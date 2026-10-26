@@ -113,15 +113,19 @@ public class GameplayConfig {
         @Config.RangeDouble(min = 0.1, max = 20.0)
         public double fryChargeSeconds = 0.6;
 
-        @Config.Comment("«Жарка»: сколько секунд горит столб пламени и бьёт огнём (в референсе около 1.3).")
-        @Config.RangeDouble(min = 0.2, max = 20.0)
-        public double fryActiveSeconds = 1.3;
+        @Config.Comment("«Жарка»: сколько секунд столб пламени горит в полную силу и бьёт огнём после выброса.")
+        @Config.RangeDouble(min = 0.2, max = 60.0)
+        public double fryFlameSeconds = 4.0;
+
+        @Config.Comment("«Жарка»: сколько секунд пламя потом угасает (становится ниже и слабее, удары слабеют до нуля).")
+        @Config.RangeDouble(min = 0.2, max = 60.0)
+        public double fryFadeSeconds = 2.5;
 
         @Config.Comment("«Жарка»: перезарядка после горения, секунд. Пока в зоне кто-то стоит, она сработает снова.")
         @Config.RangeDouble(min = 0.5, max = 120.0)
         public double fryCooldownSeconds = 4.0;
 
-        @Config.Comment("«Жарка»: общий урон огня за всё горение без защиты в единицах здоровья (20 это всё здоровье игрока). Делится на удары каждые 5 тиков. Обычная броня не спасает, урон режет только защита от жара.")
+        @Config.Comment("«Жарка»: общий урон огня за всё время горения и угасания без защиты в единицах здоровья (20 это всё здоровье игрока). Делится на удары каждые 5 тиков, при угасании удары слабеют. Обычная броня не спасает, урон режет только защита от жара.")
         @Config.RangeDouble(min = 0.0, max = 1000.0)
         public double fryDamage = 10.0;
 

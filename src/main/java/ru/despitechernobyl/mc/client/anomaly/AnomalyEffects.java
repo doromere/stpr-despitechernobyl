@@ -16,6 +16,7 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.anomaly.FryLook;
 import ru.despitechernobyl.core.anomaly.VortexRules;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
@@ -54,6 +55,14 @@ public final class AnomalyEffects {
 
     /** Аномалия в {@code pos} сработала (вызывается из пакета; можно звать с любого потока). */
     public static void trigger(final BlockPos pos, final int radius, final int event) {
+        trigger(pos, radius, event, 0, 0);
+    }
+
+    /**
+     * То же с двумя числами события: у выброса жарки это тики горения в полную силу и тики угасания (0 значит «по умолчанию»: клиент не знает
+     * настроек сервера).
+     */
+    public static void trigger(final BlockPos pos, final int radius, final int event, final int a, final int b) {
         Minecraft.getMinecraft().addScheduledTask(() -> {
             long now = AnomalyClock.nanoTime();
             switch (event) {
@@ -74,7 +83,7 @@ public final class AnomalyEffects {
                     break;
                 case PacketAnomalyTrigger.FRY_ERUPT:
                     CHARGING.remove(pos);
-                    FryFlames.erupt(pos); // само пламя, искры и угольки рисует FryFlames
+                    FryFlames.erupt(pos, a > 0 ? a / 20.0 : FryLook.DEFAULT_FLAME_SECONDS, b > 0 ? b / 20.0 : FryLook.DEFAULT_FADE_SECONDS); // само пламя, искры и угольки рисует FryFlames
                     break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:
                     CHARGING.remove(pos);
@@ -131,7 +140,7 @@ public final class AnomalyEffects {
         return Math.min(1.0, t / ELECTRA_RAMP_SECONDS);
     }
 
-    /** Насколько жарка «разогрелась» 0..1 (0 в покое, за {@link ru.despitechernobyl.core.anomaly.FryLook#CHARGE_SECONDS} секунды растёт до 1). */
+    /** Насколько жарка «разогрелась» 0..1 (0 в покое, за {@link FryLook#CHARGE_SECONDS} секунды растёт до 1). */
     public static double fryCharge(BlockPos pos) {
         Long start = CHARGING.get(pos);
         if (start == null) {
@@ -142,7 +151,7 @@ public final class AnomalyEffects {
             CHARGING.remove(pos); // сообщение о выбросе потерялось
             return 0.0;
         }
-        return Math.min(1.0, t / ru.despitechernobyl.core.anomaly.FryLook.CHARGE_SECONDS);
+        return Math.min(1.0, t / FryLook.CHARGE_SECONDS);
     }
 
     /** Раз в тик: частицы у воронок и электр рядом с игроком. */
