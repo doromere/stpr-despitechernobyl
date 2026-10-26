@@ -256,9 +256,9 @@ public final class KisselRenderer {
         double cx = pos.getX() + 0.5;
         double cz = pos.getZ() + 0.5;
         int n = KisselVapour.count(a.getRadius());
-        float tr = cyan ? 0.30F : 0.78F;
-        float tg = cyan ? 0.85F : 0.70F;
-        float tb = cyan ? 0.80F : 0.10F;
+        float tr = cyan ? 0.35F : 1.0F;
+        float tg = cyan ? 1.0F : 0.92F;
+        float tb = cyan ? 0.95F : 0.12F;
         for (int i = 0; i < n && quadCount < MAX_WISP_QUADS; i++) {
             if (!KisselVapour.wisp(WISP, seed, i, p.phase, Math.min(1.0, level))) {
                 continue;
@@ -316,16 +316,18 @@ public final class KisselRenderer {
             double vb = (double) (q.frame / MIST_COLS + 1) / MIST_ROWS - MIST_INSET;
             double uLeft = q.flip ? ub : ua;
             double uRight = q.flip ? ua : ub;
+            // дымка светится (плёнка под ней сама излучает свет): добавляет цвет и почти не затемняет то, что за ней
             float w = (float) Math.min(1.0, q.alpha);
             float cr = w * q.r;
             float cg = w * q.g;
             float cb = w * q.b;
+            float wa = w * 0.30F;
             double hw = q.half;
             double hh = q.half * 0.85;
-            buf.pos(q.x - rx * hw, q.y - hh, q.z - rz * hw).tex(uLeft, vb).color(cr, cg, cb, w).endVertex();
-            buf.pos(q.x + rx * hw, q.y - hh, q.z + rz * hw).tex(uRight, vb).color(cr, cg, cb, w).endVertex();
-            buf.pos(q.x + rx * hw, q.y + hh, q.z + rz * hw).tex(uRight, va).color(cr, cg, cb, w).endVertex();
-            buf.pos(q.x - rx * hw, q.y + hh, q.z - rz * hw).tex(uLeft, va).color(cr, cg, cb, w).endVertex();
+            buf.pos(q.x - rx * hw, q.y - hh, q.z - rz * hw).tex(uLeft, vb).color(cr, cg, cb, wa).endVertex();
+            buf.pos(q.x + rx * hw, q.y - hh, q.z + rz * hw).tex(uRight, vb).color(cr, cg, cb, wa).endVertex();
+            buf.pos(q.x + rx * hw, q.y + hh, q.z + rz * hw).tex(uRight, va).color(cr, cg, cb, wa).endVertex();
+            buf.pos(q.x - rx * hw, q.y + hh, q.z - rz * hw).tex(uLeft, va).color(cr, cg, cb, wa).endVertex();
         }
         tess.draw();
     }

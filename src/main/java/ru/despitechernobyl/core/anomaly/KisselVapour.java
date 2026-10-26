@@ -60,14 +60,14 @@ public final class KisselVapour {
         double a = u - gen;
         long gs = seed + gen * 0x9E3779B97F4A7C15L;
         double ang = AnomalyNoise.rand(gs, i, 603) * Math.PI * 2.0;
-        // дымка у границы плёнки и над ней
-        double rad = 0.45 + 0.60 * Math.sqrt(AnomalyNoise.rand(gs, i, 604));
+        // дымка над плёнкой и у её границы (дальше края не уходит, иначе пряди висят отдельно от лужи)
+        double rad = 0.15 + 0.78 * Math.sqrt(AnomalyNoise.rand(gs, i, 604));
         double sway = 0.05 * Math.sin(time * 0.35 + i * 1.7);
         double drift = 0.10 * a; // пряди сносит в сторону, пока поднимаются
         double dir = AnomalyNoise.rand(gs, i, 605) * Math.PI * 2.0;
         out.x = Math.cos(ang) * rad + Math.cos(dir) * drift + sway;
         out.z = Math.sin(ang) * rad + Math.sin(dir) * drift - sway;
-        double rise = 0.35 + 0.55 * AnomalyNoise.rand(gs, i, 606);
+        double rise = 0.25 + 0.40 * AnomalyNoise.rand(gs, i, 606);
         out.y = 0.06 + rise * Math.pow(a, 0.8);
         out.halfWidth = (0.30 + 0.35 * AnomalyNoise.rand(gs, i, 607)) * (0.7 + 0.5 * Math.pow(a, 0.6));
         double peak = 0.10 + 0.12 * AnomalyNoise.rand(gs, i, 608);

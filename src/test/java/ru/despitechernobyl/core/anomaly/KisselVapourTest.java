@@ -32,12 +32,12 @@ public class KisselVapourTest {
                     maxAlpha = Math.max(maxAlpha, w.alpha);
                     assertTrue(w.y >= 0.0 && w.halfWidth > 0.0 && w.halfWidth < 1.0);
                     assertTrue(w.frame >= 0 && w.frame < KisselVapour.FRAMES);
-                    assertTrue(Math.hypot(w.x, w.z) < 1.3);
+                    assertTrue(Math.hypot(w.x, w.z) < 1.1);
                 }
             }
         }
         assertTrue("vapour exists", seen > 1000);
-        assertTrue("it is a haze, not a column: " + top, top < 1.0);
+        assertTrue("it is a haze, not a column: " + top, top < 0.8);
         assertTrue("and it is faint: " + maxAlpha, maxAlpha < 0.25);
     }
 
