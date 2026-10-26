@@ -227,7 +227,7 @@ public final class AnomalyEffects {
         }
     }
 
-    /** Бросок карусели: пыль и комья земли разлетаются от центра (вспышку и обломки рисует {@link WhirlDome}). */
+    /** Бросок карусели: комья земли разлетаются от центра (дымных частиц игры нет: они квадратные и ночью синеватые) (вспышку и обломки рисует {@link WhirlDome}). */
     private static void spawnWhirlThrow(World world, BlockPos pos, int radius) {
         if (world == null) {
             return;
@@ -240,12 +240,6 @@ public final class AnomalyEffects {
             ground = Blocks.DIRT.getDefaultState();
         }
         int groundId = Block.getStateId(ground);
-        for (int i = 0; i < 6 + radius * 2; i++) {
-            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
-            double speed = 0.08 + RANDOM.nextDouble() * 0.20;
-            world.spawnParticle(EnumParticleTypes.EXPLOSION_NORMAL, cx, cy + RANDOM.nextDouble() * 0.6, cz,
-                    Math.cos(ang) * speed, 0.02 + RANDOM.nextDouble() * 0.06, Math.sin(ang) * speed);
-        }
         for (int i = 0; i < 12 + radius * 3; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
             double speed = 0.15 + RANDOM.nextDouble() * 0.40;
