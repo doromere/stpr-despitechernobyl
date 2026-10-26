@@ -14,6 +14,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import org.lwjgl.opengl.GL11;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.anomaly.FryRules;
+import ru.despitechernobyl.core.anomaly.KisselRules;
 import ru.despitechernobyl.core.anomaly.WhirlRules;
 import ru.despitechernobyl.core.anomaly.SpringboardRules;
 import ru.despitechernobyl.core.anomaly.VortexRules;
@@ -46,11 +47,14 @@ public final class AnomalyMarkerRenderer {
         Item electraMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_ELECTRA);
         Item fryMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_FRY);
         Item whirlMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_WHIRL);
+        Item kisselMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_KISSEL);
+        Item kisselCyanMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_KISSEL_CYAN);
         Item held = player.getHeldItemMainhand().getItem();
         Item heldOff = player.getHeldItemOffhand().getItem();
         boolean show = player.isCreative() || held == marker || heldOff == marker || held == vortexMarker || heldOff == vortexMarker
                 || held == electraMarker || heldOff == electraMarker || held == fryMarker || heldOff == fryMarker
-                || held == whirlMarker || heldOff == whirlMarker;
+                || held == whirlMarker || heldOff == whirlMarker || held == kisselMarker || heldOff == kisselMarker
+                || held == kisselCyanMarker || heldOff == kisselCyanMarker;
         if (!show) {
             return;
         }
@@ -97,6 +101,8 @@ public final class AnomalyMarkerRenderer {
                 return FryRules.ZONE_HEIGHT;
             case WHIRL:
                 return WhirlRules.ZONE_HEIGHT;
+            case KISSEL:
+                return KisselRules.ZONE_HEIGHT;
             default:
                 return SpringboardRules.ZONE_HEIGHT;
         }

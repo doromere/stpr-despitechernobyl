@@ -165,6 +165,30 @@ public class GameplayConfig {
         @Config.RangeDouble(min = 0.5, max = 3.3)
         public double whirlLiftHeight = 2.2;
 
+        @Config.Comment("«Кисель»: урон зелёной лужи в секунду без защиты, единиц здоровья (20 это всё здоровье игрока). Бьёт каждые полсекунды, пока стоишь внутри. Обычная броня не спасает, урон режет только защита от химии.")
+        @Config.RangeDouble(min = 0.0, max = 100.0)
+        public double kisselDamage = 2.0;
+
+        @Config.Comment("«Кисель» бирюзовый: урон в секунду без защиты (сильнее зелёного).")
+        @Config.RangeDouble(min = 0.0, max = 100.0)
+        public double kisselCyanDamage = 4.5;
+
+        @Config.Comment("«Кисель»: уровень опасности зелёной лужи 1..5. Рейтинг защиты от химии «уровень × 100» гасит урон целиком (гермокостюм 200 закрывает уровни 1 и 2), меньший гасит часть.")
+        @Config.RangeInt(min = 1, max = 5)
+        public int kisselLevel = 2;
+
+        @Config.Comment("«Кисель» бирюзовый: уровень опасности (по умолчанию 4: гермокостюма с рейтингом 200 хватает лишь наполовину).")
+        @Config.RangeInt(min = 1, max = 5)
+        public int kisselCyanLevel = 4;
+
+        @Config.Comment("«Кисель»: насколько вязнет тот, кто вошёл в зелёную лужу (уровень зелья «замедление»: 0 это -15% скорости, 2 это -45%; со временем в луже вязкость растёт ещё на 2 уровня). -1 это не замедлять.")
+        @Config.RangeInt(min = -1, max = 4)
+        public int kisselSlowLevel = 1;
+
+        @Config.Comment("«Кисель» бирюзовый: начальный уровень замедления (см. выше).")
+        @Config.RangeInt(min = -1, max = 4)
+        public int kisselCyanSlowLevel = 2;
+
         @Config.Comment("Скорость, с которой игрок бросает болт (клавиша B), и сколько живёт болт на земле после падения (секунд): за это время аномалия успевает его заметить.")
         @Config.RangeDouble(min = 0.5, max = 5.0)
         public double boltThrowSpeed = 1.6;

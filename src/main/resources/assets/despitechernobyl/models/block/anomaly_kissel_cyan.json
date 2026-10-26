@@ -1,0 +1,6 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "despitechernobyl:blocks/anomaly_kissel_cyan"
+  }
+}

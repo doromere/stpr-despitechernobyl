@@ -26,6 +26,8 @@ public class PacketAnomalyTrigger implements IMessage {
     public static final int WHIRL_PULL = 7;
     public static final int WHIRL_THROW = 8;
     public static final int WHIRL_REST = 9;
+    /** Кто-то стоит в киселе: лужа «закипает» (пузыри чаще, жилки ярче) ещё на пару секунд. */
+    public static final int KISSEL_STIR = 10;
 
     private long pos;
     private int radius;

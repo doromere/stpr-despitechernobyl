@@ -96,6 +96,9 @@ public final class AnomalyEffects {
                     WhirlDome.thrown(pos);
                     spawnWhirlThrow(Minecraft.getMinecraft().world, pos, radius);
                     break;
+                case PacketAnomalyTrigger.KISSEL_STIR:
+                    KisselRenderer.stir(pos);
+                    break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:
                     CHARGING.remove(pos);
                     TRIGGERS.put(pos.toImmutable(), now);

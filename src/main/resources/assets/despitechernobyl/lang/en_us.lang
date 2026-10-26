@@ -274,3 +274,6 @@ death.attack.anomaly_fry=%1$s was burned to a crisp by a fry
 key.despitechernobyl.bolt=Throw a bolt
 tile.despitechernobyl.anomaly_whirl.name=Anomaly: Whirligig
 death.attack.anomaly_whirl=%1$s was thrown around by a whirligig
+tile.despitechernobyl.anomaly_kissel.name=Anomaly: Jelly
+tile.despitechernobyl.anomaly_kissel_cyan.name=Anomaly: Jelly (cyan)
+death.attack.anomaly_kissel=%1$s was dissolved by the jelly

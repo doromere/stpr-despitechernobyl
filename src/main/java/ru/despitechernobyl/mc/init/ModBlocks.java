@@ -43,6 +43,8 @@ public final class ModBlocks {
     public static final Block ANOMALY_ELECTRA = new ru.despitechernobyl.mc.block.BlockAnomalyElectra();
     public static final Block ANOMALY_FRY = new ru.despitechernobyl.mc.block.BlockAnomalyFry();
     public static final Block ANOMALY_WHIRL = new ru.despitechernobyl.mc.block.BlockAnomalyWhirl();
+    public static final Block ANOMALY_KISSEL = new ru.despitechernobyl.mc.block.BlockAnomalyKissel(false);
+    public static final Block ANOMALY_KISSEL_CYAN = new ru.despitechernobyl.mc.block.BlockAnomalyKissel(true);
 
     private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
 
@@ -61,6 +63,8 @@ public final class ModBlocks {
         all.add(ANOMALY_ELECTRA);
         all.add(ANOMALY_FRY);
         all.add(ANOMALY_WHIRL);
+        all.add(ANOMALY_KISSEL);
+        all.add(ANOMALY_KISSEL_CYAN);
         all.add(WORKBENCH);
         all.add(WORKBENCH_PART);
         for (PropDefinition prop : loadProps()) {

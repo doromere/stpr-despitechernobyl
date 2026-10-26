@@ -102,6 +102,9 @@ public final class AnomalyDistortionRenderer {
             if (tile.getKind() == TileEntityAnomaly.Kind.ELECTRA) {
                 continue; // электра воздух не искажает: её вид рисует ElectraArcs (молнии, свечение, засветка кадра)
             }
+            if (tile.getKind() == TileEntityAnomaly.Kind.KISSEL) {
+                continue; // кисель это лужа на земле, воздух над ним не дрожит: рисует KisselRenderer
+            }
             // у воронки искажение покрывает всю область втягивания, у трамплина зону срабатывания
             // у жарки марево над всей зоной и выше (столб пламени высокий)
             double radius = vortex ? VortexRules.pullRadius(tile.getRadius(), GameplayConfig.anomaly.vortexPullRadiusScale) * 0.85
