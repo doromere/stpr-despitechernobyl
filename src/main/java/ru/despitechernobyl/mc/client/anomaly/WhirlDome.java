@@ -34,7 +34,7 @@ import ru.despitechernobyl.mc.config.ModConfig;
  * линия, в центре маленькая яркая точка. Картинку внутри купола закручивает и размазывает шейдер искажения ({@link AnomalyDistortionRenderer}
  * по {@link #swirl}).</li>
  * <li><b>Кручение:</b> купол ярче, ободок пульсирует, закрутка сильнее (пыль и листья добавляет {@link AnomalyEffects}).</li>
- * <li><b>Бросок:</b> вспыхивает белый шар с оранжевым краем ({@code textures/fx/whirl_flash.png}, рисует {@code tools/gen_whirl_textures.py}),
+ * <li><b>Бросок:</b> вспыхивает серо-белый шар со светло-серым краем ({@code textures/fx/whirl_flash.png}, рисует {@code tools/gen_whirl_textures.py}),
  * разлетаются тёмные обломки, земля и предметы вокруг на мгновение освещены (шейдер {@link AnomalyLightShader}); купол почти исчезает и за
  * несколько секунд возвращается.</li>
  * </ul>
@@ -50,7 +50,7 @@ public final class WhirlDome {
     /** Если сообщение о броске потерялось, кручение «заканчивается» само через столько секунд после ожидаемого конца. */
     private static final double SPIN_GRACE_SECONDS = 3.0;
     private static final ResourceLocation TEX_FLASH = new ResourceLocation(Reference.MOD_ID, "textures/fx/whirl_flash.png");
-    private static final ResourceLocation TEX_SPARK = new ResourceLocation(Reference.MOD_ID, "textures/fx/fry_spark.png");
+    private static final ResourceLocation TEX_GLOW = new ResourceLocation(Reference.MOD_ID, "textures/fx/whirl_glow.png");
 
     private static final class Spin {
         final BlockPos pos;
@@ -268,8 +268,8 @@ public final class WhirlDome {
             p.proj[2] = pr[10];
             p.proj[3] = pr[14];
             p.lightRadius = lit.domeRadius * 3.0 + 3.0;
-            p.tint = new double[] {1.0, 0.82, 0.5};
-            p.bloomTint = new double[] {1.0, 0.85, 0.6};
+            p.tint = new double[] {0.9, 0.92, 0.96};
+            p.bloomTint = new double[] {0.9, 0.92, 0.96};
             p.mode = 0;
             p.light = WhirlLook.flashLight(lit.t) * lit.prox * (0.5 + 0.5 * (1.0 - sky));
             p.dark = 0.0;
@@ -358,17 +358,17 @@ public final class WhirlDome {
         }
         // яркая точка в центре и вспышка: спрайты
         if (f.dome > 0.02) {
-            useTexture(TEX_SPARK);
+            useTexture(TEX_GLOW);
             additiveBlend();
             double blink = 0.8 + 0.2 * Math.sin(f.time * 3.1 + f.seed % 7);
-            sprite(f.cx, f.cy + 0.35, f.cz, 0.22 * (0.7 + 0.5 * f.dome), 0.9 * f.dome * blink, 0.85F, 1.0F, 0.95F);
+            sprite(f.cx, f.cy + 0.35, f.cz, 0.22 * (0.7 + 0.5 * f.dome), 0.9 * f.dome * blink, 0.95F, 0.96F, 1.0F);
         }
         double fa = WhirlLook.flashAlpha(f.t);
         if (fa > 0.01) {
-            double half = WhirlLook.flashRadius(f.t) * (f.domeRadius * 0.95 + 0.3);
-            useTexture(TEX_SPARK);
+            double half = WhirlLook.flashRadius(f.t) * (f.domeRadius * 0.7 + 0.2);
+            useTexture(TEX_GLOW);
             additiveBlend();
-            sprite(f.cx, f.cy + 0.3, f.cz, half * 2.2, 0.55 * fa, 1.0F, 0.8F, 0.5F); // широкое мягкое сияние вокруг шара
+            sprite(f.cx, f.cy + 0.3, f.cz, half * 2.2, 0.45 * fa, 0.9F, 0.92F, 0.95F); // широкое мягкое серое сияние вокруг шара
             useTexture(TEX_FLASH);
             premultipliedBlend();
             float a = (float) fa;
@@ -427,23 +427,23 @@ public final class WhirlDome {
         double vl = Math.sqrt(vx * vx + vy * vy + vz * vz);
         double facing = nl < 1.0e-9 || vl < 1.0e-9 ? 1.0 : Math.abs(nx * vx + ny * vy + nz * vz) / (nl * vl);
         double edge = 1.0 - facing;
-        double rimA = f.dome * f.rim * 0.85 * Math.pow(edge, 2.5) * dayDim;
-        double tealA = f.dome * (0.07 + 0.10 * facing) * dayDim;
+        double rimA = f.dome * f.rim * 0.55 * Math.pow(edge, 5.0) * dayDim;
+        double tealA = f.dome * (0.06 + 0.08 * facing) * dayDim;
         float cr;
         float cg;
         float cb;
         float ca;
         if (pass == 0) {
             double w = rimA / (rimA + tealA + 1.0e-6);
-            cr = (float) (0.42 + (1.0 - 0.42) * w);
-            cg = (float) (0.86 + (0.62 - 0.86) * w);
-            cb = (float) (0.80 + (0.20 - 0.80) * w);
+            cr = (float) (0.66 + (0.92 - 0.66) * w);
+            cg = (float) (0.68 + (0.93 - 0.68) * w);
+            cb = (float) (0.70 + (0.95 - 0.70) * w);
             ca = (float) Math.min(0.9, tealA + rimA * 0.6);
         } else {
-            cr = 1.0F;
-            cg = 0.66F;
-            cb = 0.22F;
-            ca = (float) Math.min(0.8, rimA * 0.7);
+            cr = 0.92F;
+            cg = 0.93F;
+            cb = 0.95F;
+            ca = (float) Math.min(0.7, rimA * 0.55);
         }
         buf.pos(f.cx + x, f.cy + y, f.cz + z).color(cr, cg, cb, ca).endVertex();
     }
@@ -452,9 +452,9 @@ public final class WhirlDome {
     private static void drawGroundRim(Fx f) {
         additiveBlend();
         double rd = f.domeRadius;
-        double inner = rd - 0.14;
-        double outer = rd + 0.10;
-        float a = (float) Math.min(0.8, f.dome * f.rim * 0.6);
+        double inner = rd - 0.07;
+        double outer = rd + 0.05;
+        float a = (float) Math.min(0.6, f.dome * f.rim * 0.4);
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
@@ -473,10 +473,10 @@ public final class WhirlDome {
 
     private static void ringBand(BufferBuilder buf, Fx f, double a0, double a1, double r00, double r01, double r10, double r11, float alphaIn, float alphaOut) {
         double y = f.cy + 0.04;
-        buf.pos(f.cx + Math.cos(a0) * r00, y, f.cz + Math.sin(a0) * r00).color(1.0F, 0.72F, 0.25F, alphaIn).endVertex();
-        buf.pos(f.cx + Math.cos(a1) * r01, y, f.cz + Math.sin(a1) * r01).color(1.0F, 0.72F, 0.25F, alphaIn).endVertex();
-        buf.pos(f.cx + Math.cos(a1) * r11, y, f.cz + Math.sin(a1) * r11).color(1.0F, 0.72F, 0.25F, alphaOut).endVertex();
-        buf.pos(f.cx + Math.cos(a0) * r10, y, f.cz + Math.sin(a0) * r10).color(1.0F, 0.72F, 0.25F, alphaOut).endVertex();
+        buf.pos(f.cx + Math.cos(a0) * r00, y, f.cz + Math.sin(a0) * r00).color(0.92F, 0.93F, 0.95F, alphaIn).endVertex();
+        buf.pos(f.cx + Math.cos(a1) * r01, y, f.cz + Math.sin(a1) * r01).color(0.92F, 0.93F, 0.95F, alphaIn).endVertex();
+        buf.pos(f.cx + Math.cos(a1) * r11, y, f.cz + Math.sin(a1) * r11).color(0.92F, 0.93F, 0.95F, alphaOut).endVertex();
+        buf.pos(f.cx + Math.cos(a0) * r10, y, f.cz + Math.sin(a0) * r10).color(0.92F, 0.93F, 0.95F, alphaOut).endVertex();
     }
 
     /** Тёмные обломки при броске: маленькие квадраты лицом к камере (траектории считает {@link WhirlLook#speck}). */

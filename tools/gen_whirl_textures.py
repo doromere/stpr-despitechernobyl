@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Рисует текстуру вспышки для аномалии «Карусель»: textures/fx/whirl_flash.png (128x128).
+Рисует текстуры для аномалии «Карусель»: textures/fx/whirl_flash.png (вспышка, 128x128) и whirl_glow.png (мягкая серая точка, 64x64).
 
-Что на картинке (по кадрам видео-референса автора): белый раскалённый шар с жёлтой серединой, толстый светящийся оранжевый край с рваной
-границей, мягкое оранжевое сияние вокруг и маленькое серое пятно в центре (брошенный болт). Цвет хранится «предумноженным» на прозрачность
+Что на картинке (форма по кадрам видео-референса автора, цвет серый по просьбе автора): светлый шар с белой серединой, светящийся светло-серый край
+с рваной границей, мягкое серое сияние вокруг и маленькое тёмное пятно в центре (брошенный болт). Цвет хранится «предумноженным» на прозрачность
 (яркие места светятся добавлением, но закрывают фон), как у текстур пламени Жарки.
 
 Запуск (нужны Pillow и numpy: pip install pillow numpy), из корня репозитория:
@@ -47,9 +47,9 @@ def flash(size=SIZE):
     streak = 1.0 + 0.10 * ring_noise(th, 11, 4.0)                                   # лёгкие лучи
     inner = np.clip(r / np.maximum(edge, 1e-3), 0.0, 1.2)
     # цвет шара: белый центр, жёлтая середина, оранжевый край (линейно, потом гамма)
-    white = np.array([1.0, 0.98, 0.92])
-    yellow = np.array([1.0, 0.86, 0.45])
-    orange = np.array([1.0, 0.45, 0.08])
+    white = np.array([1.0, 1.0, 1.0])
+    yellow = np.array([0.88, 0.90, 0.93])
+    orange = np.array([0.62, 0.65, 0.70])
     t1 = smoothstep(0.22, 0.66, inner)[..., None]
     t2 = smoothstep(0.60, 1.0, inner)[..., None]
     col = white * (1 - t1) + yellow * t1
@@ -58,7 +58,7 @@ def flash(size=SIZE):
     alpha = np.clip(body * 0.97, 0.0, 1.0)
     # сияние снаружи: оранжевое, почти чистое добавление
     g = (glow * 0.8)[..., None]
-    rgb = rgb + g * np.array([1.0, 0.5, 0.12])
+    rgb = rgb + g * np.array([0.75, 0.78, 0.82])
     alpha = np.clip(alpha + glow * 0.25, 0.0, 1.0)
     # серое пятно в центре (болт)
     dot = 1.0 - smoothstep(0.045, 0.085, r)
@@ -68,6 +68,16 @@ def flash(size=SIZE):
     rgb = np.clip(rgb * window[..., None], 0.0, 1.0)
     alpha = alpha * window
     return np.concatenate([rgb, alpha[..., None]], axis=-1)
+
+
+def glow(size=64):
+    """Мягкая нейтральная точка (серо-белое свечение без цвета): сияние вокруг вспышки и яркая точка в центре купола."""
+    xs = (np.arange(size) + 0.5 - size / 2.0) / (size / 2.0)
+    X, Y = np.meshgrid(xs, xs)
+    k = np.clip(1.0 - np.sqrt(X * X + Y * Y), 0.0, 1.0)
+    prof = (k * k * (3.0 - 2.0 * k)) ** 1.4
+    rgb = np.stack([prof, prof, prof], axis=-1)
+    return np.concatenate([rgb, (prof * 0.55)[..., None]], axis=-1)
 
 
 def to_image(arr):
@@ -91,6 +101,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     arr = flash()
     to_image(arr).save(os.path.join(args.out, 'whirl_flash.png'))
+    to_image(glow()).save(os.path.join(args.out, 'whirl_glow.png'))
     print('готово:', os.path.abspath(args.out))
     if args.preview:
         preview(arr, args.preview)

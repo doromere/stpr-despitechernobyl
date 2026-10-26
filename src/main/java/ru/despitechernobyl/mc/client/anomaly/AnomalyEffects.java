@@ -91,7 +91,6 @@ public final class AnomalyEffects {
                     break;
                 case PacketAnomalyTrigger.WHIRL_THROW:
                     WhirlDome.thrown(pos);
-                    TRIGGERS.put(pos.toImmutable(), now); // кольцо ударной волны в шейдере искажения
                     spawnWhirlThrow(Minecraft.getMinecraft().world, pos, radius);
                     break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:
@@ -208,7 +207,7 @@ public final class AnomalyEffects {
         double cx = pos.getX() + 0.5;
         double cy = pos.getY() + 0.1;
         double cz = pos.getZ() + 0.5;
-        int count = spinning ? 2 + (int) (progress * 5.0) : (world.getTotalWorldTime() % 5 == 0 ? 1 : 0);
+        int count = spinning ? (world.getTotalWorldTime() % 2 == 0 ? 1 : 0) + (int) (progress * 2.0) : (world.getTotalWorldTime() % 9 == 0 ? 1 : 0);
         double omega = WhirlRules.omega(progress) / 20.0; // радиан за тик
         for (int i = 0; i < count; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
@@ -216,11 +215,11 @@ public final class AnomalyEffects {
             double tangent = omega * dist * (spinning ? 1.0 : 0.5);
             double rise = spinning ? 0.03 + RANDOM.nextDouble() * 0.05 : 0.01;
             double height = spinning ? RANDOM.nextDouble() * 2.6 : RANDOM.nextDouble() * 0.8;
-            int id = RANDOM.nextInt(3) == 0 ? CHIP_ID : LITTER_ID;
+            int id = LITTER_ID;
             world.spawnParticle(EnumParticleTypes.BLOCK_DUST, cx + Math.cos(ang) * dist, cy + height, cz + Math.sin(ang) * dist,
                     -Math.sin(ang) * tangent, rise, Math.cos(ang) * tangent, id);
         }
-        if (spinning && RANDOM.nextInt(2) == 0) {
+        if (spinning && RANDOM.nextInt(6) == 0) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
             double dist = (0.4 + RANDOM.nextDouble() * 0.6) * radius;
             world.spawnParticle(EnumParticleTypes.CLOUD, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * 1.5, cz + Math.sin(ang) * dist,
@@ -241,17 +240,17 @@ public final class AnomalyEffects {
             ground = Blocks.DIRT.getDefaultState();
         }
         int groundId = Block.getStateId(ground);
-        for (int i = 0; i < 20 + radius * 5; i++) {
+        for (int i = 0; i < 6 + radius * 2; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
             double speed = 0.08 + RANDOM.nextDouble() * 0.20;
             world.spawnParticle(EnumParticleTypes.EXPLOSION_NORMAL, cx, cy + RANDOM.nextDouble() * 0.6, cz,
                     Math.cos(ang) * speed, 0.02 + RANDOM.nextDouble() * 0.06, Math.sin(ang) * speed);
         }
-        for (int i = 0; i < 18 + radius * 4; i++) {
+        for (int i = 0; i < 12 + radius * 3; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
             double speed = 0.15 + RANDOM.nextDouble() * 0.40;
             world.spawnParticle(EnumParticleTypes.BLOCK_DUST, cx, cy + RANDOM.nextDouble() * 0.6, cz,
-                    Math.cos(ang) * speed, 0.2 + RANDOM.nextDouble() * 0.4, Math.sin(ang) * speed, i % 4 == 0 ? CHIP_ID : groundId);
+                    Math.cos(ang) * speed, 0.2 + RANDOM.nextDouble() * 0.4, Math.sin(ang) * speed, groundId);
         }
     }
 

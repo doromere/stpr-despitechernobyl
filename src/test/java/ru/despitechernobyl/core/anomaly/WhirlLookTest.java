@@ -24,7 +24,7 @@ public class WhirlLookTest {
     @Test
     public void spinningMakesTheDomeBrighterAndSwirlStronger() {
         assertTrue(WhirlLook.dome(2.0, -1.0, 5.0) > WhirlLook.dome(-1.0, -1.0, 5.0));
-        assertTrue(WhirlLook.swirl(3.0, -1.0, 5.0) > 1.2);
+        assertTrue(WhirlLook.swirl(3.0, -1.0, 5.0) > 0.85);
         assertTrue(WhirlLook.swirl(-1.0, -1.0, 5.0) < 0.45);
     }
 
@@ -55,7 +55,7 @@ public class WhirlLookTest {
             double w = WhirlLook.swirl(s, t, time);
             double l = WhirlLook.flashLight(Math.max(t, 0.0));
             double a = WhirlLook.flashAlpha(Math.max(t, 0.0));
-            assertTrue(d >= 0.0 && d <= 1.0 && r >= 0.0 && r <= 1.0 && w >= 0.3 && w <= 1.31);
+            assertTrue(d >= 0.0 && d <= 1.0 && r >= 0.0 && r <= 1.0 && w >= 0.3 && w <= 0.91);
             assertTrue("dome jump at " + e, Math.abs(d - pd) < 0.16); // бросок: купол падает за 0.15 с, до 0.15 за кадр
             assertTrue("rim jump at " + e, Math.abs(r - pr) < 0.15);
             assertTrue("swirl jump at " + e, Math.abs(w - ps) < 0.06);
