@@ -122,8 +122,10 @@ public class TileEntityFry extends TileEntityAnomaly {
                 PlayerInventory inv = PlayerInventoryHolder.of((EntityPlayerMP) entity);
                 rating = inv == null ? 0.0 : inv.protectionRating(HazardType.THERMAL);
             }
+            // поджигаем, только если ещё не горит: если сбрасывать горение на каждом ударе (раз в 5 тиков), ванильный огонь бил бы на каждом
+            // ударе (4 здоровья в секунду вместо одного); так горящий получает свою секунду огня один раз в секунду, как обычно
             int burn = strength >= FryRules.IGNITE_STRENGTH ? FryRules.burnSeconds(GameplayConfig.anomaly.fryBurnSeconds, rating, level) : 0;
-            if (burn > 0) {
+            if (burn > 0 && !entity.isBurning()) {
                 entity.setFire(burn);
             }
             float damage = (float) FryRules.pulseDamage(total, strength, weightSum, rating, level);
