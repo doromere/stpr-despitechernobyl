@@ -15,7 +15,7 @@ public class FuzzLookTest {
         assertTrue(FuzzLook.strandCount(1) < FuzzLook.strandCount(3));
         assertEquals(FuzzLook.MAX_STRANDS, FuzzLook.strandCount(8));
         assertEquals(FuzzLook.MAX_FLAKES, FuzzLook.flakeCount(8));
-        assertTrue(FuzzLook.strandCount(1) >= 20 && FuzzLook.flakeCount(1) >= 12);
+        assertTrue(FuzzLook.strandCount(1) >= 30 && FuzzLook.flakeCount(1) >= 12);
     }
 
     @Test
@@ -25,10 +25,10 @@ public class FuzzLookTest {
         for (int radius = 1; radius <= 8; radius++) {
             for (int i = 0; i < FuzzLook.MAX_STRANDS; i++) {
                 FuzzLook.strand(s, SEED + radius, i, radius);
-                assertTrue(Math.hypot(s.x, s.z) <= radius * 0.85 + 1e-9);
-                assertTrue(s.width > 0.3 && s.width < 2.0);
-                assertTrue(s.length >= 0.6 && s.length <= 1.0);
-                assertTrue(s.alpha >= 0.13 && s.alpha <= 0.23);
+                assertTrue(Math.hypot(s.x, s.z) <= radius * 0.95 + 1e-9);
+                assertTrue(s.width > 0.5 && s.width < 2.0);
+                assertTrue(s.length >= 0.8 && s.length <= 1.0);
+                assertTrue(s.alpha >= 0.20 && s.alpha <= 0.34);
                 assertTrue(s.tint >= 0.72 && s.tint <= 1.0);
                 assertTrue(s.variant >= 0 && s.variant < FuzzLook.VARIANTS);
                 assertTrue(s.amplitude > 0.05 && s.amplitude < 0.23);
@@ -83,7 +83,7 @@ public class FuzzLookTest {
     @Test
     public void strandOpacityAndWidthTaperToTheFreeEnd() {
         assertEquals(1.0, FuzzLook.lengthAlpha(0.0), 1e-9);
-        assertEquals(1.0, FuzzLook.lengthAlpha(0.40), 1e-9);
+        assertEquals(1.0, FuzzLook.lengthAlpha(0.70), 1e-9);
         assertEquals(0.0, FuzzLook.lengthAlpha(1.0), 1e-9);
         double prev = 1.0;
         for (double h = 0.0; h <= 1.0; h += 0.01) {
@@ -123,7 +123,7 @@ public class FuzzLookTest {
                 boolean vis = FuzzLook.flake(f, SEED, i, t, 2, length, 1.0);
                 if (vis) {
                     seen++;
-                    assertTrue(f.alpha > 0.0 && f.alpha <= 0.71);
+                    assertTrue(f.alpha > 0.0 && f.alpha <= 0.46);
                     assertTrue(f.depth >= 0.1 && f.depth <= length + 0.3);
                     assertTrue(Math.hypot(f.x, f.z) <= 2 * 1.25 + 0.2);
                     assertTrue(f.size >= 0.045 && f.size <= 0.105);
@@ -198,6 +198,6 @@ public class FuzzLookTest {
         assertTrue(Math.abs(c[0] - c[1]) < 0.02 && c[0] > c[2]); // бледно-серый, слегка тёплый
         double[] hot = new double[3];
         FuzzLook.tint(hot, 1.0);
-        assertTrue(hot[0] > c[0] && hot[1] < c[1] && hot[2] < c[2]);
+        assertTrue(hot[0] > c[0] && hot[1] < c[1] && hot[2] < c[2] && hot[2] > 0.7); // едва теплеет, не краснеет
     }
 }

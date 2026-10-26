@@ -35,7 +35,7 @@ public final class FuzzLook {
 
     /** Сколько прядей рисовать у столба радиуса {@code radius}. */
     public static int strandCount(int radius) {
-        return Math.min(MAX_STRANDS, 10 + 12 * Math.max(1, radius));
+        return Math.min(MAX_STRANDS, 14 + 16 * Math.max(1, radius));
     }
 
     /** Сколько хлопьев рисовать у столба радиуса {@code radius}. */
@@ -49,9 +49,9 @@ public final class FuzzLook {
         public double z;
         /** Ширина пряди, блоков. */
         public double width;
-        /** Длина пряди в долях длины столба (0.6..1). */
+        /** Длина пряди в долях длины столба (0.8..1: рваный нижний край, но столб доходит почти до пола). */
         public double length;
-        /** Базовая непрозрачность 0.13..0.23 (прядей много, друг на друге они дают плотность). */
+        /** Базовая непрозрачность 0.20..0.34 (прядей много, друг на друге они дают плотность). */
         public double alpha;
         /** Множитель серости 0.72..1: часть прядей темнее, поэтому видна глубина. */
         public double tint;
@@ -71,12 +71,12 @@ public final class FuzzLook {
     /** Считает неизменные параметры пряди {@code i} (положение, размер, цвет, ритм качания). */
     public static void strand(Strand out, long seed, int i, int radius) {
         double ang = AnomalyNoise.rand(seed, i, 701) * Math.PI * 2.0;
-        double rho = radius * 0.85 * Math.sqrt(AnomalyNoise.rand(seed, i, 702));
+        double rho = radius * 0.95 * Math.sqrt(AnomalyNoise.rand(seed, i, 702));
         out.x = Math.cos(ang) * rho;
         out.z = Math.sin(ang) * rho;
-        out.width = (0.5 + 0.6 * AnomalyNoise.rand(seed, i, 703)) * (0.75 + 0.25 * Math.min(Math.max(1, radius), 3));
-        out.length = 0.6 + 0.4 * Math.sqrt(AnomalyNoise.rand(seed, i, 704));
-        out.alpha = 0.13 + 0.10 * AnomalyNoise.rand(seed, i, 705);
+        out.width = (0.6 + 0.7 * AnomalyNoise.rand(seed, i, 703)) * (0.85 + 0.15 * Math.min(Math.max(1, radius), 3));
+        out.length = 0.8 + 0.2 * Math.sqrt(AnomalyNoise.rand(seed, i, 704));
+        out.alpha = 0.20 + 0.14 * AnomalyNoise.rand(seed, i, 705);
         out.tint = 0.72 + 0.28 * AnomalyNoise.rand(seed, i, 706);
         out.variant = (int) (AnomalyNoise.rand(seed, i, 707) * VARIANTS) % VARIANTS;
         out.flip = AnomalyNoise.rand(seed, i, 708) < 0.5;
@@ -102,9 +102,9 @@ public final class FuzzLook {
         return 0.88 + 0.12 * Math.sin(time * s.breathSpeed + s.breathPhase);
     }
 
-    /** Непрозрачность вдоль пряди: наверху (у потолка) полная, к свободному концу плавно сходит на нет ({@code h} от 0 до 1). */
+    /** Непрозрачность вдоль пряди: полная на семи десятых длины от потолка, дальше плавно сходит на нет к свободному концу ({@code h} от 0 до 1). */
     public static double lengthAlpha(double h) {
-        return 1.0 - smooth((h - 0.40) / 0.60);
+        return 1.0 - smooth((h - 0.70) / 0.30);
     }
 
     /** Ширина пряди на доле длины {@code h} в долях её ширины: чуть сужается к концу. */
@@ -155,7 +155,7 @@ public final class FuzzLook {
         out.z = Math.sin(ang + spin) * rad + 0.10 * Math.sin(time * 0.7 + i * 2.1);
         out.depth = 0.1 + a * (length + 0.2);
         out.size = 0.045 + 0.06 * AnomalyNoise.rand(gs, i, 726);
-        double peak = 0.35 + 0.35 * AnomalyNoise.rand(gs, i, 727);
+        double peak = 0.20 + 0.25 * AnomalyNoise.rand(gs, i, 727);
         out.alpha = peak * level * smooth(a / 0.10) * (1.0 - smooth((a - 0.80) / 0.20));
         out.rotation = (time * (10.0 + 20.0 * AnomalyNoise.rand(seed, i, 728)) + 360.0 * AnomalyNoise.rand(gs, i, 729)) % 360.0;
         return out.alpha > 0.005;
@@ -189,9 +189,9 @@ public final class FuzzLook {
         return b * (1.0 + 0.2 * clamp01(flare));
     }
 
-    /** Цвет пуха (красный, зелёный, синий в 0..1): бледно-серый с едва заметным тёплым оттенком, при вспышке чуть теплеет. */
+    /** Цвет пуха (красный, зелёный, синий в 0..1): бледно-серый с едва заметным тёплым оттенком, при вспышке едва теплеет. */
     public static void tint(double[] out, double flare) {
-        double f = 0.30 * clamp01(flare);
+        double f = 0.12 * clamp01(flare);
         out[0] = 0.90 + (1.00 - 0.90) * f;
         out[1] = 0.90 + (0.70 - 0.90) * f;
         out[2] = 0.86 + (0.45 - 0.86) * f;

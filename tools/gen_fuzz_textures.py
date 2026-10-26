@@ -46,13 +46,13 @@ def make_strand(seed):
     xs = np.linspace(-1, 1, W)
     X, Y = np.meshgrid(xs, ys)
     # силуэт: ширина гуляет по длине, к концу сужается; ось пряди извивается
-    half = (0.55 + 0.30 * noise1d(rng, H, 7)) * (1.0 - 0.40 * ys)
-    center = 0.20 * (noise1d(rng, H, 3) - 0.5) + 0.10 * (noise1d(rng, H, 9) - 0.5)
+    half = (0.42 + 0.22 * noise1d(rng, H, 7)) * (1.0 - 0.35 * ys)  # не шире 0.64 от половины кадра: края пряди не упираются в границу текстуры
+    center = 0.12 * (noise1d(rng, H, 3) - 0.5) + 0.06 * (noise1d(rng, H, 9) - 0.5)
     d = np.abs(X - center[:, None]) / half[:, None]
     body = 1.0 - smooth(d, 0.25, 1.05)
     # пушистая основа: мягкий шум, вытянутый вдоль пряди
     fuzz = noise2d(rng, H, W, 8, 5) * 0.6 + noise2d(rng, H, W, 24, 14) * 0.4
-    base = body * (0.10 + 0.55 * smooth(fuzz, 0.30, 0.75))
+    base = body * (0.30 + 0.55 * smooth(fuzz, 0.25, 0.75))
     # волокна: тонкие извилистые линии разной длины
     fib = np.zeros((H, W))
     for _ in range(70):
@@ -70,7 +70,7 @@ def make_strand(seed):
         sig = rng.uniform(0.010, 0.026)
         fib[n0:n1] += np.exp(-((X[n0:n1] - path[:, None]) / sig) ** 2) * env[:, None]
     fib *= body ** 0.6
-    a = np.clip(base + 0.75 * fib, 0, 1)
+    a = np.clip(base + 0.70 * fib, 0, 1)
     # мелкая зернистость и мягкий низ
     a *= 0.85 + 0.15 * noise2d(rng, H, W, 64, 32)
     a *= 1.0 - smooth(ys, 0.86, 1.0)[:, None]
@@ -98,12 +98,12 @@ def make_flake(path):
     dy = (ys - c) / (n / 2.0)
     r = np.hypot(dx, dy)
     ang = np.arctan2(dy, dx)
-    a = 0.85 * np.exp(-(r / 0.16) ** 2) + 0.25 * np.exp(-(r / 0.40) ** 2)
-    for _ in range(26):  # торчащие волоски
+    a = 0.55 * np.exp(-(r / 0.22) ** 2) + 0.20 * np.exp(-(r / 0.45) ** 2)
+    for _ in range(12):  # короткие мягкие волоски
         th = rng.uniform(0, 6.28)
-        ln = rng.uniform(0.35, 0.8)
+        ln = rng.uniform(0.35, 0.6)
         da = np.abs(((ang - th + np.pi) % (2 * np.pi)) - np.pi)
-        a += 0.55 * np.exp(-(da / 0.05) ** 2) * (1.0 - smooth(r, ln * 0.4, ln)) * smooth(r, 0.0, 0.1)
+        a += 0.28 * np.exp(-(da / 0.09) ** 2) * (1.0 - smooth(r, ln * 0.4, ln)) * smooth(r, 0.0, 0.1)
     a = np.clip(a, 0, 1) * (1.0 - smooth(r, 0.85, 1.0))
     v = (np.clip(a, 0, 1) * 255).astype(np.uint8)
     Image.fromarray(np.stack([v, v, v, v], axis=-1), "RGBA").save(path)
