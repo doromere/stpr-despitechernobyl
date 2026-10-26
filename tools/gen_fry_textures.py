@@ -136,7 +136,7 @@ def puff_frame(a, variant=0, w=FW, h=FH, nz=12):
     rw = 0.52 + 0.30 * math.sqrt(a)           # полуширина тела клуба растёт
     rh = 0.70 + 0.60 * a ** 0.8                # тело вытягивается вверх
     cy = -0.36 + 0.50 * a                      # центр тела внутри кадра ползёт вверх
-    cool = 1.0 - 0.82 * a                      # газ остывает
+    cool = 1.0 - 0.66 * a                      # газ остывает (но остаётся красно-оранжевым: днём на ярком небе нужен огонь, а не тёмный дым)
     dissolve = 0.02 + 0.46 * a ** 1.15         # порог: чем старше, тем сильнее рвётся на волокна
     scroll = a * 1.9                           # узор шума течёт вверх вместе с газом
     life = smoothstep(0.0, 0.16, 1.0 - a)      # последние кадры уходят в прозрачность
@@ -171,14 +171,14 @@ def puff_frame(a, variant=0, w=FW, h=FH, nz=12):
         rho = smoothstep(0.0, 0.60, field) * life
         core = np.clip(1.0 - d * 1.05, 0.0, 1.0)
         temp = cool * (0.28 + 1.00 * core ** 0.80) * (0.82 + 0.70 * n1 + 0.25 * ridge) + 0.12 * (1.0 - height) * cool
-        emit = rho * np.clip(temp, 0.0, 1.5) ** 3.4 * 3.0
+        emit = rho * np.clip(temp, 0.0, 1.5) ** 3.0 * 3.0
         energy += (trans * emit * dz)[..., None] * flame_color(temp) * 6.5
-        trans = trans * np.exp(-2.6 * rho * dz)
+        trans = trans * np.exp(-1.9 * rho * dz)
 
     rgb = srgb(film(energy * 1.0))
     alpha = 1.0 - trans
     lum = rgb[..., 0] * 0.3 + rgb[..., 1] * 0.55 + rgb[..., 2] * 0.15
-    alpha = np.clip(alpha + 0.35 * lum, 0.0, 1.0)
+    alpha = np.clip(alpha * 0.85 + 0.35 * lum, 0.0, 1.0)
     window = smoothstep(1.0, 0.86, np.abs(X)) * smoothstep(1.5, 1.28, np.abs(Y))
     rgb = rgb * window[..., None]
     alpha = alpha * window
