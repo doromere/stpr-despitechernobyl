@@ -198,9 +198,9 @@ public final class ElectraBolts {
         double ang2 = rng.nextDouble() * Math.PI * 2.0;
         double length = 0.5 + 0.9 * rng.nextDouble();
         double[] b = {a[0] + Math.cos(ang2) * length, groundY + 0.04, a[2] + Math.sin(ang2) * length};
-        double[][] pts = jag(rng, a, b, 4, 0.22);
+        double[][] pts = jag(rng, a, b, 4, 0.38);
         for (double[] p : pts) {
-            p[1] = groundY + 0.03 + Math.max(0.0, p[1] - groundY - 0.04) * 0.35; // держим низко: дуга ползёт по земле
+            p[1] = groundY + 0.03 + Math.max(0.0, p[1] - groundY - 0.04) * 0.7; // держим низко: дуга ползёт по земле, лишь местами подскакивая
         }
         return new Bolt(pts, 0, 0.8);
     }

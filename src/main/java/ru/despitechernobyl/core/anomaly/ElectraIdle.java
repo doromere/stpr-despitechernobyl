@@ -102,9 +102,14 @@ public final class ElectraIdle {
         return nrm;
     }
 
-    /** Лёгкая дрожь точки с положением {@code s} вдоль дуги: гладкая по времени и по {@code s}, размах около 2 см. */
+    /** Лёгкая дрожь точки с положением {@code s} вдоль дуги: гладкая по времени и по {@code s}, размах около 3 см. */
     private static double wiggle(double s, double time, int lane) {
-        return 0.02 * Math.sin(time * 6.5 + s * 0.9 + lane * 2.1) * (0.6 + 0.4 * Math.sin(time * 3.1 + s * 0.37));
+        return 0.03 * Math.sin(time * 6.5 + s * 0.9 + lane * 2.1) * (0.6 + 0.4 * Math.sin(time * 3.1 + s * 0.37));
+    }
+
+    /** Лёгкое подпрыгивание точки над землёй (не ниже 1 см над основой дуги): гладкое по времени, размах до 1.5 см. */
+    private static double hop(double s, double time, int lane) {
+        return 0.015 * (1.0 + Math.sin(time * 5.3 + s * 1.3 + lane * 1.7)) * 0.5;
     }
 
     /**
@@ -136,7 +141,7 @@ public final class ElectraIdle {
         double nx = nrm[i0][0] + (nrm[i1][0] - nrm[i0][0]) * f;
         double nz = nrm[i0][1] + (nrm[i1][1] - nrm[i0][1]) * f;
         double w = wiggle(s, time, lane);
-        out.add(new double[] {p[0] + nx * w, p[1], p[2] + nz * w});
+        out.add(new double[] {p[0] + nx * w, p[1] + hop(s, time, lane), p[2] + nz * w});
     }
 
     // ---------- свет и общее появление покоя

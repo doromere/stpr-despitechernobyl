@@ -160,7 +160,7 @@ public class ElectraBoltsTest {
             double length = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[2] - a[2]) * (b[2] - a[2]));
             assertTrue("length " + length, length >= 0.5 - 1e-6 && length <= 1.4 + 1e-6);
             for (double[] p : c.pts) {
-                assertTrue("too high: " + (p[1] - 64), p[1] >= 64.0 && p[1] < 64.25);
+                assertTrue("too high: " + (p[1] - 64), p[1] >= 64.0 && p[1] < 64.5);
             }
         }
     }
