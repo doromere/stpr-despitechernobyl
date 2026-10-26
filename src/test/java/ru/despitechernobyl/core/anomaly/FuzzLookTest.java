@@ -82,14 +82,23 @@ public class FuzzLookTest {
 
     @Test
     public void strandOpacityAndWidthTaperToTheFreeEnd() {
-        assertEquals(1.0, FuzzLook.lengthAlpha(0.0), 1e-9);
+        assertEquals(0.25, FuzzLook.lengthAlpha(0.0), 1e-9); // у потолка слабая: нет прямого края спрайта
+        assertEquals(1.0, FuzzLook.lengthAlpha(0.12), 1e-9);
         assertEquals(1.0, FuzzLook.lengthAlpha(0.70), 1e-9);
         assertEquals(0.0, FuzzLook.lengthAlpha(1.0), 1e-9);
-        double prev = 1.0;
-        for (double h = 0.0; h <= 1.0; h += 0.01) {
+        double prev = FuzzLook.lengthAlpha(0.0);
+        for (double h = 0.0; h <= 0.12; h += 0.005) { // нарастает у потолка
+            double a = FuzzLook.lengthAlpha(h);
+            assertTrue(a >= prev - 1e-12);
+            prev = a;
+        }
+        prev = 1.0;
+        for (double h = 0.70; h <= 1.0; h += 0.01) { // и плавно сходит к концу
             double a = FuzzLook.lengthAlpha(h);
             assertTrue(a <= prev + 1e-12);
             prev = a;
+        }
+        for (double h = 0.0; h <= 1.0; h += 0.01) {
             assertTrue(FuzzLook.widthAt(h) <= 1.0 && FuzzLook.widthAt(h) >= 0.55 - 1e-9);
         }
         FuzzLook.Strand s = new FuzzLook.Strand();
@@ -103,9 +112,19 @@ public class FuzzLookTest {
     @Test
     public void strandsVanishWhenTheCameraIsRightInsideThem() {
         assertEquals(0.0, FuzzLook.cameraFade(0.0), 0.0);
-        assertEquals(0.0, FuzzLook.cameraFade(0.35), 1e-9);
-        assertEquals(1.0, FuzzLook.cameraFade(1.4), 1e-9);
+        assertEquals(0.0, FuzzLook.cameraFade(0.3), 1e-9);
+        assertEquals(1.0, FuzzLook.cameraFade(1.2), 1e-9);
         assertEquals(1.0, FuzzLook.cameraFade(30.0), 0.0);
+        // вблизи пряди тонкие как нити, издалека обычной ширины, без скачков
+        assertEquals(0.30, FuzzLook.closeWidth(0.0), 1e-9);
+        assertEquals(1.0, FuzzLook.closeWidth(2.5), 1e-9);
+        assertEquals(1.0, FuzzLook.closeWidth(50.0), 0.0);
+        double prev = FuzzLook.closeWidth(0.0);
+        for (double d = 0.0; d <= 3.0; d += 0.01) {
+            double w = FuzzLook.closeWidth(d);
+            assertTrue(w >= prev - 1e-12 && w - prev < 0.05);
+            prev = w;
+        }
     }
 
     @Test

@@ -55,10 +55,11 @@ def make_strand(seed):
     base = body * (0.30 + 0.55 * smooth(fuzz, 0.25, 0.75))
     # волокна: тонкие извилистые линии разной длины
     fib = np.zeros((H, W))
-    for _ in range(70):
+    for fi in range(70):
         x0 = rng.uniform(-0.75, 0.75)
-        y0 = rng.uniform(0.0, 0.8)
-        ln = rng.uniform(0.25, 0.95) * (1.0 - y0 + 0.2)
+        # большинство волокон растёт от самого верха (закрепление у потолка), остальные короткие и начинаются где угодно
+        y0 = rng.uniform(0.0, 0.06) if fi < 48 else rng.uniform(0.0, 0.8)
+        ln = rng.uniform(0.55, 1.0) if fi < 48 else rng.uniform(0.25, 0.7) * (1.0 - y0 + 0.2)
         n0 = int(y0 * H)
         n1 = min(H, int((y0 + ln) * H))
         if n1 - n0 < 8:
