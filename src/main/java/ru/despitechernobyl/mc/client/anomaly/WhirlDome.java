@@ -359,7 +359,7 @@ public final class WhirlDome {
             double half = WhirlLook.flashRadius(f.t) * (f.domeRadius * 0.7 + 0.3);
             useTexture(TEX_GLOW);
             additiveBlend();
-            sprite(f.cx, f.cy + half * 0.6, f.cz, half * 2.0, 0.3 * fa, 0.9F, 0.92F, 0.95F); // широкое мягкое серое сияние вокруг шара
+            sprite(f.cx, f.cy + half * 0.6, f.cz, half * 2.0, 0.15 * fa, 0.9F, 0.92F, 0.95F); // широкое мягкое серое сияние вокруг шара
             useTexture(TEX_FLASH);
             premultipliedBlend();
             float a = (float) fa;
