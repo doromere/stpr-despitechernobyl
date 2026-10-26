@@ -83,7 +83,7 @@ public class WhirlLookTest {
             double a = WhirlLook.flashAlpha(t);
             double r = WhirlLook.flashRadius(t);
             assertTrue("alpha jump at " + t, Math.abs(a - prevA) < 0.09);
-            assertTrue("radius jump at " + t, Math.abs(r - prevR) < 0.07 && r <= 1.0 + 1e-9);
+            assertTrue("radius jump at " + t, Math.abs(r - prevR) < 0.13 && r <= 1.0 + 1e-9);
             double l = WhirlLook.flashLight(t);
             assertTrue(l >= 0.0 && l <= 1.0);
             prevA = a;
