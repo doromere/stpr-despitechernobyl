@@ -7,9 +7,10 @@ package ru.despitechernobyl.core.anomaly;
  * <li><b>Зарядка</b> (по сигналу сервера): ядро разгорается, нитей всё больше, свет мерцает сильнее, мир темнеет.</li>
  * <li><b>Клубок</b> ({@link #BALL_SECONDS} с после разряда): десятки тонких ветвистых нитей во все стороны, рисунок каждый кадр новый.</li>
  * <li><b>Хвост</b> ({@link #TAIL_SECONDS} с): остаются одна-три длинные молнии, свет гаснет.</li>
- * <li><b>Покой:</b> тихо, у земли редкие искорки.</li>
+ * <li><b>Покой:</b> тихо, по земле плавно ползут и гаснут тонкие дуги ({@link ElectraIdle}); никакого рваного мерцания.</li>
  * </ul>
- * Мерцание не плавное, а рваное (в референсе каждый кадр свой): значения берутся из {@link #rand} по номеру кадра {@link #slot}.
+ * Мерцание разряда и зарядки не плавное, а рваное (в референсе каждый кадр свой): значения берутся из {@link #rand} по номеру кадра {@link #slot}.
+ * В покое рваного мерцания нет, там всё плавно по времени.
  */
 public final class ElectraLook {
 
@@ -141,9 +142,12 @@ public final class ElectraLook {
         return v;
     }
 
-    /** Свет в покое: едва заметное голубое свечение, чуть дышит (по номеру кадра). */
-    public static double idleLight(long seed, long slot) {
-        return 0.10 + 0.08 * rand(seed, slot / 6, 21);
+    /**
+     * Насколько применять рваное мерцание к свету с силой {@code lightBase}: слабый тихий свет (покой) не мерцает совсем, сильный (зарядка,
+     * разряд) мерцает полностью, между ними плавный переход (без скачка на границе).
+     */
+    public static double flickerMix(double lightBase) {
+        return smooth((lightBase - 0.12) / 0.25);
     }
 
     /** Доля ядра (сгусток света) при зарядке 0..1: разгорается и в конце уже почти полная. */
@@ -173,14 +177,5 @@ public final class ElectraLook {
             return clamp01(1.0 - (blastT - BALL_SECONDS) / (TAIL_SECONDS + 0.6));
         }
         return 0.6 * smooth(charge);
-    }
-
-    /** Сколько искорок у земли показывать в покое в кадре {@code slot} (0..max; по референсу чаще ничего, иногда две-три). */
-    public static int idleSparks(long seed, long slot, int max) {
-        double r = rand(seed, slot / 3, 31);
-        if (r < 0.55) {
-            return 0;
-        }
-        return Math.min(max, 1 + (int) (rand(seed, slot / 3, 32) * max));
     }
 }

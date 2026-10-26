@@ -7,7 +7,7 @@ import java.util.Random;
 /**
  * Форма молний «Электры» (по видео-референсу автора): не деревья с неба, а «клубок», как у плазменного шара: из одной точки во все стороны
  * расходятся десятки тонких нитей, у каждой много ответвлений, концы как волоски. Плюс длинные молнии, что бьют далеко (в стены, землю, живых),
- * и крошечные искорки у земли в покое. Нить строится «смещением середины» (отрезок делится пополам, середина сдвигается вбок, и так несколько
+ * и ползущие по земле тонкие дуги в покое. Нить строится «смещением середины» (отрезок делится пополам, середина сдвигается вбок, и так несколько
  * раз с уменьшением сдвига): получаются и крупные изгибы, и мелкая зубчатость. Всё считается из числа-зерна, поэтому одинаковое зерно даёт
  * одинаковый рисунок (тесты {@code ElectraBoltsTest}); клиент берёт новое зерно каждый кадр анимации. Без Minecraft.
  */
@@ -186,19 +186,22 @@ public final class ElectraBolts {
         return out;
     }
 
-    /** Искорки у земли в покое: короткие (0.2..0.6) ломаные в случайных местах зоны на высоте земли {@code groundY}. */
-    public static List<Bolt> sparks(long seed, double cx, double groundY, double cz, double radius, int count) {
+    /**
+     * Одна «ползущая» дуга для покоя: ломаная длиной 0.5..1.4 блока, лежит низко над землёй (на высоте {@code groundY}) в случайном месте зоны
+     * радиуса {@code radius}. Анимацию (рост, угасание, лёгкую дрожь) делает {@link ElectraIdle} по времени, поэтому сама форма не меняется.
+     */
+    public static Bolt crawler(long seed, double cx, double groundY, double cz, double radius) {
         Random rng = new Random(seed);
-        List<Bolt> out = new ArrayList<>();
-        for (int i = 0; i < Math.max(0, count); i++) {
-            double ang = rng.nextDouble() * Math.PI * 2.0;
-            double dist = Math.sqrt(rng.nextDouble()) * radius;
-            double[] a = {cx + Math.cos(ang) * dist, groundY + 0.04, cz + Math.sin(ang) * dist};
-            double ang2 = rng.nextDouble() * Math.PI * 2.0;
-            double l = 0.2 + 0.4 * rng.nextDouble();
-            double[] b = {a[0] + Math.cos(ang2) * l, groundY + 0.04 + rng.nextDouble() * 0.25, a[2] + Math.sin(ang2) * l};
-            out.add(new Bolt(jag(rng, a, b, 3, 0.25), 0, 0.7));
+        double ang = rng.nextDouble() * Math.PI * 2.0;
+        double dist = Math.sqrt(rng.nextDouble()) * radius;
+        double[] a = {cx + Math.cos(ang) * dist, groundY + 0.04, cz + Math.sin(ang) * dist};
+        double ang2 = rng.nextDouble() * Math.PI * 2.0;
+        double length = 0.5 + 0.9 * rng.nextDouble();
+        double[] b = {a[0] + Math.cos(ang2) * length, groundY + 0.04, a[2] + Math.sin(ang2) * length};
+        double[][] pts = jag(rng, a, b, 4, 0.22);
+        for (double[] p : pts) {
+            p[1] = groundY + 0.03 + Math.max(0.0, p[1] - groundY - 0.04) * 0.35; // держим низко: дуга ползёт по земле
         }
-        return out;
+        return new Bolt(pts, 0, 0.8);
     }
 }

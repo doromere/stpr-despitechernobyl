@@ -29,6 +29,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.anomaly.ElectraBolts;
+import ru.despitechernobyl.core.anomaly.ElectraIdle;
 import ru.despitechernobyl.core.anomaly.ElectraLook;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
@@ -43,7 +44,8 @@ import ru.despitechernobyl.mc.config.ModConfig;
  * <li><b>Ядро:</b> ослепительная точка с мягким голубым сиянием (при зарядке разгорается).</li>
  * <li><b>Свет и затемнение</b> ({@link ElectraShader}, режим 0): мир темнеет, а поверхности вокруг ядра освещаются голубым светом с рваным мерцанием.
  * <b>Свечение</b> (режим 1): тонкие молнии получают сияние. Всё отключается вместе с шейдерами аномалий ({@code ui.anomalyDistortion}).</li>
- * <li><b>Покой:</b> почти тихо, у земли изредка вспыхивают крошечные искорки.</li>
+ * <li><b>Покой:</b> по земле плавно ползут и гаснут тонкие дуги ({@link ElectraIdle}), тихий голубой свет ночью. Всё считается от времени и
+ * без рваного мерцания: в покое никакого «слайд-шоу».</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
@@ -96,6 +98,9 @@ public final class ElectraArcs {
         double charge;
         double blastT = -1.0;
         long seed;
+        long idleSeed;
+        double time;
+        double idleFade;
         long slot;
         double flick;
         double light;
@@ -111,8 +116,9 @@ public final class ElectraArcs {
         List<ElectraBolts.Bolt> ball = Collections.emptyList();
         long longSlot = Long.MIN_VALUE;
         List<ElectraBolts.Bolt> longs = Collections.emptyList();
-        long sparkSlot = Long.MIN_VALUE;
-        List<ElectraBolts.Bolt> sparks = Collections.emptyList();
+        /** Ползущие дуги покоя: по одной на дорожку, номер дуги и её форма (форма не меняется, движение считается по времени). */
+        final long[] crawlCycle = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
+        final ElectraBolts.Bolt[] crawl = new ElectraBolts.Bolt[ElectraIdle.LANES];
         long targetSlot = Long.MIN_VALUE;
         double[][] targets = new double[0][];
     }
@@ -249,7 +255,7 @@ public final class ElectraArcs {
             }
             Fx f = computeFx(a, now, time, sky, px, py, pz);
             list.add(f);
-            if (f.weight > 0.003 && (dominant == null || f.weight > dominant.weight)) {
+            if (f.weight > 0.02 && (dominant == null || f.weight > dominant.weight)) {
                 dominant = f;
             }
         }
@@ -356,21 +362,27 @@ public final class ElectraArcs {
         f.seed = pos.toLong() * 31L + (b == null ? 0L : b.seed);
         f.slot = ElectraLook.slot(time);
         f.flick = ElectraLook.flicker(f.seed, f.slot);
+        // покой считается от стабильного зерна (не меняется после разряда) и от времени, а не от номера кадра: движение плавное
+        f.idleSeed = pos.toLong() * 0x9E3779B97F4A7C15L;
+        f.time = time;
+        f.idleFade = ElectraIdle.fade(f.charge, f.blastT);
+        double idleLight = ElectraIdle.glow(time, f.idleSeed) * (1.0 - sky) * f.idleFade; // днём тихое свечение не видно
         double lightBase;
         if (f.blastT >= 0.0) {
-            lightBase = ElectraLook.lightEnvelope(f.blastT);
+            lightBase = Math.max(ElectraLook.lightEnvelope(f.blastT), idleLight);
             f.coreAmt = clamp01(Math.max(ElectraLook.ballEnvelope(f.blastT), ElectraLook.lightEnvelope(f.blastT) * 0.5) * (0.7 + 0.3 * f.flick));
             f.activity = Math.max(ElectraLook.ballEnvelope(f.blastT), ElectraLook.boltEnvelope(f.blastT) * 0.7);
         } else if (f.charge > 0.0) {
-            lightBase = ElectraLook.chargeLight(f.charge);
+            lightBase = Math.max(ElectraLook.chargeLight(f.charge), idleLight);
             f.coreAmt = clamp01(ElectraLook.coreGlow(f.charge) * (0.6 + 0.4 * f.flick));
             f.activity = 0.25 + 0.5 * f.charge;
         } else {
-            lightBase = ElectraLook.idleLight(f.seed, f.slot) * (1.0 - sky); // днём тихое свечение не видно
+            lightBase = idleLight;
             f.coreAmt = 0.0;
-            f.activity = ElectraLook.idleSparks(f.seed, f.slot, 3) > 0 ? 0.12 : 0.0;
+            f.activity = 0.0; // в покое сияния нет: хватает мягкого края самих дуг
         }
-        f.light = lightBase * (lightBase > 0.2 ? f.flick : 1.0);
+        // рваное мерцание только у сильного света (зарядка, разряд); тихий свет покоя гладкий, и на границе нет скачка
+        f.light = lightBase * (1.0 + (f.flick - 1.0) * ElectraLook.flickerMix(lightBase));
         f.dark = ElectraLook.darkness(f.charge, f.blastT);
         f.weight = f.prox * Math.max(f.light, f.dark * ModConfig.ui.electraDarkening);
         return f;
@@ -417,17 +429,8 @@ public final class ElectraArcs {
                 cache.ball = ElectraBolts.ball(slotSeed, f.cx, f.coreY, f.cz, f.reach * (0.3 + 0.5 * c), 2 + (int) (10.0 * c * c), cache.targets, f.cy);
             }
             drawBolts(cache.ball, (0.3 + 0.55 * f.charge) * Math.min(1.0, 0.55 + 0.6 * f.flick));
-        } else {
-            int n = ElectraLook.idleSparks(f.seed, f.slot, 3);
-            if (n > 0) {
-                long sparkSlot = f.slot / 3;
-                if (cache.sparkSlot != sparkSlot) {
-                    cache.sparkSlot = sparkSlot;
-                    cache.sparks = ElectraBolts.sparks(slotSeed, f.cx, f.cy, f.cz, Math.max(1.5, radius), n);
-                }
-                drawBolts(cache.sparks, 0.65 * Math.min(1.0, 0.5 + 0.6 * f.flick));
-            }
         }
+        drawIdle(f, cache);
 
         if (f.coreAmt > 0.01) {
             double a = f.coreAmt;
@@ -435,6 +438,36 @@ public final class ElectraArcs {
             drawGlow(f.cx, f.coreY, f.cz, r * 2.2, 0.16 * a, 0.28F, 0.46F, 1.0F);
             drawGlow(f.cx, f.coreY, f.cz, r * 0.85, 0.50 * a, 0.5F, 0.68F, 1.0F);
             drawGlow(f.cx, f.coreY, f.cz, 0.10 + 0.12 * a, Math.min(1.0, 1.3 * a), 0.97F, 0.99F, 1.0F);
+        }
+    }
+
+    /**
+     * Покой: три дорожки по очереди пускают тонкие дуги, что плавно ползут по земле (растут, держатся, гаснут). Всё считается от времени
+     * ({@link ElectraIdle}), форма дуги не меняется, меняются только видимая часть, яркость и лёгкая дрожь: никакого мерцания по кадрам.
+     * Во время зарядки и разряда покой плавно скрывается, после хвоста плавно возвращается ({@link ElectraIdle#fade}).
+     */
+    private static void drawIdle(Fx f, Cache cache) {
+        if (f.idleFade < 0.01) {
+            return;
+        }
+        int radius = f.tile.getRadius();
+        for (int lane = 0; lane < ElectraIdle.LANES; lane++) {
+            double u = ElectraIdle.phase(f.idleSeed, lane, f.time);
+            double alpha = ElectraIdle.alpha(u) * f.idleFade;
+            if (alpha < 0.01) {
+                continue;
+            }
+            long cycle = ElectraIdle.cycle(f.idleSeed, lane, f.time);
+            if (cache.crawlCycle[lane] != cycle || cache.crawl[lane] == null) {
+                cache.crawlCycle[lane] = cycle;
+                cache.crawl[lane] = ElectraBolts.crawler(f.idleSeed + lane * 7919L + cycle * 104729L, f.cx, f.cy, f.cz, Math.max(1.5, radius));
+            }
+            double[][] pts = ElectraIdle.pose(cache.crawl[lane].pts, u, f.time, lane);
+            if (pts.length < 2) {
+                continue;
+            }
+            double shimmer = 0.85 + 0.15 * Math.sin(f.time * 5.0 + lane * 2.0);
+            drawBolts(Collections.singletonList(new ElectraBolts.Bolt(pts, 0, 1.0)), alpha * shimmer * 0.7);
         }
     }
 

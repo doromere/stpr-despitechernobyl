@@ -107,16 +107,14 @@ public class ElectraLookTest {
     }
 
     @Test
-    public void idleSparksAreRareAndLimited() {
-        int zero = 0;
-        for (long s = 0; s < 300; s++) {
-            int n = ElectraLook.idleSparks(5L, s, 3);
-            assertTrue(n >= 0 && n <= 3);
-            if (n == 0) {
-                zero++;
-            }
+    public void flickerMixIsContinuousAndOnlyForStrongLight() {
+        assertEquals(0.0, ElectraLook.flickerMix(0.1), 1e-9); // тихий свет покоя не мерцает
+        assertEquals(1.0, ElectraLook.flickerMix(0.5), 1e-9);
+        double prev = ElectraLook.flickerMix(0.0);
+        for (int i = 1; i <= 100; i++) {
+            double m = ElectraLook.flickerMix(i / 100.0);
+            assertTrue(m >= prev - 1e-12 && m - prev < 0.07); // крутизна склона 6: на шаг 0.01 не больше 0.06
+            prev = m;
         }
-        assertTrue("mostly quiet", zero > 100);
-        assertTrue("sometimes sparks", zero < 300);
     }
 }

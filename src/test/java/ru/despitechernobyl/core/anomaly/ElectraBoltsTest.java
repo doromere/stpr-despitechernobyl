@@ -150,14 +150,28 @@ public class ElectraBoltsTest {
     }
 
     @Test
-    public void sparksStayLowInsideTheZone() {
-        List<ElectraBolts.Bolt> sparks = ElectraBolts.sparks(6L, 10, 64, 10, 3.0, 4);
-        assertEquals(4, sparks.size());
-        for (ElectraBolts.Bolt s : sparks) {
-            for (double[] p : s.pts) {
-                assertTrue(p[1] >= 64.0 && p[1] < 64.6);
-                assertTrue(Math.hypot(p[0] - 10, p[2] - 10) < 3.0 + 1.2);
+    public void crawlerLiesLowInsideTheZoneAndHasSomeLength() {
+        for (long seed = 0; seed < 50; seed++) {
+            ElectraBolts.Bolt c = ElectraBolts.crawler(seed, 10, 64, 10, 3.0);
+            double[] a = c.pts[0];
+            double[] b = c.pts[c.pts.length - 1];
+            assertEquals(17, c.pts.length);
+            assertTrue(Math.hypot(a[0] - 10, a[2] - 10) <= 3.0 + 1e-9);
+            double length = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[2] - a[2]) * (b[2] - a[2]));
+            assertTrue("length " + length, length >= 0.5 - 1e-6 && length <= 1.4 + 1e-6);
+            for (double[] p : c.pts) {
+                assertTrue("too high: " + (p[1] - 64), p[1] >= 64.0 && p[1] < 64.25);
             }
+        }
+    }
+
+    @Test
+    public void crawlerIsDeterministic() {
+        ElectraBolts.Bolt a = ElectraBolts.crawler(9L, 0, 0, 0, 2.0);
+        ElectraBolts.Bolt b = ElectraBolts.crawler(9L, 0, 0, 0, 2.0);
+        for (int i = 0; i < a.pts.length; i++) {
+            assertEquals(a.pts[i][0], b.pts[i][0], 0.0);
+            assertEquals(a.pts[i][2], b.pts[i][2], 0.0);
         }
     }
 
@@ -165,6 +179,5 @@ public class ElectraBoltsTest {
     public void zeroCountsGiveNothing() {
         assertTrue(ElectraBolts.ball(1L, 0, 0, 0, 3.0, 0, null, -1.0).isEmpty());
         assertTrue(ElectraBolts.longBolts(1L, 0, 0, 0, 3.0, 0, -1.0).isEmpty());
-        assertTrue(ElectraBolts.sparks(1L, 0, 0, 0, 3.0, 0).isEmpty());
     }
 }
