@@ -76,7 +76,7 @@ public final class KisselLook {
         return 1.0 + 1.0 * smooth(stir);
     }
 
-    /** Пузырь: положение в долях радиуса лужи, размеры в блоках. */
+    /** Пузырь: положение в долях радиуса лужи, размеры в блоках (вздутие 6..13 см). */
     public static final class Bubble {
         public double x;
         public double z;
@@ -111,7 +111,7 @@ public final class KisselLook {
         double rad = Math.sqrt(AnomalyNoise.rand(gs, i, 515)) * 0.80;
         out.x = Math.cos(ang) * rad;
         out.z = Math.sin(ang) * rad;
-        double max = 0.05 + 0.06 * AnomalyNoise.rand(gs, i, 516);
+        double max = 0.06 + 0.07 * AnomalyNoise.rand(gs, i, 516);
         out.age = a;
         if (a < BURST_START) {
             out.size = max * smooth(a / BURST_START);

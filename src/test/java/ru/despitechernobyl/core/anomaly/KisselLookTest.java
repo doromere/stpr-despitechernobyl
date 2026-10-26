@@ -79,9 +79,9 @@ public class KisselLookTest {
                 boolean vis = KisselLook.bubble(b, SEED, i, t);
                 if (vis) {
                     seen++;
-                    assertTrue(b.size >= 0.0 && b.size < 0.16);
+                    assertTrue(b.size >= 0.0 && b.size < 0.18);
                     assertTrue(b.age >= 0.0 && b.age <= 1.0);
-                    assertTrue(b.ring >= 0.0 && b.ring < 0.55);
+                    assertTrue(b.ring >= 0.0 && b.ring < 0.60);
                     assertTrue(b.ringAlpha >= 0.0 && b.ringAlpha <= 1.0);
                     assertTrue(Math.hypot(b.x, b.z) <= 0.81);
                     if (b.ringAlpha > 0.05) {
@@ -92,7 +92,7 @@ public class KisselLookTest {
                             assertTrue("appears with size " + b.size, b.size < 0.005);
                         }
                     } else if (Math.abs(b.x - px) < 0.2) { // не новый круг жизни
-                        assertTrue("size jump " + Math.abs(b.size - ps), Math.abs(b.size - ps) < 0.02);
+                        assertTrue("size jump " + Math.abs(b.size - ps), Math.abs(b.size - ps) < 0.03);
                         if (pr > 0.0 && b.ring > 0.0) { // кольцо появляется невидимым (прозрачность 0), его радиус при этом задаётся сразу
                             assertTrue("ring jump " + Math.abs(b.ring - pr), Math.abs(b.ring - pr) < 0.03);
                         } else {
@@ -132,7 +132,7 @@ public class KisselLookTest {
         }
         double share = visible / (double) total;
         assertTrue("share " + share, share > 0.3 && share < 0.7);
-        assertTrue("blisters are centimetres, not decimetres: " + maxSize, maxSize < 0.15);
+        assertTrue("blisters are centimetres, not decimetres: " + maxSize, maxSize < 0.18);
     }
 
     @Test
