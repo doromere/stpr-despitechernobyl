@@ -22,9 +22,10 @@ public class PacketAnomalyTrigger implements IMessage {
     public static final int ELECTRA_DISCHARGE = 4;
     public static final int FRY_CHARGE = 5;
     public static final int FRY_ERUPT = 6;
-    /** Карусель начала крутить (первое число: сколько тиков будет крутить) и швырнула всех наружу (вспышка). */
-    public static final int WHIRL_SPIN = 7;
+    /** Карусель начала затягивать (числа: тики затягивания и тики кручения), швырнула всех наружу (вспышка), все успели убежать (мягкий шар). */
+    public static final int WHIRL_PULL = 7;
     public static final int WHIRL_THROW = 8;
+    public static final int WHIRL_REST = 9;
 
     private long pos;
     private int radius;

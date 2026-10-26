@@ -115,4 +115,34 @@ public class WhirlRulesTest {
         assertEquals(0.0, WhirlRules.throwDamage(0.0), 0.0);
         assertEquals(1, WhirlRules.spinPulses(0));
     }
+
+    private static double drift(double progress, double dist) {
+        double[] a = WhirlRules.pullAcceleration(dist, 0.0, WhirlRules.pullRadius(2.0), progress, 1.0);
+        return Math.hypot(a[0], a[1]) / (1.0 - 0.546); // установившийся снос на земле
+    }
+
+    @Test
+    public void pullStartsGentleAndGrowsUntilYouCannotWalkAwayAndThenCannotRun() {
+        assertTrue("start " + drift(0.1, 1.0), drift(0.1, 1.0) < 0.06); // едва заметно
+        assertTrue("walkable at 40%: " + drift(0.4, 1.0), drift(0.4, 1.0) < 0.216);
+        assertTrue("walking fails at 80%: " + drift(0.8, 1.0), drift(0.8, 1.0) > 0.216);
+        assertTrue("running fails at the end: " + drift(1.0, 1.0), drift(1.0, 1.0) > 0.28);
+        double prev = 0.0;
+        for (double p = 0.0; p <= 1.0; p += 0.05) {
+            double d = drift(p, 1.0);
+            assertTrue(d >= prev - 1e-12);
+            prev = d;
+        }
+    }
+
+    @Test
+    public void pullPointsToTheCenterAndStopsOutsideTheRadius() {
+        double[] a = WhirlRules.pullAcceleration(1.5, 0.0, 3.5, 1.0, 1.0);
+        assertTrue(a[0] < 0.0); // к центру
+        assertTrue(a[1] > 0.0); // с закруткой
+        double[] out = WhirlRules.pullAcceleration(4.0, 0.0, 3.5, 1.0, 1.0);
+        assertEquals(0.0, out[0], 0.0);
+        assertEquals(0.0, out[1], 0.0);
+        assertEquals(3.5, WhirlRules.pullRadius(2.0), 1e-9);
+    }
 }

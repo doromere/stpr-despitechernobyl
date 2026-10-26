@@ -20,7 +20,7 @@ public final class WhirlLook {
     /** Сколько секунд длится вспышка. */
     public static final double FLASH_SECONDS = 1.6;
     /** Сколько обломков вылетает при броске. */
-    public static final int SPECKS = 44;
+    public static final int SPECKS = 30;
     /** Сколько секунд обломки видны. */
     public static final double SPECK_SECONDS = 1.7;
 
@@ -69,7 +69,7 @@ public final class WhirlLook {
             return lerp(0.9, idle, smooth(t / 0.6));
         }
         if (s >= 0.0) {
-            return lerp(idle, 0.9, smooth(s / 2.5));
+            return lerp(idle, 0.9, smooth(s / 3.5));
         }
         return idle;
     }
@@ -102,6 +102,19 @@ public final class WhirlLook {
         return smooth(t / 0.25) * (1.0 - smooth((t - 0.25) / 0.85));
     }
 
+    /** Как часто в покое появляется мягкий шар, секунд. */
+    public static final double IDLE_BALL_PERIOD = 8.0;
+
+    /**
+     * Мягкий шар в покое: раз в {@link #IDLE_BALL_PERIOD} секунд проигрывается та же сфера, что и после срабатывания (но меньше и бледнее).
+     * Возвращает «время шара» в секундах (как {@code t} после броска) или -1, если сейчас шара нет. У каждой аномалии своя фаза по {@code seed}.
+     */
+    public static double idleBall(double time, long seed) {
+        double phase = AnomalyNoise.rand(seed, 0, 511) * IDLE_BALL_PERIOD;
+        double u = ((time + phase) % IDLE_BALL_PERIOD + IDLE_BALL_PERIOD) % IDLE_BALL_PERIOD;
+        return u < FLASH_SECONDS ? u : -1.0;
+    }
+
     /** Тёмный обломок: положение в блоках от центра основания, размер и непрозрачность. */
     public static final class Speck {
         public double x;
@@ -127,7 +140,7 @@ public final class WhirlLook {
         out.x = Math.cos(ang) * reach;
         out.z = Math.sin(ang) * reach;
         out.y = Math.max(0.03, 0.4 + vy * tau - 7.0 * tau * tau);
-        out.size = 0.03 + 0.03 * AnomalyNoise.rand(seed, i, 505);
+        out.size = 0.02 + 0.02 * AnomalyNoise.rand(seed, i, 505);
         out.alpha = 1.0 - smooth((t - 1.0) / 0.7);
         return true;
     }

@@ -64,10 +64,13 @@ public final class WhirlDome {
     private static final class Throw {
         final BlockPos pos;
         final long start;
+        /** Мягкий отход (все успели убежать): только небольшой бледный шар, без обломков и света. */
+        final boolean soft;
 
-        Throw(BlockPos pos) {
+        Throw(BlockPos pos, boolean soft) {
             this.pos = pos;
             this.start = AnomalyClock.nanoTime();
+            this.soft = soft;
         }
     }
 
@@ -89,6 +92,11 @@ public final class WhirlDome {
         double dome;
         double rim;
         long seed;
+        boolean soft;
+        /** Время шара (как секунды после броска): настоящий бросок, мягкий отход или шар в покое; -1, если шара нет. */
+        double ball = -1.0;
+        double scale = 1.0;
+        double bright = 1.0;
     }
 
     private static final List<Spin> SPINS = new ArrayList<>();
@@ -105,7 +113,7 @@ public final class WhirlDome {
 
     // ---------- состояние для других классов
 
-    /** Карусель в {@code pos} проснулась: {@code warnSeconds} секунд предупреждения, потом {@code spinSeconds} секунд кручения (вызывается с клиентского потока). */
+    /** Карусель в {@code pos} начала затягивать на {@code warnSeconds} секунд, потом (если кто-то остался) {@code spinSeconds} секунд кручения (вызывается с клиентского потока). */
     static void spin(BlockPos pos, double spinSeconds, double warnSeconds) {
         clear(pos);
         SPINS.add(new Spin(pos.toImmutable(), spinSeconds + warnSeconds));
@@ -114,7 +122,13 @@ public final class WhirlDome {
     /** Карусель в {@code pos} швырнула всех: вспышка и обломки. */
     static void thrown(BlockPos pos) {
         clear(pos);
-        THROWS.add(new Throw(pos.toImmutable()));
+        THROWS.add(new Throw(pos.toImmutable(), false));
+    }
+
+    /** Все успели убежать: карусель успокаивается, шар мягкий и маленький. */
+    static void rest(BlockPos pos) {
+        clear(pos);
+        THROWS.add(new Throw(pos.toImmutable(), true));
     }
 
     private static void clear(BlockPos pos) {
@@ -248,7 +262,7 @@ public final class WhirlDome {
             }
             Fx f = computeFx(a, time);
             list.add(f);
-            double weight = f.prox * WhirlLook.flashLight(f.t);
+            double weight = f.soft ? 0.0 : f.prox * WhirlLook.flashLight(f.t);
             if (weight > 0.02 && weight > litWeight) {
                 lit = f;
                 litWeight = weight;
@@ -317,6 +331,12 @@ public final class WhirlDome {
         f.dome = WhirlLook.dome(f.s, f.t, time);
         f.rim = WhirlLook.rim(f.s, f.t, time);
         f.seed = pos.toLong() * 0x9E3779B97F4A7C15L;
+        Throw th = findThrow(pos);
+        f.soft = th != null && th.soft;
+        f.ball = f.t >= 0.0 ? f.t : (f.s < 0.0 ? WhirlLook.idleBall(time, f.seed) : -1.0);
+        boolean full = f.t >= 0.0 && !f.soft;
+        f.scale = full ? 1.0 : 0.5; // в покое и при мягком отходе шар вдвое меньше и бледнее
+        f.bright = full ? 1.0 : 0.45;
         return f;
     }
 
@@ -354,9 +374,9 @@ public final class WhirlDome {
             double blink = 0.8 + 0.2 * Math.sin(f.time * 3.1 + f.seed % 7);
             sprite(f.cx, f.cy + 0.35, f.cz, 0.2 * (0.7 + 0.5 * f.dome), 0.35 * f.dome * blink, 0.95F, 0.96F, 1.0F);
         }
-        double fa = WhirlLook.flashAlpha(f.t);
+        double fa = WhirlLook.flashAlpha(f.ball) * f.bright;
         if (fa > 0.01) {
-            double half = WhirlLook.flashRadius(f.t) * (f.domeRadius * 0.7 + 0.3);
+            double half = WhirlLook.flashRadius(f.ball) * f.scale * (f.domeRadius * 0.7 + 0.3);
             useTexture(TEX_GLOW);
             additiveBlend();
             sprite(f.cx, f.cy + half * 0.6, f.cz, half * 2.0, 0.15 * fa, 0.9F, 0.92F, 0.95F); // широкое мягкое серое сияние вокруг шара
@@ -365,7 +385,7 @@ public final class WhirlDome {
             float a = (float) fa;
             quad(f.cx, f.cy + half * 0.6, f.cz, half, a, a, a, a); // шар лицом к игроку, поднят над землёй: не обрезается ею
         }
-        if (f.t >= 0.0 && f.t < WhirlLook.SPECK_SECONDS) {
+        if (f.t >= 0.0 && !f.soft && f.t < WhirlLook.SPECK_SECONDS) {
             GlStateManager.disableTexture2D();
             normalBlend();
             drawSpecks(f);

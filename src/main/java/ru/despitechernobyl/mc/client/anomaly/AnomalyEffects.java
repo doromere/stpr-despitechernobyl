@@ -86,8 +86,11 @@ public final class AnomalyEffects {
                     CHARGING.remove(pos);
                     FryFlames.erupt(pos, a > 0 ? a / 20.0 : FryLook.DEFAULT_FLAME_SECONDS, b > 0 ? b / 20.0 : FryLook.DEFAULT_FADE_SECONDS); // само пламя, искры и угольки рисует FryFlames
                     break;
-                case PacketAnomalyTrigger.WHIRL_SPIN:
-                    WhirlDome.spin(pos, a > 0 ? a / 20.0 : GameplayConfig.anomaly.whirlSpinSeconds, b / 20.0);
+                case PacketAnomalyTrigger.WHIRL_PULL:
+                    WhirlDome.spin(pos, b > 0 ? b / 20.0 : GameplayConfig.anomaly.whirlSpinSeconds, a > 0 ? a / 20.0 : GameplayConfig.anomaly.whirlPullSeconds);
+                    break;
+                case PacketAnomalyTrigger.WHIRL_REST:
+                    WhirlDome.rest(pos);
                     break;
                 case PacketAnomalyTrigger.WHIRL_THROW:
                     WhirlDome.thrown(pos);
@@ -218,12 +221,6 @@ public final class AnomalyEffects {
             int id = LITTER_ID;
             world.spawnParticle(EnumParticleTypes.BLOCK_DUST, cx + Math.cos(ang) * dist, cy + height, cz + Math.sin(ang) * dist,
                     -Math.sin(ang) * tangent, rise, Math.cos(ang) * tangent, id);
-        }
-        if (spinning && RANDOM.nextInt(6) == 0) {
-            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
-            double dist = (0.4 + RANDOM.nextDouble() * 0.6) * radius;
-            world.spawnParticle(EnumParticleTypes.CLOUD, cx + Math.cos(ang) * dist, cy + RANDOM.nextDouble() * 1.5, cz + Math.sin(ang) * dist,
-                    -Math.sin(ang) * omega * dist, 0.02, Math.cos(ang) * omega * dist);
         }
     }
 

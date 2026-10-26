@@ -116,4 +116,32 @@ public class WhirlLookTest {
             assertTrue(seen);
         }
     }
+
+    @Test
+    public void softBallAppearsInIdleOnceInAWhileForAboutASecondAndAHalf() {
+        double window = 0.0;
+        int starts = 0;
+        double prev = WhirlLook.idleBall(0.0, 5L);
+        for (double time = FRAME; time < 80.0; time += FRAME) {
+            double t = WhirlLook.idleBall(time, 5L);
+            if (t >= 0.0) {
+                window += FRAME;
+                assertTrue(t < WhirlLook.FLASH_SECONDS);
+            }
+            if (t >= 0.0 && prev < 0.0) {
+                starts++;
+            }
+            prev = t;
+        }
+        assertEquals(10, starts, 1); // раз в 8 секунд
+        assertEquals(10 * WhirlLook.FLASH_SECONDS, window, 2.0);
+        // у разных аномалий разные фазы
+        boolean differ = false;
+        for (long seed = 0; seed < 20; seed++) {
+            if (Math.abs(WhirlLook.idleBall(3.0, seed) - WhirlLook.idleBall(3.0, seed + 1)) > 0.3) {
+                differ = true;
+            }
+        }
+        assertTrue(differ);
+    }
 }

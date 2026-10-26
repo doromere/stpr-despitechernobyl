@@ -32,9 +32,38 @@ public final class WhirlRules {
         return x * x * (3.0 - 2.0 * x);
     }
 
+    /** Сколько тиков карусель отдыхает, если все успели убежать (без броска). */
+    public static final int REST_TICKS = 60;
+    /** Предел горизонтальной скорости при затягивании (блоков за тик): медленнее бега, чтобы не вышвырнуло. */
+    public static final double MAX_PULL_SPEED = 0.45;
+
+    /** Радиус, в котором карусель затягивает: чуть шире зоны срабатывания, чтобы затягиваемого было видно и за краем. */
+    public static double pullRadius(double zoneRadius) {
+        return zoneRadius * 1.5 + 0.5;
+    }
+
     /** Попадает ли точка со смещением от маркера в зону (цилиндр {@code radius}). */
     public static boolean inZone(double dx, double dy, double dz, double radius) {
         return dx * dx + dz * dz <= radius * radius && dy >= -ZONE_DEPTH && dy <= ZONE_HEIGHT;
+    }
+
+    /**
+     * Прибавка к скорости за тик при затягивании, блоков за тик за тик: к центру с небольшой закруткой. Сначала едва заметная (на земле она
+     * даёт снос около 0.04 блока за тик: легко уйти), потом нарастает с квадратом доли {@code progress} (0..1): к 70% уже трудно выйти шагом,
+     * к 85% не уйти и бегом (трение на земле 0.546 за тик, снос в 2.2 раза больше прибавки; шаг 0.216, бег 0.28). Возвращает {ax, az};
+     * вне радиуса затягивания нули.
+     */
+    public static double[] pullAcceleration(double dx, double dz, double pullRadius, double progress, double strength) {
+        double r = Math.sqrt(dx * dx + dz * dz);
+        if (r > pullRadius || pullRadius <= 0.0) {
+            return new double[] {0.0, 0.0};
+        }
+        double p = clamp01(progress);
+        double near = 0.6 + 0.4 * (1.0 - r / pullRadius);
+        double a = strength * (0.012 + 0.2 * p * p) * near;
+        double ix = r < 1.0e-4 ? 0.0 : -dx / r;
+        double iz = r < 1.0e-4 ? 0.0 : -dz / r;
+        return new double[] {(ix + iz * 0.35) * a, (iz - ix * 0.35) * a}; // закрутка в ту же сторону, что у кручения
     }
 
     /** Угловая скорость кручения, радиан в секунду: раскручивается от 0.8 до 3.2 за первую треть. {@code progress} от 0 до 1. */
