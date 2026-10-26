@@ -30,8 +30,7 @@ import ru.despitechernobyl.mc.config.ModConfig;
  * с тестами), здесь рисование:
  * <ul>
  * <li><b>Образование в покое:</b> почти незаметное: купола-оболочки нет. Видно только, как картинка внутри зоны слегка закручена и размазана
- * (шейдер искажения {@link AnomalyDistortionRenderer} по {@link #swirl}, как гравитационная линза), едва заметное светлое кольцо у земли и
- * маленькая тусклая точка в центре.</li>
+ * (шейдер искажения {@link AnomalyDistortionRenderer} по {@link #swirl}, как гравитационная линза), маленькая тусклая точка в центре (обводок и колец нет).</li>
  * <li><b>Кручение:</b> купол ярче, ободок пульсирует, закрутка сильнее (пыль и листья добавляет {@link AnomalyEffects}).</li>
  * <li><b>Бросок:</b> плавно проявляется серый светящийся шар (мягкий, с закрученными рукавами и тонким кольцом, {@code textures/fx/whirl_flash.png},
  * рисует {@code tools/gen_whirl_textures.py}), повёрнутый к игроку и поднятый над землёй, раздувается и плавно гаснет; разлетаются тёмные
@@ -52,6 +51,7 @@ public final class WhirlDome {
     private static final class Spin {
         final BlockPos pos;
         final long start;
+        /** Сколько секунд всего от срабатывания до броска: «пробуждение» плюс кручение. */
         final double seconds;
 
         Spin(BlockPos pos, double seconds) {
@@ -105,10 +105,10 @@ public final class WhirlDome {
 
     // ---------- состояние для других классов
 
-    /** Карусель в {@code pos} начала крутить на {@code seconds} секунд (вызывается с клиентского потока). */
-    static void spin(BlockPos pos, double seconds) {
+    /** Карусель в {@code pos} проснулась: {@code warnSeconds} секунд предупреждения, потом {@code spinSeconds} секунд кручения (вызывается с клиентского потока). */
+    static void spin(BlockPos pos, double spinSeconds, double warnSeconds) {
         clear(pos);
-        SPINS.add(new Spin(pos.toImmutable(), seconds));
+        SPINS.add(new Spin(pos.toImmutable(), spinSeconds + warnSeconds));
     }
 
     /** Карусель в {@code pos} швырнула всех: вспышка и обломки. */
@@ -347,10 +347,6 @@ public final class WhirlDome {
     }
 
     private static void drawFx(Fx f, double sky) {
-        if (f.dome > 0.01 && f.dist > 0.6) {
-            GlStateManager.disableTexture2D();
-            drawGroundRim(f);
-        }
         // яркая точка в центре и вспышка: спрайты
         if (f.dome > 0.02) {
             useTexture(TEX_GLOW);
@@ -374,37 +370,6 @@ public final class WhirlDome {
             normalBlend();
             drawSpecks(f);
         }
-    }
-
-    /** Яркая тонкая линия у земли по краю купола (в кадре референса это оранжево-жёлтый ободок под бирюзовой дымкой). */
-    private static void drawGroundRim(Fx f) {
-        additiveBlend();
-        double rd = f.domeRadius;
-        double inner = rd - 0.07;
-        double outer = rd + 0.05;
-        float a = (float) Math.min(0.3, f.dome * f.rim * 0.12); // едва заметное кольцо у земли
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-        int steps = 48;
-        for (int j = 0; j < steps; j++) {
-            double a0 = Math.PI * 2.0 * j / steps;
-            double a1 = Math.PI * 2.0 * (j + 1) / steps;
-            double w0 = 1.0 + 0.025 * Math.sin(a0 * 5.0 + f.time * 1.1);
-            double w1 = 1.0 + 0.025 * Math.sin(a1 * 5.0 + f.time * 1.1);
-            // две полосы: от внутреннего края (прозрачно) к середине (ярко) и от середины к внешнему краю
-            ringBand(buf, f, a0, a1, inner * w0, inner * w1, rd * w0, rd * w1, 0.0F, a);
-            ringBand(buf, f, a0, a1, rd * w0, rd * w1, outer * w0, outer * w1, a, 0.0F);
-        }
-        tess.draw();
-    }
-
-    private static void ringBand(BufferBuilder buf, Fx f, double a0, double a1, double r00, double r01, double r10, double r11, float alphaIn, float alphaOut) {
-        double y = f.cy + 0.04;
-        buf.pos(f.cx + Math.cos(a0) * r00, y, f.cz + Math.sin(a0) * r00).color(0.92F, 0.93F, 0.95F, alphaIn).endVertex();
-        buf.pos(f.cx + Math.cos(a1) * r01, y, f.cz + Math.sin(a1) * r01).color(0.92F, 0.93F, 0.95F, alphaIn).endVertex();
-        buf.pos(f.cx + Math.cos(a1) * r11, y, f.cz + Math.sin(a1) * r11).color(0.92F, 0.93F, 0.95F, alphaOut).endVertex();
-        buf.pos(f.cx + Math.cos(a0) * r10, y, f.cz + Math.sin(a0) * r10).color(0.92F, 0.93F, 0.95F, alphaOut).endVertex();
     }
 
     /** Тёмные обломки при броске: маленькие квадраты лицом к камере (траектории считает {@link WhirlLook#speck}). */

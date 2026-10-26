@@ -87,7 +87,7 @@ public final class AnomalyEffects {
                     FryFlames.erupt(pos, a > 0 ? a / 20.0 : FryLook.DEFAULT_FLAME_SECONDS, b > 0 ? b / 20.0 : FryLook.DEFAULT_FADE_SECONDS); // само пламя, искры и угольки рисует FryFlames
                     break;
                 case PacketAnomalyTrigger.WHIRL_SPIN:
-                    WhirlDome.spin(pos, a > 0 ? a / 20.0 : GameplayConfig.anomaly.whirlSpinSeconds);
+                    WhirlDome.spin(pos, a > 0 ? a / 20.0 : GameplayConfig.anomaly.whirlSpinSeconds, b / 20.0);
                     break;
                 case PacketAnomalyTrigger.WHIRL_THROW:
                     WhirlDome.thrown(pos);

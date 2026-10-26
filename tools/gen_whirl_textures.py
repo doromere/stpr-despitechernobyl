@@ -52,7 +52,7 @@ def fbm(x, y, seed):
 
 
 def flash(size=SIZE):
-    """Серая «гравитационная» сфера: мягкий светящийся шар с закрученными рукавами, тонким светлым кольцом и яркой сердцевиной, без резкого края."""
+    """Серая «гравитационная» сфера: мягкий светящийся шар с закрученными рукавами и яркой сердцевиной, без обводки и резкого края."""
     xs = (np.arange(size) + 0.5 - size / 2.0) / (size / 2.0)
     X, Y = np.meshgrid(xs, xs)
     r = np.sqrt(X * X + Y * Y)
@@ -64,13 +64,11 @@ def flash(size=SIZE):
     arms = 0.5 + 0.5 * np.sin(3.0 * twist)
     fine = fbm(X * 7.0 + 20.0, Y * 7.0 + 20.0, 13)                                      # мелкая зернистость внутри
     core = np.exp(-(rr / 0.30) ** 2)
-    ring = np.exp(-((rr - 0.80) / 0.045) ** 2)                                          # тонкое светлое кольцо у края
-    ring *= 0.55 + 0.45 * fbm(X * 5.0 + 40.0, Y * 5.0 + 40.0, 17)
-    inten = 0.50 * body * (0.40 + 0.50 * arms + 0.25 * fine) + 1.1 * core + 0.55 * ring
+    inten = 0.55 * body * (0.40 + 0.50 * arms + 0.25 * fine) + 1.1 * core
     lum = 1.0 - np.exp(-1.7 * inten)
     tint = np.array([0.93, 0.95, 1.0])
     rgb = lum[..., None] * tint
-    alpha = np.clip(0.80 * body * (0.6 + 0.4 * arms) + 0.9 * core + 0.4 * ring, 0.0, 1.0)
+    alpha = np.clip(0.80 * body * (0.6 + 0.4 * arms) + 0.9 * core, 0.0, 1.0)
     window = 1.0 - smoothstep(0.90, 1.0, r)
     rgb = np.clip(rgb * window[..., None], 0.0, 1.0)
     alpha = alpha * window

@@ -137,6 +137,10 @@ public class GameplayConfig {
         @Config.RangeInt(min = 1, max = 5)
         public int fryLevel = 3;
 
+        @Config.Comment("«Карусель»: сколько секунд она «просыпается» после срабатывания (картинка закручивается, летит пыль), прежде чем схватить: за это время можно выбежать из зоны. Схватит только тех, кто останется в зоне в конце этого времени.")
+        @Config.RangeDouble(min = 0.0, max = 10.0)
+        public double whirlWarnSeconds = 1.5;
+
         @Config.Comment("«Карусель»: сколько секунд она поднимает и крутит всех в зоне, прежде чем швырнуть наружу.")
         @Config.RangeDouble(min = 1.0, max = 30.0)
         public double whirlSpinSeconds = 5.5;

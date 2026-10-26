@@ -83,13 +83,17 @@ public class WhirlLookTest {
             double a = WhirlLook.flashAlpha(t);
             double r = WhirlLook.flashRadius(t);
             assertTrue("alpha jump at " + t, Math.abs(a - prevA) < 0.09);
-            assertTrue(r >= prevR - 1e-12 && r - prevR < 0.04 && r <= 1.12 + 1e-9);
+            assertTrue("radius jump at " + t, Math.abs(r - prevR) < 0.07 && r <= 1.0 + 1e-9);
             double l = WhirlLook.flashLight(t);
             assertTrue(l >= 0.0 && l <= 1.0);
             prevA = a;
             prevR = r;
         }
         assertEquals(0.0, WhirlLook.flashLight(1.1), 0.0);
+        // сфера дышит: расширилась, сузилась, снова расширилась
+        assertTrue(WhirlLook.flashRadius(0.525) > 0.97);
+        assertTrue(WhirlLook.flashRadius(1.05) < 0.5);
+        assertTrue(WhirlLook.flashRadius(1.5) > 0.85);
     }
 
     @Test

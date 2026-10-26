@@ -1,7 +1,10 @@
 package ru.despitechernobyl.mc.anomaly;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
@@ -17,8 +20,9 @@ import ru.despitechernobyl.mc.network.ModNetwork;
 import ru.despitechernobyl.mc.network.PacketAnomalyTrigger;
 
 /**
- * Маркер аномалии «Карусель» (по мотивам S.T.A.L.K.E.R.). Ждёт, пока в зону войдёт живое существо или брошенный болт; потом несколько
- * секунд (по умолчанию 5.5) поднимает всех в зоне над землёй и раскручивает по кругу, понемногу нанося урон, а в конце швыряет наружу
+ * Маркер аномалии «Карусель» (по мотивам S.T.A.L.K.E.R.). Ждёт, пока в зону войдёт живое существо или брошенный болт; потом полторы секунды
+ * «просыпается» (никого не трогает: можно убежать), хватает тех, кто остался в зоне, и несколько секунд (по умолчанию 5.5) держит их над
+ * землёй и раскручивает по кругу, понемногу нанося урон, а в конце швыряет наружу
  * с большим ударом и вспышкой. Урон большой, но не смертельный (по умолчанию 12 из 20 тому, кого крутило всё время). Обычная броня не
  * спасает. Дальше перезарядка. Правила и числа: {@link WhirlRules}; цикл тот же, что у воронки ({@link VortexCycle}: кручение это «зарядка»,
  * бросок это «разряд»); настройки: раздел anomaly в gameplay.cfg. Расчёт идёт на сервере каждый тик.
@@ -30,7 +34,10 @@ public class TileEntityWhirl extends TileEntityAnomaly {
 
     private final VortexCycle cycle = new VortexCycle();
     private int spinTicks = 1;
+    private int warnTicks;
     private int elapsed;
+    /** Кого схватила карусель (те, кто остался в зоне, когда кончилось время «пробуждения»): только их она крутит и швыряет. */
+    private final Set<UUID> captured = new HashSet<>();
 
     @Override
     public Kind getKind() {
@@ -50,23 +57,33 @@ public class TileEntityWhirl extends TileEntityAnomaly {
                 return;
             }
             spinTicks = VortexRules.ticks(GameplayConfig.anomaly.whirlSpinSeconds);
+            warnTicks = (int) Math.round(GameplayConfig.anomaly.whirlWarnSeconds * 20.0);
             elapsed = 0;
-            cycle.trigger(spinTicks, VortexRules.ticks(GameplayConfig.anomaly.whirlCooldownSeconds));
-            sendEvent(PacketAnomalyTrigger.WHIRL_SPIN, cx, cy, cz, spinTicks);
+            captured.clear();
+            // «пробуждение» и кручение это одна фаза цикла: первые warnTicks тиков карусель только показывает, что проснулась
+            cycle.trigger(warnTicks + spinTicks, VortexRules.ticks(GameplayConfig.anomaly.whirlCooldownSeconds));
+            sendEvent(PacketAnomalyTrigger.WHIRL_SPIN, cx, cy, cz, spinTicks, warnTicks);
             return;
         }
         if (cycle.isCharging()) {
-            spin(cx, cy, cz, cycle.progress(), elapsed);
+            if (elapsed == warnTicks) {
+                for (Entity entity : entitiesInZone(cx, cy, cz)) {
+                    captured.add(entity.getUniqueID()); // схвачены те, кто не убежал
+                }
+            }
+            if (elapsed >= warnTicks) {
+                spin(cx, cy, cz, (elapsed - warnTicks) / (double) spinTicks, elapsed - warnTicks);
+            }
             elapsed++;
         }
         if (cycle.tick(1) == VortexCycle.Event.DISCHARGE) {
             throwAll(cx, cy, cz);
-            sendEvent(PacketAnomalyTrigger.WHIRL_THROW, cx, cy, cz, 0);
+            sendEvent(PacketAnomalyTrigger.WHIRL_THROW, cx, cy, cz, 0, 0);
         }
     }
 
-    private void sendEvent(int event, double cx, double cy, double cz, int a) {
-        ModNetwork.CHANNEL.sendToAllAround(new PacketAnomalyTrigger(pos, radius, event, a, 0),
+    private void sendEvent(int event, double cx, double cy, double cz, int a, int b) {
+        ModNetwork.CHANNEL.sendToAllAround(new PacketAnomalyTrigger(pos, radius, event, a, b),
                 new NetworkRegistry.TargetPoint(world.provider.getDimension(), cx, cy, cz, 96.0));
     }
 
@@ -101,6 +118,9 @@ public class TileEntityWhirl extends TileEntityAnomaly {
         boolean pulse = tick % WhirlRules.SPIN_PULSE_TICKS == 0;
         float pulseDamage = (float) WhirlRules.spinPulseDamage(GameplayConfig.anomaly.whirlDamage, WhirlRules.spinPulses(spinTicks));
         for (Entity entity : entitiesInZone(cx, cy, cz)) {
+            if (!captured.contains(entity.getUniqueID())) {
+                continue; // пришёл уже после «пробуждения»: не схвачен
+            }
             double dx = entity.posX - cx;
             double dz = entity.posZ - cz;
             double[] v = WhirlRules.spinVelocity(dx, dz, radius, progress);
@@ -116,10 +136,13 @@ public class TileEntityWhirl extends TileEntityAnomaly {
         }
     }
 
-    /** Бросок: всех в зоне швыряет наружу с ударом; болты в зоне исчезают во вспышке. */
+    /** Бросок: всех схваченных швыряет наружу с ударом; их болты исчезают во вспышке. */
     private void throwAll(double cx, double cy, double cz) {
         float damage = (float) WhirlRules.throwDamage(GameplayConfig.anomaly.whirlDamage);
         for (Entity entity : entitiesInZone(cx, cy, cz)) {
+            if (!captured.contains(entity.getUniqueID())) {
+                continue;
+            }
             if (entity instanceof EntityBolt) {
                 entity.setDead();
                 continue;
