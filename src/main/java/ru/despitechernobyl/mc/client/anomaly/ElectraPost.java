@@ -1,0 +1,137 @@
+package ru.despitechernobyl.mc.client.anomaly;
+
+import java.nio.ByteBuffer;
+import net.minecraft.client.renderer.BufferBuilder;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL20;
+
+/**
+ * Проходы «света» Электры поверх кадра мира: копируем цвет (и глубину) кадра в текстуры и перерисовываем кадр через {@link ElectraShader}.
+ * Сначала проход света и затемнения (до молний, чтобы молнии не темнели), потом проход свечения (после молний, чтобы они засияли).
+ */
+@SideOnly(Side.CLIENT)
+final class ElectraPost {
+
+    /** Параметры одного прохода. Не нужные для режима поля игнорируются. */
+    static final class Params {
+        int mode;
+        double centerU;
+        double centerV;
+        double[] centerEye = new double[3];
+        double[] proj = new double[4];
+        double lightRadius;
+        double light;
+        double dark;
+        double bloom;
+        double bloomPx;
+        double regionPx;
+    }
+
+    private static int sceneTexture = -1;
+    private static int depthTexture = -1;
+    private static int texW;
+    private static int texH;
+
+    private ElectraPost() {
+    }
+
+    /** Копирует цвет кадра (и глубину, если {@code withDepth}) в текстуры. */
+    static void capture(int w, int h, boolean withDepth) {
+        if (sceneTexture < 0) {
+            sceneTexture = GlStateManager.generateTexture();
+            depthTexture = GlStateManager.generateTexture();
+            texW = 0;
+        }
+        if (texW != w || texH != h) {
+            GlStateManager.bindTexture(sceneTexture);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+            setupTexture(GL11.GL_LINEAR);
+            GlStateManager.bindTexture(depthTexture);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_DEPTH_COMPONENT, w, h, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
+            setupTexture(GL11.GL_NEAREST);
+            texW = w;
+            texH = h;
+        }
+        GlStateManager.bindTexture(sceneTexture);
+        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+        if (withDepth) {
+            GlStateManager.bindTexture(depthTexture);
+            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+        }
+    }
+
+    /** Цвет читаем с плавной фильтрацией (для свечения), глубину без неё (нужны точные числа). */
+    private static void setupTexture(int filter) {
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, filter);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+    }
+
+    /** Один проход шейдера поверх всего кадра: результат заменяет кадр (в режиме 0) или добавляет свечение (в режиме 1). */
+    static void run(int w, int h, Params p) {
+        GlStateManager.disableDepth();
+        GlStateManager.depthMask(false);
+        GlStateManager.disableCull();
+        GlStateManager.disableBlend();
+        GlStateManager.disableLighting();
+        GlStateManager.disableAlpha();
+        GlStateManager.disableFog();
+        GlStateManager.matrixMode(5889);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        GlStateManager.ortho(0.0, w, 0.0, h, -1.0, 1.0);
+        GlStateManager.matrixMode(5888);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+
+        GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
+        GlStateManager.enableTexture2D();
+        GlStateManager.bindTexture(sceneTexture);
+        GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
+        GlStateManager.bindTexture(depthTexture);
+        GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
+
+        GL20.glUseProgram(ElectraShader.program());
+        GL20.glUniform2f(ElectraShader.uScreen, w, h);
+        GL20.glUniform1i(ElectraShader.uScene, 0);
+        GL20.glUniform1i(ElectraShader.uDepth, 2);
+        GL20.glUniform1f(ElectraShader.uMode, p.mode);
+        GL20.glUniform2f(ElectraShader.uCenter, (float) p.centerU, (float) p.centerV);
+        GL20.glUniform3f(ElectraShader.uCenterEye, (float) p.centerEye[0], (float) p.centerEye[1], (float) p.centerEye[2]);
+        GL20.glUniform4f(ElectraShader.uProj, (float) p.proj[0], (float) p.proj[1], (float) p.proj[2], (float) p.proj[3]);
+        GL20.glUniform1f(ElectraShader.uLightR, (float) p.lightRadius);
+        GL20.glUniform1f(ElectraShader.uLight, (float) p.light);
+        GL20.glUniform1f(ElectraShader.uDark, (float) p.dark);
+        GL20.glUniform1f(ElectraShader.uBloom, (float) p.bloom);
+        GL20.glUniform1f(ElectraShader.uBloomPx, (float) p.bloomPx);
+        GL20.glUniform1f(ElectraShader.uRegionPx, (float) p.regionPx);
+
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
+        buf.pos(0.0, 0.0, 0.0).endVertex();
+        buf.pos(w, 0.0, 0.0).endVertex();
+        buf.pos(w, h, 0.0).endVertex();
+        buf.pos(0.0, h, 0.0).endVertex();
+        tess.draw();
+        GL20.glUseProgram(0);
+
+        GlStateManager.matrixMode(5889);
+        GlStateManager.popMatrix();
+        GlStateManager.matrixMode(5888);
+        GlStateManager.popMatrix();
+        GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
+        GlStateManager.enableAlpha();
+        GlStateManager.enableCull();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+}

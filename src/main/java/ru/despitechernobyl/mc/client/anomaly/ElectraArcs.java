@@ -1,94 +1,118 @@
 package ru.despitechernobyl.mc.client.anomaly;
 
+import java.nio.FloatBuffer;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import ru.despitechernobyl.Reference;
-import ru.despitechernobyl.core.anomaly.ElectraRules;
+import ru.despitechernobyl.core.anomaly.ElectraBolts;
+import ru.despitechernobyl.core.anomaly.ElectraLook;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
+import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
- * Молнии аномалии «Электра», по видео-референсу автора («Электра idle/blast»).
+ * Вид аномалии «Электра» по видео-референсу автора (ночная сцена): всё освещено только самой аномалией.
  * <ul>
- * <li><b>Покой:</b> по земле ползёт тонкая ветвистая сеть белых трещин (растёт от центра и плавно гаснет, две сети внахлёст, чтобы
- * всегда что-то было), в центре дёргается короткая дуга с мягким свечением, изредка вспыхивает местный разряд (шар света и больше трещин).</li>
- * <li><b>Зарядка:</b> то же самое, но чаще, ярче и гуще (плавно нарастает за секунду).</li>
- * <li><b>Разряд:</b> за доли секунды вырастает густое дерево ветвящихся молний (сверху вниз, в стороны и по земле), земля вспыхивает белым,
- * весь кадр заливает бледно-лавандовая засветка (сильнее, чем ближе игрок); за ~1.5 с всё плавно затухает до тонкой сетки у земли.
- * Структура молний обновляется ~14 раз в секунду (потрескивание), яркость и рост идут по плавным кривым.</li>
+ * <li><b>Клубок молний</b> при разряде: из ядра на высоте около метра во все стороны расходятся десятки тонких ветвистых нитей (форму строит
+ * {@link ElectraBolts}), рисунок и яркость меняются рывком 30 раз в секунду, как кадры видео ({@link ElectraLook}). Нити целятся в живых
+ * существ рядом. За клубком остаются одна-три длинные молнии, они упираются в первый же блок.</li>
+ * <li><b>Ядро:</b> ослепительная точка с мягким голубым сиянием (при зарядке разгорается).</li>
+ * <li><b>Свет и затемнение</b> ({@link ElectraShader}, режим 0): мир темнеет, а поверхности вокруг ядра освещаются голубым светом с рваным мерцанием.
+ * <b>Свечение</b> (режим 1): тонкие молнии получают сияние. Всё отключается вместе с шейдерами аномалий ({@code ui.anomalyDistortion}).</li>
+ * <li><b>Покой:</b> почти тихо, у земли изредка вспыхивают крошечные искорки.</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 @SideOnly(Side.CLIENT)
 public final class ElectraArcs {
 
-    /** Длительность разряда, секунд (дальше только тонкая сетка и затухание засветки). */
-    private static final double BURST_SECONDS = 1.6;
     private static final double DRAW_DISTANCE = 72.0;
-    /** Период обновления формы молний, секунд (как покадровая анимация видео). */
-    private static final double SLOT = 1.0 / 14.0;
-    /** Жизнь одной сети трещин в покое, секунд. */
-    private static final double WEB_LIFE = 1.2;
-    /** Как часто в покое случается местный разряд, секунд. */
-    private static final double LOCAL_PERIOD = 4.6;
+    /** Высота ядра над землёй (у больших зон чуть выше). */
+    private static final double CORE_HEIGHT = 1.0;
 
-    /** Одна ломаная молнии: точки, уровень ветвления (0 ствол, 1.. ветки), задержка начала роста (0..1) и лежит ли она на земле. */
-    private static final class Poly {
-        final double[][] pts;
-        final int depth;
-        final double delay;
-        final boolean flat;
+    /** Толщина нити в пикселях (полуширина) при высоте экрана 1080; на другом экране масштабируется. */
+    private static final double HALF_PX = 1.25;
 
-        Poly(double[][] pts, int depth, double delay, boolean flat) {
-            this.pts = pts;
-            this.depth = depth;
-            this.delay = delay;
-            this.flat = flat;
-        }
-    }
+    // профиль мягкого свечения: радиус (в долях) и яркость на нём
+    private static final double[] RING_R = {0.0, 0.10, 0.22, 0.38, 0.58, 0.80, 1.0};
+    private static final double[] RING_A = {1.0, 0.80, 0.52, 0.28, 0.12, 0.035, 0.0};
 
     private static final class Burst {
         final BlockPos pos;
-        final int radius;
         final long start;
         final long seed;
-        long slot = -1;
-        List<Poly> tree = new ArrayList<>();
 
-        Burst(BlockPos pos, int radius) {
+        Burst(BlockPos pos) {
             this.pos = pos;
-            this.radius = radius;
             this.start = System.nanoTime();
-            this.seed = this.start ^ (pos.toLong() * 31L);
+            this.seed = start ^ (pos.toLong() * 31L);
         }
     }
 
-    private static final class Web {
-        long index = Long.MIN_VALUE;
-        List<Poly> polys = new ArrayList<>();
+    /** То, что рисуем для одной аномалии в этом кадре. */
+    private static final class Fx {
+        TileEntityAnomaly tile;
+        double cx;
+        double cy;
+        double cz;
+        double coreY;
+        double reach;
+        double dist;
+        double prox;
+        double charge;
+        double blastT = -1.0;
+        long seed;
+        long slot;
+        double flick;
+        double light;
+        double dark;
+        double coreAmt;
+        double activity;
+        double weight;
+    }
+
+    /** Нити, посчитанные для кадра анимации {@code slot} (пересчитываются, когда кадр сменился). */
+    private static final class Cache {
+        long ballSlot = Long.MIN_VALUE;
+        List<ElectraBolts.Bolt> ball = Collections.emptyList();
+        long longSlot = Long.MIN_VALUE;
+        List<ElectraBolts.Bolt> longs = Collections.emptyList();
+        long sparkSlot = Long.MIN_VALUE;
+        List<ElectraBolts.Bolt> sparks = Collections.emptyList();
+        long targetSlot = Long.MIN_VALUE;
+        double[][] targets = new double[0][];
     }
 
     private static final List<Burst> BURSTS = new ArrayList<>();
-    private static final Map<Long, Web> WEBS = new HashMap<>();
-    private static final Map<Long, List<Poly>> BOLTS = new HashMap<>();
-    private static final Map<Long, Long> BOLT_SLOTS = new HashMap<>();
+    private static final Map<Long, Cache> CACHES = new HashMap<>();
+    private static final FloatBuffer MODELVIEW = BufferUtils.createFloatBuffer(16);
+    private static final FloatBuffer PROJECTION = BufferUtils.createFloatBuffer(16);
+
+    // камера этого кадра
     private static double camX;
     private static double camY;
     private static double camZ;
@@ -97,202 +121,42 @@ public final class ElectraArcs {
     private static double upX;
     private static double upY;
     private static double upZ;
+    /** Размер пикселя в блоках на единицу расстояния: 2 / (pr[5] × высота экрана). */
+    private static double pixelScale;
+    private static double halfPx;
 
     private ElectraArcs() {
     }
 
-    /** Электра в {@code pos} ударила: запускаем разряд (вызывается с клиентского потока). */
+    /** Электра в {@code pos} ударила: запускаем клубок (вызывается с клиентского потока). */
     static void discharge(BlockPos pos, int radius) {
-        BURSTS.add(new Burst(pos.toImmutable(), radius));
+        for (int i = BURSTS.size() - 1; i >= 0; i--) {
+            if (BURSTS.get(i).pos.equals(pos)) {
+                BURSTS.remove(i);
+            }
+        }
+        BURSTS.add(new Burst(pos.toImmutable()));
     }
 
-    // ---------- плавные кривые
+    private static Burst burstAt(BlockPos pos) {
+        for (Burst b : BURSTS) {
+            if (b.pos.equals(pos)) {
+                return b;
+            }
+        }
+        return null;
+    }
 
     private static double clamp01(double x) {
         return x < 0.0 ? 0.0 : x > 1.0 ? 1.0 : x;
     }
 
-    private static double smooth(double x) {
-        x = clamp01(x);
-        return x * x * (3.0 - 2.0 * x);
+    /** Чем ближе игрок к аномалии, тем сильнее затемнение и свет (внутри зоны полное, дальше убывает). */
+    private static double proximity(double dist, int radius) {
+        return clamp01(1.0 - Math.max(0.0, dist - radius) / (radius * 5.0 + 12.0));
     }
 
-    /** Плавный «случайный» сигнал 0..1 (сумма синусов). */
-    private static double noise(double x) {
-        return 0.5 + 0.28 * Math.sin(x * 2.1) + 0.22 * Math.sin(x * 3.7 + 1.3);
-    }
-
-    /** Яркость разряда по времени: быстрый подъём, короткая полка, плавное затухание. */
-    private static double blastEnvelope(double t) {
-        if (t < 0.0) {
-            return 0.0;
-        }
-        double attack = smooth(t / 0.05);
-        double decay = t < 0.12 ? 1.0 : Math.exp(-(t - 0.12) / 0.34);
-        return attack * decay;
-    }
-
-    // ---------- построение молний
-
-    private static void norm(double[] v) {
-        double len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        if (len < 1.0e-9) {
-            v[0] = 0.0;
-            v[1] = 1.0;
-            v[2] = 0.0;
-        } else {
-            v[0] /= len;
-            v[1] /= len;
-            v[2] /= len;
-        }
-    }
-
-    private static double[] randomUnit(Random rng, boolean flat) {
-        double[] v = {rng.nextGaussian(), flat ? 0.0 : rng.nextGaussian(), rng.nextGaussian()};
-        norm(v);
-        return v;
-    }
-
-    /**
-     * Растит ветвистую молнию. Форма ствола строится «смещением середины»: отрезок делится пополам, середина сдвигается вбок на случайную
-     * величину, и так несколько раз с уменьшением сдвига вдвое: получаются и крупные изгибы, и мелкая зубчатость, как у настоящей молнии.
-     * Ветки отходят от случайных точек ствола под углом (с уклоном вниз), короче и тоньше родителя, и начинают расти чуть позже ({@code delay}).
-     *
-     * @param seg грубый шаг в блоках: настоящий шаг в 2.5 раза мельче (чем длиннее молния, тем больше точек, но не больше 65)
-     */
-    private static void grow(List<Poly> out, Random rng, double[] start, double[] dir, double length, int depth, int maxDepth, double delay,
-                             double seg, boolean flat, double childChance) {
-        double[] d = dir.clone();
-        if (flat) {
-            d[1] = 0.0;
-        }
-        norm(d);
-        double[] end = {start[0] + d[0] * length, start[1] + d[1] * length, start[2] + d[2] * length};
-        int levels = (int) Math.max(3, Math.min(6, Math.ceil(Math.log(length / (seg * 0.4)) / Math.log(2.0))));
-        double[][] pts = jag(rng, start, end, levels, 0.24, flat);
-        out.add(new Poly(pts, depth, delay, flat));
-        if (depth >= maxDepth) {
-            return;
-        }
-        double chance = childChance * (depth == 0 ? 1.0 : depth == 1 ? 0.8 : 0.55) * 0.55; // шанс на каждую 2-ю точку из-за мелкого шага
-        for (int i = 3; i < pts.length - 2; i++) {
-            if (rng.nextDouble() >= chance * (depth == 0 ? 0.55 : 1.0) * Math.min(1.0, 22.0 / pts.length) * 1.4) {
-                continue;
-            }
-            double[] t = {pts[i + 1][0] - pts[i - 1][0], pts[i + 1][1] - pts[i - 1][1], pts[i + 1][2] - pts[i - 1][2]};
-            norm(t);
-            double[] r = randomUnit(rng, flat);
-            double[] cd = {t[0] * 0.5 + r[0] * 0.9, t[1] * 0.5 + r[1] * 0.9 - (flat ? 0.0 : 0.12), t[2] * 0.5 + r[2] * 0.9};
-            if (flat) {
-                cd[1] = 0.0;
-            }
-            norm(cd);
-            double cl = length * (0.16 + 0.26 * rng.nextDouble()) * (depth == 0 ? 1.0 : 0.85);
-            grow(out, rng, pts[i], cd, cl, depth + 1, maxDepth, Math.min(1.0, delay + (double) i / pts.length * 0.35 + 0.05), seg, flat, childChance);
-        }
-    }
-
-    /** Ломаная от {@code a} к {@code b} смещением середины: {@code levels} делений, сдвиг середины {@code amp} от длины отрезка, уменьшается ×0.55. */
-    private static double[][] jag(Random rng, double[] a, double[] b, int levels, double amp, boolean flat) {
-        List<double[]> pts = new ArrayList<>();
-        pts.add(a.clone());
-        pts.add(b.clone());
-        double scale = amp;
-        for (int lv = 0; lv < levels; lv++) {
-            List<double[]> next = new ArrayList<>(pts.size() * 2);
-            for (int i = 0; i < pts.size() - 1; i++) {
-                double[] p0 = pts.get(i);
-                double[] p1 = pts.get(i + 1);
-                double dx = p1[0] - p0[0];
-                double dy = p1[1] - p0[1];
-                double dz = p1[2] - p0[2];
-                double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                double[] r = randomUnit(rng, flat);
-                // сдвиг только поперёк отрезка
-                double dot = (r[0] * dx + r[1] * dy + r[2] * dz) / (len < 1.0e-9 ? 1.0 : len * len);
-                double ox = r[0] - dx * dot;
-                double oy = r[1] - dy * dot;
-                double oz = r[2] - dz * dot;
-                double ol = Math.sqrt(ox * ox + oy * oy + oz * oz);
-                double k = ol < 1.0e-9 ? 0.0 : len * scale * (0.4 + 0.6 * rng.nextDouble()) / ol;
-                next.add(p0);
-                next.add(new double[] {(p0[0] + p1[0]) * 0.5 + ox * k, (p0[1] + p1[1]) * 0.5 + (flat ? 0.0 : oy * k), (p0[2] + p1[2]) * 0.5 + oz * k});
-            }
-            next.add(pts.get(pts.size() - 1));
-            pts = next;
-            scale *= 0.55;
-        }
-        return pts.toArray(new double[0][]);
-    }
-
-    /** Дерево молний разряда: сверху вниз по зоне, веером в стороны над землёй и плоские трещины по земле. */
-    private static List<Poly> blastTree(long seed, double cx, double cy, double cz, int radius) {
-        Random rng = new Random(seed);
-        List<Poly> out = new ArrayList<>();
-        // вид разряда крупнее самой зоны (как на видео-референсе, где молнии заполняют весь кадр)
-        double reach = radius * 1.6 + 2.0;
-        int arcs = ElectraRules.arcCount(radius) + 4;
-        double height = 3.6 + 0.35 * reach;
-        double seg = 0.30 + 0.03 * reach;
-        for (int i = 0; i < arcs; i++) {
-            // сверху вниз: из точки над центром в случайную точку зоны
-            double ang = rng.nextDouble() * Math.PI * 2.0;
-            double dist = Math.sqrt(0.15 + 0.85 * rng.nextDouble()) * reach;
-            double[] start = {cx + (rng.nextDouble() - 0.5) * 0.8, cy + height, cz + (rng.nextDouble() - 0.5) * 0.8};
-            double[] dir = {cx + Math.cos(ang) * dist - start[0], cy + 0.05 - start[1], cz + Math.sin(ang) * dist - start[2]};
-            norm(dir);
-            double len = Math.sqrt(Math.pow(cx + Math.cos(ang) * dist - start[0], 2) + height * height + Math.pow(cz + Math.sin(ang) * dist - start[2], 2));
-            grow(out, rng, start, dir, len, 0, 4, 0.0, seg, false, 0.30);
-        }
-        for (int i = 0; i < arcs; i++) {
-            // веером в стороны на высоте груди и выше
-            double ang = rng.nextDouble() * Math.PI * 2.0;
-            double[] start = {cx, cy + 0.8 + rng.nextDouble() * 1.4, cz};
-            double[] dir = {Math.cos(ang), 0.15 + rng.nextDouble() * 0.5, Math.sin(ang)};
-            norm(dir);
-            grow(out, rng, start, dir, reach * (0.8 + 0.5 * rng.nextDouble()), 0, 4, 0.05, seg, false, 0.28);
-        }
-        for (int i = 0; i < arcs; i++) {
-            // по земле от центра
-            double ang = rng.nextDouble() * Math.PI * 2.0;
-            double[] start = {cx, cy + 0.04, cz};
-            double[] dir = {Math.cos(ang), 0.0, Math.sin(ang)};
-            grow(out, rng, start, dir, reach * (0.9 + 0.5 * rng.nextDouble()), 0, 4, 0.0, seg * 0.8, true, 0.32);
-        }
-        return out;
-    }
-
-    /** Плоская сеть трещин на земле: {@code trunks} стволов от случайных точек у центра, наружу. */
-    private static List<Poly> groundWeb(long seed, double cx, double cy, double cz, int radius, int trunks) {
-        Random rng = new Random(seed);
-        List<Poly> out = new ArrayList<>();
-        double seg = 0.22 + 0.02 * radius;
-        for (int i = 0; i < trunks; i++) {
-            double ang = rng.nextDouble() * Math.PI * 2.0;
-            double near = rng.nextDouble() * radius * 0.35;
-            double[] start = {cx + Math.cos(ang) * near, cy + 0.04, cz + Math.sin(ang) * near};
-            double out2 = ang + (rng.nextDouble() - 0.5) * 1.4;
-            double[] dir = {Math.cos(out2), 0.0, Math.sin(out2)};
-            grow(out, rng, start, dir, radius * (0.45 + 0.55 * rng.nextDouble()), 0, 3, 0.0, seg, true, 0.26);
-        }
-        return out;
-    }
-
-    /** Короткая вертикальная дуга у центра (мерцает в покое). */
-    private static List<Poly> centerBolt(long seed, double cx, double cy, double cz, double height) {
-        Random rng = new Random(seed);
-        List<Poly> out = new ArrayList<>();
-        int count = 1 + rng.nextInt(2);
-        for (int i = 0; i < count; i++) {
-            double[] start = {cx + (rng.nextDouble() - 0.5) * 0.4, cy + 0.05, cz + (rng.nextDouble() - 0.5) * 0.4};
-            double[] dir = {(rng.nextDouble() - 0.5) * 0.8, 1.0, (rng.nextDouble() - 0.5) * 0.8};
-            norm(dir);
-            grow(out, rng, start, dir, height * (0.6 + 0.6 * rng.nextDouble()), 0, 2, 0.0, 0.16, false, 0.2);
-        }
-        return out;
-    }
-
-    // ---------- отрисовка
+    // ---------- кадр
 
     @SubscribeEvent
     public static void onRender(RenderWorldLastEvent event) {
@@ -301,13 +165,26 @@ public final class ElectraArcs {
         if (mc.world == null || view == null) {
             return;
         }
+        long now = System.nanoTime();
+        for (int i = BURSTS.size() - 1; i >= 0; i--) {
+            if ((now - BURSTS.get(i).start) / 1.0e9 > ElectraLook.TOTAL_SECONDS + 1.0) {
+                BURSTS.remove(i);
+            }
+        }
         List<TileEntityAnomaly> electras = new ArrayList<>();
         for (TileEntityAnomaly a : AnomalyRegistry.anomaliesIn(mc.world)) {
             if (a.getKind() == TileEntityAnomaly.Kind.ELECTRA) {
                 electras.add(a);
             }
         }
-        if (electras.isEmpty() && BURSTS.isEmpty()) {
+        if (electras.isEmpty()) {
+            BURSTS.clear();
+            CACHES.clear();
+            return;
+        }
+        int w = mc.displayWidth;
+        int h = mc.displayHeight;
+        if (w <= 0 || h <= 0) {
             return;
         }
         double pt = event.getPartialTicks();
@@ -317,6 +194,18 @@ public final class ElectraArcs {
         camX = px;
         camY = py + view.getEyeHeight();
         camZ = pz;
+
+        MODELVIEW.clear();
+        PROJECTION.clear();
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MODELVIEW);
+        GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, PROJECTION);
+        float[] mv = new float[16];
+        float[] pr = new float[16];
+        MODELVIEW.get(mv);
+        PROJECTION.get(pr);
+        pixelScale = 2.0 / (Math.max(0.1, pr[5]) * h);
+        halfPx = HALF_PX * h / 1080.0;
+
         // оси камеры для лент и свечений, обращённых лицом к игроку
         double yaw = Math.toRadians(view.prevRotationYaw + (view.rotationYaw - view.prevRotationYaw) * pt);
         double pitch = Math.toRadians(view.prevRotationPitch + (view.rotationPitch - view.prevRotationPitch) * pt);
@@ -333,242 +222,342 @@ public final class ElectraArcs {
         upX /= ul;
         upY /= ul;
         upZ /= ul;
-        long now = System.nanoTime();
+
+        // днём затемнять нужно сильнее, ночью мир и так тёмный
+        double sun = (mc.world.getSunBrightness((float) pt) - 0.2) / 0.8;
+        double sky = clamp01(sun);
         double time = now / 1.0e9;
-        double flash = 0.0; // общая засветка кадра
+
+        List<Fx> list = new ArrayList<>();
+        Set<Long> present = new HashSet<>();
+        Fx dominant = null;
+        for (TileEntityAnomaly a : electras) {
+            BlockPos pos = a.getPos();
+            present.add(pos.toLong());
+            if (pos.distanceSq(px, py, pz) > DRAW_DISTANCE * DRAW_DISTANCE) {
+                continue;
+            }
+            Fx f = computeFx(a, now, time, sky, px, py, pz);
+            list.add(f);
+            if (f.weight > 0.003 && (dominant == null || f.weight > dominant.weight)) {
+                dominant = f;
+            }
+        }
+        CACHES.keySet().retainAll(present);
+
+        boolean post = ModConfig.ui.anomalyDistortion && dominant != null && ElectraShader.ready();
+        if (post) {
+            ElectraPost.capture(w, h, true);
+            ElectraPost.Params p = new ElectraPost.Params();
+            p.mode = 0;
+            fillCenter(p, dominant, mv, pr, px, py, pz);
+            p.proj[0] = pr[0];
+            p.proj[1] = pr[5];
+            p.proj[2] = pr[10];
+            p.proj[3] = pr[14];
+            p.lightRadius = dominant.reach * 1.7;
+            p.light = dominant.light * dominant.prox;
+            p.dark = clamp01(dominant.dark * ModConfig.ui.electraDarkening * (0.25 + 0.75 * sky) * dominant.prox);
+            ElectraPost.run(w, h, p);
+        }
 
         GlStateManager.pushMatrix();
         GlStateManager.translate(-px, -py, -pz);
         GlStateManager.disableTexture2D();
         GlStateManager.disableLighting();
         GlStateManager.disableCull();
+        GlStateManager.disableAlpha(); // иначе мягкие края (прозрачность меньше 0.1) обрезались бы резко
+        GlStateManager.disableFog();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.enableDepth();
         GlStateManager.depthMask(false);
-
-        for (TileEntityAnomaly a : electras) {
-            BlockPos pos = a.getPos();
-            if (pos.distanceSq(px, py, pz) > DRAW_DISTANCE * DRAW_DISTANCE) {
-                continue;
-            }
-            flash = Math.max(flash, drawIdle(a, time, px, py, pz));
+        for (Fx f : list) {
+            drawFx(mc, f);
         }
-
-        for (Iterator<Burst> it = BURSTS.iterator(); it.hasNext(); ) {
-            Burst b = it.next();
-            double t = (now - b.start) / 1.0e9;
-            if (t > BURST_SECONDS) {
-                it.remove();
-                continue;
-            }
-            flash = Math.max(flash, drawBurst(b, t, px, py, pz));
-        }
-
         GlStateManager.depthMask(true);
         GlStateManager.disableBlend();
+        GlStateManager.enableAlpha();
         GlStateManager.enableCull();
         GlStateManager.enableTexture2D();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
 
-        if (flash > 0.004) {
-            drawFlash(mc, (float) Math.min(0.8, flash));
+        if (post && ModConfig.ui.electraBloom && dominant.activity > 0.02) {
+            ElectraPost.Params p = new ElectraPost.Params();
+            p.mode = 1;
+            if (fillCenter(p, dominant, mv, pr, px, py, pz)) {
+                double distEye = Math.max(0.5, -p.centerEye[2]);
+                double reachPx = dominant.reach * pr[5] * h / (2.0 * distEye);
+                ElectraPost.capture(w, h, false);
+                p.bloom = 2.6 * dominant.activity * dominant.prox;
+                p.bloomPx = h * 0.014;
+                p.regionPx = Math.min(h * 1.2, reachPx * 1.9 + h * 0.08);
+                ElectraPost.run(w, h, p);
+            }
         }
     }
 
-    /** Покой и зарядка: сеть трещин, дуга в центре, свечение, местные вспышки. Возвращает силу засветки кадра. */
-    private static double drawIdle(TileEntityAnomaly a, double time, double px, double py, double pz) {
+    /** Положение ядра в координатах камеры и на экране (0..1). Ложь, если ядро за спиной камеры. */
+    private static boolean fillCenter(ElectraPost.Params p, Fx f, float[] mv, float[] pr, double px, double py, double pz) {
+        // вершины мира рисуются относительно ног игрока; в видовой матрице уже есть смещение на высоту глаз
+        double dx = f.cx - px;
+        double dy = f.coreY - py;
+        double dz = f.cz - pz;
+        double ex = mv[0] * dx + mv[4] * dy + mv[8] * dz + mv[12];
+        double ey = mv[1] * dx + mv[5] * dy + mv[9] * dz + mv[13];
+        double ez = mv[2] * dx + mv[6] * dy + mv[10] * dz + mv[14];
+        p.centerEye[0] = ex;
+        p.centerEye[1] = ey;
+        p.centerEye[2] = ez;
+        double cw = pr[3] * ex + pr[7] * ey + pr[11] * ez + pr[15];
+        if (cw < 0.05) {
+            p.centerU = 0.5;
+            p.centerV = 0.5;
+            return false;
+        }
+        p.centerU = ((pr[0] * ex + pr[4] * ey + pr[8] * ez + pr[12]) / cw) * 0.5 + 0.5;
+        p.centerV = ((pr[1] * ex + pr[5] * ey + pr[9] * ez + pr[13]) / cw) * 0.5 + 0.5;
+        return true;
+    }
+
+    private static Fx computeFx(TileEntityAnomaly a, long now, double time, double sky, double px, double py, double pz) {
         BlockPos pos = a.getPos();
         int radius = a.getRadius();
-        double cx = pos.getX() + 0.5;
-        double cy = pos.getY();
-        double cz = pos.getZ() + 0.5;
-        double charge = AnomalyEffects.electraCharge(pos);
-        double phase = pos.getX() * 0.37 + pos.getZ() * 0.61;
-        double dist = Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py) + (cz - pz) * (cz - pz));
-
-        // две сети трещин внахлёст: каждая растёт от центра, держится и плавно гаснет
-        for (int k = 0; k < 2; k++) {
-            double x = (time + phase) / WEB_LIFE + k * 0.5;
-            long index = (long) Math.floor(x);
-            double u = x - index;
-            long key = pos.toLong() * 3L + k;
-            Web web = WEBS.get(key);
-            if (web == null) {
-                web = new Web();
-                WEBS.put(key, web);
-            }
-            if (web.index != index) {
-                web.index = index;
-                web.polys = groundWeb(index * 7919L + key, cx, cy, cz, radius, 3 + (int) Math.round(charge * 4.0) + (radius >= 5 ? 1 : 0));
-            }
-            double alpha = smooth(u / 0.15) * smooth((1.0 - u) / 0.4) * (0.55 + 0.45 * charge);
-            double grow = smooth(u / 0.5) * 1.5;
-            drawPolys(web.polys, grow, 1.0, 0.028, 0.9F, 0.94F, 1.0F, alpha, dist, true);
+        Fx f = new Fx();
+        f.tile = a;
+        f.cx = pos.getX() + 0.5;
+        f.cy = pos.getY();
+        f.cz = pos.getZ() + 0.5;
+        f.coreY = f.cy + CORE_HEIGHT + 0.08 * radius;
+        f.reach = Math.max(1.8, radius * 0.95);
+        double ddx = f.cx - camX;
+        double ddy = f.coreY - camY;
+        double ddz = f.cz - camZ;
+        f.dist = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+        f.prox = proximity(f.dist, radius);
+        f.charge = AnomalyEffects.electraCharge(pos);
+        Burst b = burstAt(pos);
+        f.blastT = b == null ? -1.0 : (now - b.start) / 1.0e9;
+        f.seed = pos.toLong() * 31L + (b == null ? 0L : b.seed);
+        f.slot = ElectraLook.slot(time);
+        f.flick = ElectraLook.flicker(f.seed, f.slot);
+        double lightBase;
+        if (f.blastT >= 0.0) {
+            lightBase = ElectraLook.lightEnvelope(f.blastT);
+            f.coreAmt = clamp01(Math.max(ElectraLook.ballEnvelope(f.blastT) * 0.9 + 0.1, ElectraLook.lightEnvelope(f.blastT) * 0.5)
+                    * (0.7 + 0.3 * f.flick));
+            f.activity = Math.max(ElectraLook.ballEnvelope(f.blastT), ElectraLook.boltEnvelope(f.blastT) * 0.7);
+        } else if (f.charge > 0.0) {
+            lightBase = ElectraLook.chargeLight(f.charge);
+            f.coreAmt = clamp01(ElectraLook.coreGlow(f.charge) * (0.6 + 0.4 * f.flick));
+            f.activity = 0.25 + 0.5 * f.charge;
+        } else {
+            lightBase = ElectraLook.idleLight(f.seed, f.slot) * (1.0 - sky); // днём тихое свечение не видно
+            f.coreAmt = 0.0;
+            f.activity = ElectraLook.idleSparks(f.seed, f.slot, 3) > 0 ? 0.12 : 0.0;
         }
-
-        // дуга в центре: мерцает по плавному сигналу, чаще и выше при зарядке
-        double n = noise(time * 6.0 + phase);
-        double thr = 0.60 - 0.25 * charge;
-        double boltAlpha = clamp01((n - thr) / 0.25);
-        double glow = 0.10 + 0.5 * charge;
-        if (boltAlpha > 0.0) {
-            long slot = (long) Math.floor(time / SLOT);
-            long key = pos.toLong();
-            Long last = BOLT_SLOTS.get(key);
-            if (last == null || last != slot) {
-                BOLT_SLOTS.put(key, slot);
-                BOLTS.put(key, centerBolt(slot * 104729L + key, cx, cy, cz, 0.9 + 0.7 * charge + 0.12 * radius));
-            }
-            drawPolys(BOLTS.get(key), 3.0, 1.0, 0.032, 0.88F, 0.95F, 1.0F, boltAlpha * (0.6 + 0.4 * charge), dist, false);
-            glow += 0.35 * boltAlpha;
-        }
-        drawGlow(cx, cy + 0.7, cz, 0.45 + 0.55 * charge + 0.04 * radius, (float) (glow * 0.45), 0.62F, 0.7F, 1.0F);
-
-        // местный разряд: шар света и больше трещин, плавная вспышка
-        double lx = (time + phase * 1.7) / LOCAL_PERIOD;
-        long lIndex = (long) Math.floor(lx);
-        double lu = (lx - lIndex) * LOCAL_PERIOD / 0.55;
-        double flashNear = 0.0;
-        if (lu < 1.0) {
-            double e = Math.sin(Math.PI * lu);
-            e *= e;
-            long key = pos.toLong() * 3L + 2L;
-            Web web = WEBS.get(key);
-            if (web == null) {
-                web = new Web();
-                WEBS.put(key, web);
-            }
-            if (web.index != lIndex) {
-                web.index = lIndex;
-                web.polys = groundWeb(lIndex * 15485863L + key, cx, cy, cz, radius, 5);
-            }
-            drawPolys(web.polys, smooth(lu / 0.6) * 1.5, 1.0, 0.03, 0.92F, 0.95F, 1.0F, e, dist, true);
-            drawGlow(cx, cy + 0.9, cz, 0.8 + 0.07 * radius, (float) (0.55 * e), 0.7F, 0.76F, 1.0F);
-            flashNear = 0.07 * e * proximity(dist, radius);
-        }
-        return flashNear + 0.04 * charge * proximity(dist, radius);
+        f.light = lightBase * (lightBase > 0.2 ? f.flick : 1.0);
+        f.dark = ElectraLook.darkness(f.charge, f.blastT);
+        f.weight = f.prox * Math.max(f.light, f.dark * ModConfig.ui.electraDarkening);
+        return f;
     }
 
-    /** Разряд: дерево молний, белая земля, свечение; возвращает силу засветки кадра. */
-    private static double drawBurst(Burst b, double t, double px, double py, double pz) {
-        double cx = b.pos.getX() + 0.5;
-        double cy = b.pos.getY();
-        double cz = b.pos.getZ() + 0.5;
-        double env = blastEnvelope(t);
-        double dist = Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py) + (cz - pz) * (cz - pz));
-        long slot = (long) Math.floor(t / SLOT);
-        if (b.slot != slot) {
-            b.slot = slot;
-            b.tree = blastTree(b.seed + slot * 7919L, cx, cy, cz, b.radius);
+    // ---------- рисуем одну аномалию
+
+    private static void drawFx(Minecraft mc, Fx f) {
+        Cache cache = CACHES.get(f.tile.getPos().toLong());
+        if (cache == null) {
+            cache = new Cache();
+            CACHES.put(f.tile.getPos().toLong(), cache);
         }
-        // рост: в первые доли секунды молнии вырастают от ствола к веткам, потом дерево целиком и редеет до тонкой сетки
-        double grow = t < 0.22 ? t / 0.06 : 3.0;
-        double keep = 1.0 - 0.7 * clamp01((t - 0.3) / 1.0);
-        // земля вспыхивает белым и тут же тускнеет
-        drawGround(cx, cy + 0.06, cz, b.radius * 1.6 + 2.0, (float) (0.35 * env));
-        drawGlow(cx, cy + 1.8, cz, b.radius * 1.4 + 2.0, (float) (0.35 * env), 0.66F, 0.66F, 1.0F);
-        drawPolys(b.tree, grow, keep, 0.04, 0.92F, 0.94F, 1.0F, env, dist, false);
-        return 0.4 * env * proximity(dist, b.radius);
+        World world = mc.world;
+        int radius = f.tile.getRadius();
+        long slotSeed = f.seed * 0x9E3779B97F4A7C15L + f.slot * 0xBF58476D1CE4E5B9L;
+
+        if (f.blastT >= 0.0) {
+            double ballEnv = ElectraLook.ballEnvelope(f.blastT);
+            if (ballEnv > 0.01) {
+                refreshTargets(world, f, cache, true);
+                if (cache.ballSlot != f.slot) {
+                    cache.ballSlot = f.slot;
+                    cache.ball = ElectraBolts.ball(slotSeed, f.cx, f.coreY, f.cz, f.reach * ElectraLook.ballScale(f.blastT),
+                            ElectraLook.primaries(f.blastT, radius), cache.targets);
+                }
+                drawBolts(cache.ball, ballEnv * Math.min(1.0, 0.6 + 0.5 * f.flick));
+            }
+            double boltEnv = ElectraLook.boltEnvelope(f.blastT);
+            if (boltEnv > 0.01) {
+                long longSlot = f.slot / 2; // длинные молнии держатся по два кадра
+                if (cache.longSlot != longSlot) {
+                    cache.longSlot = longSlot;
+                    int count = ElectraLook.longBolts(f.blastT, f.seed, longSlot);
+                    cache.longs = truncate(world, ElectraBolts.longBolts(slotSeed + 17L, f.cx, f.coreY, f.cz, f.reach, count));
+                }
+                drawBolts(cache.longs, boltEnv * Math.min(1.0, 0.7 + 0.4 * f.flick));
+            }
+        } else if (f.charge > 0.0) {
+            refreshTargets(world, f, cache, true);
+            if (cache.ballSlot != f.slot) {
+                cache.ballSlot = f.slot;
+                double c = f.charge;
+                cache.ball = ElectraBolts.ball(slotSeed, f.cx, f.coreY, f.cz, f.reach * (0.3 + 0.5 * c), 2 + (int) (10.0 * c * c), cache.targets);
+            }
+            drawBolts(cache.ball, (0.3 + 0.55 * f.charge) * Math.min(1.0, 0.55 + 0.6 * f.flick));
+        } else {
+            int n = ElectraLook.idleSparks(f.seed, f.slot, 3);
+            if (n > 0) {
+                long sparkSlot = f.slot / 3;
+                if (cache.sparkSlot != sparkSlot) {
+                    cache.sparkSlot = sparkSlot;
+                    cache.sparks = ElectraBolts.sparks(slotSeed, f.cx, f.cy, f.cz, Math.max(1.5, radius), n);
+                }
+                drawBolts(cache.sparks, 0.65 * Math.min(1.0, 0.5 + 0.6 * f.flick));
+            }
+        }
+
+        if (f.coreAmt > 0.01) {
+            double a = f.coreAmt;
+            double r = 0.5 + 0.12 * radius;
+            drawGlow(f.cx, f.coreY, f.cz, r * 2.2, 0.16 * a, 0.28F, 0.46F, 1.0F);
+            drawGlow(f.cx, f.coreY, f.cz, r * 0.85, 0.50 * a, 0.5F, 0.68F, 1.0F);
+            drawGlow(f.cx, f.coreY, f.cz, 0.10 + 0.12 * a, Math.min(1.0, 1.3 * a), 0.97F, 0.99F, 1.0F);
+        }
     }
 
-    /** Чем ближе игрок к аномалии, тем сильнее засветка кадра (внутри зоны полная, дальше убывает). */
-    private static double proximity(double dist, int radius) {
-        return clamp01(1.0 - Math.max(0.0, dist - radius) / (radius * 5.0 + 12.0));
-    }
-
-    /**
-     * Рисует молнии лентами в два прохода (мягкое свечение и яркая сердцевина).
-     *
-     * @param grow   прогресс роста: ствол показывается сразу, ветки позже ({@code delay}), 0 ничего, 1.5+ всё
-     * @param keep   доля показываемых веток 0..1 (редеет при затухании); стволы остаются
-     * @param half   полуширина ствола в блоках (ветки тоньше), у далёких молний растёт, чтобы линия не пропадала
-     * @param alpha  общая яркость
-     * @param flatOn если истинно, плоские ломаные лежат на земле лентой вверх, иначе все лентой к камере
-     */
-    private static void drawPolys(List<Poly> polys, double grow, double keep, double half, float r, float g, float b, double alpha, double dist,
-                                  boolean flatOn) {
-        if (alpha <= 0.002 || polys == null) {
+    /** Живые существа рядом с ядром: в них целятся первые нити клубка (молния бьёт в того, кто в зоне). Раз в кадр анимации. */
+    private static void refreshTargets(World world, Fx f, Cache cache, boolean enabled) {
+        if (cache.targetSlot == f.slot) {
             return;
         }
-        double distScale = Math.max(1.0, dist / 16.0);
-        int idx = 0;
-        for (Poly p : polys) {
-            idx++;
-            if (p.depth > 0 && keep < 1.0 && ((idx * 2654435761L >>> 7) & 1023L) / 1023.0 > keep) {
+        cache.targetSlot = f.slot;
+        if (!enabled) {
+            cache.targets = new double[0][];
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        double r = f.tile.getRadius() + 1.5;
+        AxisAlignedBB box = new AxisAlignedBB(f.cx - r, f.cy - 0.5, f.cz - r, f.cx + r, f.cy + 3.0, f.cz + r);
+        List<double[]> found = new ArrayList<>();
+        for (EntityLivingBase e : world.getEntitiesWithinAABB(EntityLivingBase.class, box)) {
+            if (e.isDead || (e == mc.player && mc.gameSettings.thirdPersonView == 0)) {
+                continue; // себя в первом лице не рисуем: нить пошла бы прямо в камеру
+            }
+            double dx = e.posX - f.cx;
+            double dz = e.posZ - f.cz;
+            if (dx * dx + dz * dz > r * r) {
                 continue;
             }
-            double reveal = clamp01((grow - p.delay * 1.0) / 0.4);
-            if (reveal <= 0.0) {
+            found.add(new double[] {e.posX, e.posY + e.height * 0.6, e.posZ, dx * dx + dz * dz});
+        }
+        Collections.sort(found, (p, q) -> Double.compare(p[3], q[3]));
+        int n = Math.min(3, found.size());
+        double[][] out = new double[n][];
+        for (int i = 0; i < n; i++) {
+            out[i] = found.get(i);
+        }
+        cache.targets = out;
+    }
+
+    /** Обрезает каждую нить по первому твёрдому блоку на пути (молния упирается в стену или землю). */
+    private static List<ElectraBolts.Bolt> truncate(World world, List<ElectraBolts.Bolt> bolts) {
+        List<ElectraBolts.Bolt> out = new ArrayList<>(bolts.size());
+        for (ElectraBolts.Bolt b : bolts) {
+            double[][] pts = b.pts;
+            int keep = pts.length;
+            double[] hit = null;
+            for (int i = 0; i + 1 < pts.length; i++) {
+                RayTraceResult r = world.rayTraceBlocks(new Vec3d(pts[i][0], pts[i][1], pts[i][2]),
+                        new Vec3d(pts[i + 1][0], pts[i + 1][1], pts[i + 1][2]), false, true, false);
+                if (r != null && r.typeOfHit == RayTraceResult.Type.BLOCK) {
+                    keep = i + 1;
+                    hit = new double[] {r.hitVec.x, r.hitVec.y, r.hitVec.z};
+                    break;
+                }
+            }
+            if (hit == null) {
+                out.add(b);
+            } else if (keep >= 1) {
+                double[][] cut = new double[keep + 1][];
+                System.arraycopy(pts, 0, cut, 0, keep);
+                cut[keep] = hit;
+                out.add(new ElectraBolts.Bolt(cut, b.depth, b.power));
+            }
+        }
+        return out;
+    }
+
+    // ---------- примитивы
+
+    /** Рисует нити тремя проходами: широкое слабое сияние, среднее, тонкая яркая сердцевина. Толщина постоянна на экране (около 2.5 пикселей). */
+    private static void drawBolts(List<ElectraBolts.Bolt> bolts, double alpha) {
+        if (alpha < 0.01) {
+            return;
+        }
+        for (ElectraBolts.Bolt b : bolts) {
+            double a = alpha * b.power;
+            if (a < 0.02) {
                 continue;
             }
-            double w = half * Math.pow(0.68, p.depth) * distScale;
-            double[][] pts = p.pts;
-            int n = Math.max(2, (int) Math.ceil((pts.length - 1) * reveal) + 1);
-            n = Math.min(n, pts.length);
-            // внешнее свечение ограничено по ширине, иначе у ближних молний оно превращается в широкие бледные плашки
-            ribbon(pts, n, Math.min(w * 6.0, 0.10 * distScale), r * 0.5F, g * 0.6F, b, (float) (alpha * 0.2), p.flat);
-            ribbon(pts, n, Math.min(w * 2.4, 0.05 * distScale), r * 0.8F, g * 0.88F, b, (float) (alpha * 0.55), p.flat);
-            ribbon(pts, n, w * 1.1, 1.0F, 1.0F, 1.0F, (float) Math.min(1.0, alpha * 1.15), p.flat);
+            double taper = b.depth == 0 ? 1.0 : b.depth == 1 ? 0.78 : 0.6;
+            if (b.depth < 2) {
+                ribbon(b.pts, halfPx * taper * 7.0, 0.25F, 0.42F, 1.0F, (float) (a * 0.10));
+            }
+            ribbon(b.pts, halfPx * taper * 2.8, 0.45F, 0.62F, 1.0F, (float) (a * 0.30));
+            ribbon(b.pts, halfPx * taper, 0.95F, 0.97F, 1.0F, (float) Math.min(1.0, a * 1.1));
         }
     }
 
     /**
-     * Лента вдоль ломаной ({@code n} первых точек): на земле лежит плашмя, иначе повёрнута лицом к камере. Ширина плавно сужается к концу,
-     * яркость тоже; поперёк ленты яркость идёт градиентом (яркая середина, прозрачные края), поэтому линия выглядит мягкой, без резких квадратных краёв.
+     * Лента вдоль ломаной: повёрнута лицом к камере, полуширина в каждой точке {@code halfPixels} пикселей экрана (дальше шире в блоках, ближе уже,
+     * но не тоньше 4 мм). Поперёк ленты яркость идёт градиентом (яркая середина, прозрачные края), к концу нить сужается и тускнеет.
      */
-    private static void ribbon(double[][] pts, int n, double half, float r, float g, float b, float a, boolean flat) {
+    private static void ribbon(double[][] pts, double halfPixels, float r, float g, float b, float a) {
+        int n = pts.length;
+        if (n < 2) {
+            return;
+        }
         double[][] side = new double[n][3];
         for (int i = 0; i < n; i++) {
-            double[] p0 = pts[Math.max(0, i - 2)];
-            double[] p1 = pts[Math.min(n - 1, i + 2)];
+            double[] p0 = pts[Math.max(0, i - 1)];
+            double[] p1 = pts[Math.min(n - 1, i + 1)];
             double dx = p1[0] - p0[0];
             double dy = p1[1] - p0[1];
             double dz = p1[2] - p0[2];
-            double sx;
-            double sy;
-            double sz;
-            if (flat) {
-                sx = -dz;
-                sy = 0.0;
-                sz = dx;
-            } else {
-                double vx = camX - pts[i][0];
-                double vy = camY - pts[i][1];
-                double vz = camZ - pts[i][2];
-                sx = dy * vz - dz * vy;
-                sy = dz * vx - dx * vz;
-                sz = dx * vy - dy * vx;
-            }
+            double vx = camX - pts[i][0];
+            double vy = camY - pts[i][1];
+            double vz = camZ - pts[i][2];
+            double sx = dy * vz - dz * vy;
+            double sy = dz * vx - dx * vz;
+            double sz = dx * vy - dy * vx;
             double len = Math.sqrt(sx * sx + sy * sy + sz * sz);
-            if (len < 1.0e-9) {
+            if (len < 1.0e-12) {
                 sx = 1.0;
                 sy = 0.0;
                 sz = 0.0;
                 len = 1.0;
             }
-            double taper = 1.0 - 0.6 * i / (double) Math.max(1, n - 1);
-            side[i][0] = sx / len * half * taper;
-            side[i][1] = sy / len * half * taper;
-            side[i][2] = sz / len * half * taper;
+            double dist = Math.sqrt(vx * vx + vy * vy + vz * vz);
+            double half = Math.max(halfPixels * pixelScale * dist, 0.004) * (1.0 - 0.55 * i / (double) (n - 1));
+            side[i][0] = sx / len * half;
+            side[i][1] = sy / len * half;
+            side[i][2] = sz / len * half;
         }
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
         for (int i = 0; i < n - 1; i++) {
-            float a0 = a * (1.0F - 0.7F * i / (float) (n - 1));
-            float a1 = a * (1.0F - 0.7F * (i + 1) / (float) (n - 1));
+            float a0 = a * (1.0F - 0.65F * i / (float) (n - 1));
+            float a1 = a * (1.0F - 0.65F * (i + 1) / (float) (n - 1));
             double[] c0 = pts[i];
             double[] c1 = pts[i + 1];
             double[] s0 = side[i];
             double[] s1 = side[i + 1];
-            // левая половина ленты: край прозрачный, середина яркая
             buf.pos(c0[0] - s0[0], c0[1] - s0[1], c0[2] - s0[2]).color(r, g, b, 0.0F).endVertex();
             buf.pos(c0[0], c0[1], c0[2]).color(r, g, b, a0).endVertex();
             buf.pos(c1[0], c1[1], c1[2]).color(r, g, b, a1).endVertex();
             buf.pos(c1[0] - s1[0], c1[1] - s1[1], c1[2] - s1[2]).color(r, g, b, 0.0F).endVertex();
-            // правая половина
             buf.pos(c0[0], c0[1], c0[2]).color(r, g, b, a0).endVertex();
             buf.pos(c0[0] + s0[0], c0[1] + s0[1], c0[2] + s0[2]).color(r, g, b, 0.0F).endVertex();
             buf.pos(c1[0] + s1[0], c1[1] + s1[1], c1[2] + s1[2]).color(r, g, b, 0.0F).endVertex();
@@ -577,74 +566,35 @@ public final class ElectraArcs {
         tess.draw();
     }
 
-    /** Мягкое круглое свечение (веер треугольников: в центре {@code alpha}, к краю 0), обращено лицом к камере. */
-    private static void drawGlow(double x, double y, double z, double radius, float alpha, float r, float g, float b) {
-        if (alpha <= 0.003F) {
+    /** Мягкое круглое свечение лицом к камере: яркость падает от центра к краю по плавному профилю. */
+    private static void drawGlow(double x, double y, double z, double radius, double alpha, float r, float g, float b) {
+        if (alpha <= 0.004) {
             return;
         }
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_COLOR);
-        buf.pos(x, y, z).color(r, g, b, alpha).endVertex();
-        int steps = 24;
-        for (int i = 0; i <= steps; i++) {
-            double ang = Math.PI * 2.0 * i / steps;
-            double c = Math.cos(ang) * radius;
-            double s = Math.sin(ang) * radius;
-            buf.pos(x + rightX * c + upX * s, y + upY * s, z + rightZ * c + upZ * s).color(r, g, b, 0.0F).endVertex();
-        }
-        tess.draw();
-    }
-
-    /** Белая вспышка на земле: диск, плашмя, яркий у центра и прозрачный по краю. */
-    private static void drawGround(double x, double y, double z, double radius, float alpha) {
-        if (alpha <= 0.003F) {
-            return;
-        }
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_COLOR);
-        buf.pos(x, y, z).color(0.85F, 0.88F, 1.0F, alpha).endVertex();
-        int steps = 32;
-        for (int i = 0; i <= steps; i++) {
-            double ang = Math.PI * 2.0 * i / steps;
-            buf.pos(x + Math.cos(ang) * radius, y, z + Math.sin(ang) * radius).color(0.7F, 0.76F, 1.0F, 0.0F).endVertex();
-        }
-        tess.draw();
-    }
-
-    /** Заливка всего кадра бледно-лавандовым светом (аддитивно). */
-    private static void drawFlash(Minecraft mc, float alpha) {
-        int w = mc.displayWidth;
-        int h = mc.displayHeight;
-        GlStateManager.disableDepth();
-        GlStateManager.disableTexture2D();
-        GlStateManager.disableLighting();
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
-                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
-        GlStateManager.matrixMode(5889);
-        GlStateManager.pushMatrix();
-        GlStateManager.loadIdentity();
-        GlStateManager.ortho(0.0, w, 0.0, h, -1.0, 1.0);
-        GlStateManager.matrixMode(5888);
-        GlStateManager.pushMatrix();
-        GlStateManager.loadIdentity();
+        int steps = 20;
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-        buf.pos(0.0, 0.0, 0.0).color(0.55F, 0.5F, 0.95F, alpha).endVertex();
-        buf.pos(w, 0.0, 0.0).color(0.55F, 0.5F, 0.95F, alpha).endVertex();
-        buf.pos(w, h, 0.0).color(0.66F, 0.6F, 1.0F, alpha).endVertex();
-        buf.pos(0.0, h, 0.0).color(0.66F, 0.6F, 1.0F, alpha).endVertex();
+        for (int k = 0; k + 1 < RING_R.length; k++) {
+            double r0 = RING_R[k] * radius;
+            double r1 = RING_R[k + 1] * radius;
+            float a0 = (float) (RING_A[k] * alpha);
+            float a1 = (float) (RING_A[k + 1] * alpha);
+            for (int j = 0; j < steps; j++) {
+                double ang0 = Math.PI * 2.0 * j / steps;
+                double ang1 = Math.PI * 2.0 * (j + 1) / steps;
+                vertex(buf, x, y, z, r0, ang0, r, g, b, a0);
+                vertex(buf, x, y, z, r1, ang0, r, g, b, a1);
+                vertex(buf, x, y, z, r1, ang1, r, g, b, a1);
+                vertex(buf, x, y, z, r0, ang1, r, g, b, a0);
+            }
+        }
         tess.draw();
-        GlStateManager.matrixMode(5889);
-        GlStateManager.popMatrix();
-        GlStateManager.matrixMode(5888);
-        GlStateManager.popMatrix();
-        GlStateManager.enableDepth();
-        GlStateManager.disableBlend();
-        GlStateManager.enableTexture2D();
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private static void vertex(BufferBuilder buf, double x, double y, double z, double rad, double ang, float r, float g, float b, float a) {
+        double c = Math.cos(ang) * rad;
+        double s = Math.sin(ang) * rad;
+        buf.pos(x + rightX * c + upX * s, y + upY * s, z + rightZ * c + upZ * s).color(r, g, b, a).endVertex();
     }
 }

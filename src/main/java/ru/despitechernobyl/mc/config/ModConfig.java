@@ -40,6 +40,13 @@ public class ModConfig {
         @Config.RangeInt(min = 16, max = 256)
         public int anomalyDistance = 96;
 
+        @Config.Comment("Затемнение мира при заряде и разряде «Электры»: 0 выключено, 1 сильно. В референсе всё вокруг тёмное и видна только подсветка от молний; днём без затемнения молнии выглядят блёклыми. Работает вместе с шейдерами аномалий (anomalyDistortion).")
+        @Config.RangeDouble(min = 0.0, max = 1.0)
+        public double electraDarkening = 0.55;
+
+        @Config.Comment("Свечение (bloom) вокруг молний «Электры». Немного нагружает видеокарту; выключите, если упала скорость кадров. Работает вместе с шейдерами аномалий (anomalyDistortion).")
+        public boolean electraBloom = true;
+
         @Config.Comment("Показывать окно химии (токсичная зона) справа под окном радиации.")
         public boolean showToxicHud = true;
 

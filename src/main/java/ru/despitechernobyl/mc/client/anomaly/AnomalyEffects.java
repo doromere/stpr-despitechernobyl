@@ -162,7 +162,7 @@ public final class AnomalyEffects {
         return Math.max(0.0, Math.min(1.0, value));
     }
 
-    /** Разряд электры: тёмные комья земли разлетаются от центра (как мелкие обломки на видео-референсе); сами молнии рисует {@link ElectraArcs}. */
+    /** Разряд электры: несколько комьев земли подпрыгивают у центра (молнии, свет и ядро рисует {@link ElectraArcs}). */
     private static void spawnElectraDischarge(World world, BlockPos pos, int radius) {
         if (world == null) {
             return;
@@ -170,17 +170,13 @@ public final class AnomalyEffects {
         double cx = pos.getX() + 0.5;
         double cy = pos.getY() + 0.2;
         double cz = pos.getZ() + 0.5;
-        IBlockState ground = world.getBlockState(pos.down());
-        if (ground.getBlock() == Blocks.AIR) {
-            ground = Blocks.DIRT.getDefaultState();
-        }
-        int groundId = Block.getStateId(ground);
-        for (int i = 0; i < 8 + radius * 2; i++) {
+        int dirtId = Block.getStateId(Blocks.DIRT.getDefaultState());
+        for (int i = 0; i < 6 + radius; i++) {
             double ang = RANDOM.nextDouble() * Math.PI * 2.0;
-            double dist = Math.sqrt(RANDOM.nextDouble()) * radius * 0.6;
-            double speed = 0.03 + RANDOM.nextDouble() * 0.12;
+            double dist = Math.sqrt(RANDOM.nextDouble()) * radius * 0.5;
+            double speed = 0.03 + RANDOM.nextDouble() * 0.08;
             world.spawnParticle(EnumParticleTypes.BLOCK_DUST, cx + Math.cos(ang) * dist, cy, cz + Math.sin(ang) * dist,
-                    Math.cos(ang) * speed, 0.15 + RANDOM.nextDouble() * 0.35, Math.sin(ang) * speed, groundId);
+                    Math.cos(ang) * speed, 0.12 + RANDOM.nextDouble() * 0.25, Math.sin(ang) * speed, dirtId);
         }
     }
 

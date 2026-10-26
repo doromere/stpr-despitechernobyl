@@ -1,0 +1,175 @@
+package ru.despitechernobyl.mc.client.anomaly;
+
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.lwjgl.opengl.ContextCapabilities;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GLContext;
+import ru.despitechernobyl.Reference;
+
+/**
+ * Шейдер «света» аномалии «Электра». Два режима (uniform {@code uMode}), оба берут копию кадра:
+ * <ul>
+ * <li><b>0, свет:</b> затемняет весь мир (как будто глаз привык к вспышке) и подсвечивает голубым светом поверхности вокруг ядра: по
+ * глубине кадра восстанавливается положение каждой точки в метрах от камеры, чем ближе к ядру, тем сильнее свет (цвет самой поверхности
+ * умножается на свет, поэтому земля и стены проступают из темноты, как в референсе). Небо не подсвечивается.</li>
+ * <li><b>1, свечение (bloom):</b> самые яркие пиксели (молнии, ядро) размываются вокруг себя, и тонкие линии получают мягкое сияние.</li>
+ * </ul>
+ * Если видеокарта не умеет шейдеры, ничего этого нет, остаются только сами молнии (один раз пишем причину в лог).
+ */
+@SideOnly(Side.CLIENT)
+final class ElectraShader {
+
+    private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
+
+    private static final String VERTEX = "#version 120\n"
+            + "uniform vec2 uScreen;\n"
+            + "varying vec2 vUv;\n"
+            + "void main() {\n"
+            + "    vUv = gl_Vertex.xy / uScreen;\n"
+            + "    gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;\n"
+            + "}\n";
+
+    private static final String FRAGMENT = "#version 120\n"
+            + "uniform sampler2D uScene;\n"
+            + "uniform sampler2D uDepth;\n"
+            + "uniform vec2 uScreen;\n"
+            + "uniform float uMode;\n"
+            + "uniform vec2 uCenter;\n"
+            + "uniform vec3 uCenterEye;\n"
+            + "uniform vec4 uProj;\n"
+            + "uniform float uLightR;\n"
+            + "uniform float uLight;\n"
+            + "uniform float uDark;\n"
+            + "uniform float uBloom;\n"
+            + "uniform float uBloomPx;\n"
+            + "uniform float uRegionPx;\n"
+            + "varying vec2 vUv;\n"
+            + "const vec3 TINT = vec3(0.55, 0.72, 1.0);\n"
+            + "void main() {\n"
+            + "    vec3 scene = texture2D(uScene, vUv).rgb;\n"
+            + "    vec3 col = scene;\n"
+            + "    if (uMode < 0.5) {\n"
+            + "        float depth = texture2D(uDepth, vUv).r;\n"
+            + "        col = scene * (1.0 - uDark);\n"
+            + "        if (depth < 0.9999 && uLight > 0.001) {\n"
+            + "            // положение точки в координатах камеры (метры): из глубины и параметров проекции\n"
+            + "            float ze = -uProj.w / (depth * 2.0 - 1.0 + uProj.z);\n"
+            + "            vec2 ndc = vUv * 2.0 - 1.0;\n"
+            + "            vec3 pe = vec3(ndc.x * (-ze) / uProj.x, ndc.y * (-ze) / uProj.y, ze);\n"
+            + "            float att = 1.0 - smoothstep(0.0, uLightR, length(pe - uCenterEye));\n"
+            + "            att *= att;\n"
+            + "            // освещённая поверхность: её цвет, умноженный на свет, и немного голубого\n"
+            + "            col += (scene * 1.5 + TINT * 0.14) * att * uLight;\n"
+            + "        }\n"
+            + "    } else {\n"
+            + "        vec2 dpx = (vUv - uCenter) * uScreen;\n"
+            + "        float region = 1.0 - smoothstep(0.55, 1.0, length(dpx) / uRegionPx);\n"
+            + "        if (region > 0.001) {\n"
+            + "            vec3 acc = vec3(0.0);\n"
+            + "            float ws = 0.0;\n"
+            + "            for (int i = 0; i < 14; i++) {\n"
+            + "                float fi = float(i);\n"
+            + "                float a = fi * 2.39996;\n"
+            + "                float rr = sqrt((fi + 0.5) / 14.0);\n"
+            + "                vec2 o = vec2(cos(a), sin(a)) * rr * uBloomPx / uScreen;\n"
+            + "                vec3 s = texture2D(uScene, vUv + o).rgb;\n"
+            + "                float m = smoothstep(0.62, 1.0, dot(s, vec3(0.2126, 0.7152, 0.0722)));\n"
+            + "                float w = 1.0 - rr * 0.6;\n"
+            + "                acc += s * m * w;\n"
+            + "                ws += w;\n"
+            + "                vec2 o2 = o * 0.3;\n"
+            + "                vec3 s2 = texture2D(uScene, vUv + o2).rgb;\n"
+            + "                float m2 = smoothstep(0.62, 1.0, dot(s2, vec3(0.2126, 0.7152, 0.0722)));\n"
+            + "                acc += s2 * m2 * w;\n"
+            + "                ws += w;\n"
+            + "            }\n"
+            + "            col += (acc / ws) * uBloom * region * vec3(0.6, 0.78, 1.0);\n"
+            + "        }\n"
+            + "    }\n"
+            + "    gl_FragColor = vec4(col, 1.0);\n"
+            + "}\n";
+
+    private static int program = -1;
+    private static boolean failed;
+
+    static int uScreen;
+    static int uScene;
+    static int uDepth;
+    static int uMode;
+    static int uCenter;
+    static int uCenterEye;
+    static int uProj;
+    static int uLightR;
+    static int uLight;
+    static int uDark;
+    static int uBloom;
+    static int uBloomPx;
+    static int uRegionPx;
+
+    private ElectraShader() {
+    }
+
+    /** Шейдер готов к работе (собирается при первом вызове). */
+    static boolean ready() {
+        if (failed) {
+            return false;
+        }
+        if (program >= 0) {
+            return true;
+        }
+        try {
+            ContextCapabilities caps = GLContext.getCapabilities();
+            if (!caps.OpenGL20) {
+                throw new IllegalStateException("OpenGL 2.0 is not supported");
+            }
+            int vs = compile(GL20.GL_VERTEX_SHADER, VERTEX);
+            int fs = compile(GL20.GL_FRAGMENT_SHADER, FRAGMENT);
+            int p = GL20.glCreateProgram();
+            GL20.glAttachShader(p, vs);
+            GL20.glAttachShader(p, fs);
+            GL20.glLinkProgram(p);
+            if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
+                throw new IllegalStateException("link: " + GL20.glGetProgramInfoLog(p, 4096));
+            }
+            GL20.glDeleteShader(vs);
+            GL20.glDeleteShader(fs);
+            uScreen = GL20.glGetUniformLocation(p, "uScreen");
+            uScene = GL20.glGetUniformLocation(p, "uScene");
+            uDepth = GL20.glGetUniformLocation(p, "uDepth");
+            uMode = GL20.glGetUniformLocation(p, "uMode");
+            uCenter = GL20.glGetUniformLocation(p, "uCenter");
+            uCenterEye = GL20.glGetUniformLocation(p, "uCenterEye");
+            uProj = GL20.glGetUniformLocation(p, "uProj");
+            uLightR = GL20.glGetUniformLocation(p, "uLightR");
+            uLight = GL20.glGetUniformLocation(p, "uLight");
+            uDark = GL20.glGetUniformLocation(p, "uDark");
+            uBloom = GL20.glGetUniformLocation(p, "uBloom");
+            uBloomPx = GL20.glGetUniformLocation(p, "uBloomPx");
+            uRegionPx = GL20.glGetUniformLocation(p, "uRegionPx");
+            program = p;
+            return true;
+        } catch (RuntimeException e) {
+            failed = true;
+            LOG.error("Electra light shader is disabled: {}", e.toString());
+            return false;
+        }
+    }
+
+    static int program() {
+        return program;
+    }
+
+    private static int compile(int type, String source) {
+        int shader = GL20.glCreateShader(type);
+        GL20.glShaderSource(shader, source);
+        GL20.glCompileShader(shader);
+        if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
+            throw new IllegalStateException("compile: " + GL20.glGetShaderInfoLog(shader, 4096));
+        }
+        return shader;
+    }
+}
