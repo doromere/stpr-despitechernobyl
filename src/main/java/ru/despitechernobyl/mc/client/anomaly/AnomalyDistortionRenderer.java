@@ -60,6 +60,7 @@ public final class AnomalyDistortionRenderer {
         double dome;
         /** Во сколько раз сильнее обычного дрожит воздух (у жарки растёт при разогреве и горении). */
         double heat = 1.0;
+        boolean fry;
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
@@ -144,6 +145,7 @@ public final class AnomalyDistortionRenderer {
             s.core = vortex ? Math.max(0.28, Math.min(0.62, tile.getRadius() * 1.15 / radius)) : 0.0;
             s.dome = vortex ? AnomalyEffects.shock(tile.getPos()) : 0.0;
             s.heat = fry ? FryFlames.heat(tile.getPos()) : 1.0;
+            s.fry = fry;
             spots.add(s);
         }
         if (spots.isEmpty()) {
@@ -185,7 +187,9 @@ public final class AnomalyDistortionRenderer {
             GL20.glUniform2f(AnomalyShader.uCenter, (float) (s.sx / w), (float) (s.sy / h));
             GL20.glUniform2f(AnomalyShader.uRadius, (float) (s.rx / w), (float) (s.ry / h));
             // смещение в долях экрана: пропорционально размеру на экране, но на большой дистанции не меньше пары пикселей
-            double ampPixels = Math.max(s.ry * 0.045, 2.4) * (pulse >= 0.0 ? 1.8 : 1.0) * s.heat;
+            // у жарки марево тоньше: мелкая дрожь воздуха, растущая при разогреве и горении, а не волны
+            double ampPixels = s.fry ? Math.max(s.ry * 0.010, 0.9) * s.heat
+                    : Math.max(s.ry * 0.045, 2.4) * (pulse >= 0.0 ? 1.8 : 1.0);
             GL20.glUniform1f(AnomalyShader.uAmp, (float) (ampPixels / h));
             GL20.glUniform1f(AnomalyShader.uStrength, (float) s.strength);
             GL20.glUniform1f(AnomalyShader.uPulse, (float) pulse);

@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -17,6 +18,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.anomaly.AnomalyNoise;
 import ru.despitechernobyl.core.anomaly.FryLook;
@@ -28,26 +30,33 @@ import ru.despitechernobyl.mc.config.ModConfig;
  * Вид аномалии «Жарка» по видео-референсу автора (геймплей Stalker 2). Форму и ритм считает {@link FryLook} (без Minecraft, с тестами),
  * здесь рисование:
  * <ul>
- * <li><b>Столб пламени:</b> несколько «языков» (полос, повёрнутых лицом к игроку вокруг вертикальной оси). Язык похож на копьё: у земли узкий,
- * шире в верхней трети, рваный кончик; снаружи оранжевое тело, внутри бело-жёлтое ядро. Языки колышутся и мерцают гладко по времени.
- * Столб рывком вырастает за 0.15 с, вверху вспыхивает огненный шар, потом остаётся тонкая струя, она отрывается от земли и гаснет.</li>
+ * <li><b>Столб пламени</b> из нескольких языков: полосы, повёрнутые лицом к игроку вокруг вертикальной оси, с текстурой пламени
+ * ({@code textures/fx/fry_flame.png}: 8 кадров в ряд, рисует {@code tools/gen_fry_textures.py}; язык похож на копьё: у земли точка, шире в
+ * верхней трети, рваный край, бело-жёлтое ядро, оранжевое тело, красноватый кончик). Кадры плавно перетекают друг в друга, языки гладко колышутся.
+ * Столб рывком вырастает за 0.15 с, вверху вспыхивает огненный шар ({@code fry_blob.png}), потом остаётся тонкая струя, она отрывается от земли
+ * и гаснет. Искры летят мягкими точками.</li>
  * <li><b>Разогрев</b> перед горением: земля краснеет, угольки разгораются, у земли встают маленькие язычки.</li>
  * <li><b>Угольки и тёплый свет:</b> после горения несколько секунд тлеют угольки, вокруг пламени тёплый оранжевый свет на земле и предметах
  * (шейдер {@link AnomalyLightShader}) и свечение (bloom).</li>
  * <li><b>Покой:</b> почти тихо: тлеющие угольки дышат, изредка вспыхивает маленький язычок (плавно растёт и опадает), воздух дрожит (марево
  * рисует {@link AnomalyDistortionRenderer} по {@link #heat}). Всё по времени, без рваного мерцания.</li>
  * </ul>
- * Дым и искры (обычные частицы Minecraft) добавляет {@link AnomalyEffects}.
+ * Своё пламя можно нарисовать поверх файлов текстур (те же имена, кадры в ряд): игра подхватит.
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 @SideOnly(Side.CLIENT)
 public final class FryFlames {
 
     private static final double DRAW_DISTANCE = 72.0;
-    private static final int OUTER_TONGUES = 7;
-    private static final int CORE_TONGUES = 3;
-    private static final int SAMPLES = 14;
+    private static final int OUTER_TONGUES = 5;
+    private static final int HOT_TONGUES = 2;
+    private static final int SAMPLES = 8;
     private static final int EMBERS = 10;
+    private static final int SPARKS = 26;
+    private static final int FRAMES = 8;
+    private static final double FLAME_FPS = 10.0;
+    private static final ResourceLocation TEX_FLAME = new ResourceLocation(Reference.MOD_ID, "textures/fx/fry_flame.png");
+    private static final ResourceLocation TEX_BLOB = new ResourceLocation(Reference.MOD_ID, "textures/fx/fry_blob.png");
 
     private static final class Eruption {
         final BlockPos pos;
@@ -77,6 +86,7 @@ public final class FryFlames {
         double light;
         double activity;
         double weight;
+        double sky;
     }
 
     private static final List<Eruption> ERUPTIONS = new ArrayList<>();
@@ -176,6 +186,7 @@ public final class FryFlames {
         PROJECTION.get(pr);
         AnomalyGlow.setCamera(view, pt);
         double time = now / 1.0e9;
+        double sky = clamp01((mc.world.getSunBrightness((float) pt) - 0.2) / 0.8); // 1 днём, 0 ночью
 
         List<Fx> list = new ArrayList<>();
         Fx dominant = null;
@@ -185,6 +196,7 @@ public final class FryFlames {
                 continue;
             }
             Fx f = computeFx(a, now, time);
+            f.sky = sky;
             list.add(f);
             if (f.weight > 0.02 && (dominant == null || f.weight > dominant.weight)) {
                 dominant = f;
@@ -196,7 +208,7 @@ public final class FryFlames {
             AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, true);
             AnomalyLightPost.Params p = lightParams(dominant, mv, pr, px, py, pz);
             p.mode = 0;
-            p.light = dominant.light * dominant.prox;
+            p.light = dominant.light * dominant.prox * (0.4 + 0.6 * (1.0 - sky)); // днём свет от огня слабее: земля не заливается
             p.dark = 0.0;
             AnomalyLightPost.run(w, h, p);
             if (ModConfig.ui.electraBloom) {
@@ -276,7 +288,7 @@ public final class FryFlames {
         f.time = time;
         double flick = FryLook.flicker(time, f.seed);
         if (f.t >= 0.0) {
-            f.light = FryLook.light(f.t) * 1.2 * flick;
+            f.light = FryLook.light(f.t) * flick;
             f.activity = Math.max(FryLook.jet(f.t), FryLook.fireball(f.t));
         } else if (f.charge > 0.0) {
             f.light = (0.08 + 0.5 * smooth(f.charge)) * flick;
@@ -301,23 +313,35 @@ public final class FryFlames {
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
     }
 
+    /** Включает текстуру пламени или шара с плавной фильтрацией (для текстур вне атласа блоков Minecraft берёт «ближайший пиксель»). */
+    private static void useTexture(ResourceLocation rl) {
+        GlStateManager.enableTexture2D();
+        Minecraft.getMinecraft().getTextureManager().bindTexture(rl);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+    }
+
     private static void drawFx(Fx f) {
         double t = f.t;
         double time = f.time;
         long seed = f.seed;
         boolean erupting = t >= 0.0 && t < FryLook.ERUPT_SECONDS;
         double charge = f.charge;
+        double chargeS = smooth(charge);
         double flick = FryLook.flicker(time, seed);
         double zoneR = Math.max(1.5, f.radius);
         double groundY = f.cy + 0.03;
-
-        // --- земля: тёплое пятно и угольки (светятся добавлением)
-        additive();
-        double chargeS = smooth(charge);
         double lightT = t >= 0.0 ? FryLook.light(t) : 0.0;
+        double idle = FryLook.idleFade(charge, t);
+        double hgt = erupting ? Math.max(FryLook.height(t), 0.12) * f.height : 0.0;
+
+        // --- земля: тёплое пятно, угольки, искры (светятся добавлением, текстуры не нужны)
+        GlStateManager.disableTexture2D();
+        additive();
         double breath = 0.5 + 0.5 * Math.sin(time * 0.8 + AnomalyNoise.rand(seed, 0, 220) * 6.28);
-        double groundAlpha = 0.035 + 0.03 * breath + 0.30 * chargeS + 0.40 * lightT;
-        AnomalyGlow.ground(f.cx, groundY, f.cz, zoneR * 1.1 + 0.4, groundAlpha, 1.0F, 0.34F, 0.08F);
+        AnomalyGlow.ground(f.cx, groundY, f.cz, zoneR * 1.1 + 0.4, 0.035 + 0.03 * breath + 0.22 * chargeS + 0.22 * lightT, 1.0F, 0.34F, 0.08F);
         double boost = (t >= 0.0 ? FryLook.embers(t) * 3.0 : 0.0) + chargeS * 2.5;
         if (f.dist < 56.0) {
             for (int i = 0; i < EMBERS; i++) {
@@ -328,9 +352,12 @@ public final class FryFlames {
                 AnomalyGlow.glow(f.cx + Math.cos(ang) * dist, groundY + 0.04, f.cz + Math.sin(ang) * dist, rad, Math.min(1.0, a), 1.0F, 0.42F, 0.12F);
             }
         }
+        if (erupting) {
+            drawSparks(f, hgt);
+        }
 
-        // --- язычки покоя (плавно вырастают и опадают); при разогреве и горении скрыты
-        double idle = FryLook.idleFade(charge, t);
+        // --- пламя (текстуры): язычки покоя, разогрев, столб, огненный шар
+        useTexture(TEX_FLAME);
         if (idle > 0.01 && f.dist < 56.0) {
             for (int lane = 0; lane < FryLook.LANES; lane++) {
                 long cycle = FryLook.lickCycle(seed, lane, time);
@@ -346,161 +373,206 @@ public final class FryFlames {
                 double dist = Math.sqrt(AnomalyNoise.rand(ls, 2, 232)) * zoneR * 0.7;
                 double top = (0.35 + 0.45 * AnomalyNoise.rand(ls, 3, 233)) * env;
                 double hw = 0.09 + 0.07 * AnomalyNoise.rand(ls, 4, 234);
-                tongue(f, f.cx + Math.cos(ang) * dist, f.cz + Math.sin(ang) * dist, 0.0, top, hw, 0.8 * env, 20 + lane, false);
+                tongue(f, f.cx + Math.cos(ang) * dist, f.cz + Math.sin(ang) * dist, 0.0, top, hw, 0.85 * env, 20 + lane, false);
             }
         }
-
-        // --- разогрев: маленькие язычки у земли, растут до конца разогрева
         if (t < 0.0 && charge > 0.0) {
             double top = f.height * (0.03 + 0.09 * chargeS);
             for (int k = 0; k < 3; k++) {
                 double ang = AnomalyNoise.rand(seed, k, 241) * Math.PI * 2.0;
                 double off = 0.25 * zoneR * AnomalyNoise.rand(seed, k, 242);
                 tongue(f, f.cx + Math.cos(ang) * off, f.cz + Math.sin(ang) * off, 0.0, top * (0.7 + 0.3 * AnomalyNoise.rand(seed, k, 243)),
-                        0.10 + 0.10 * chargeS, (0.35 + 0.55 * chargeS) * flick, 30 + k, false);
+                        0.10 + 0.10 * chargeS, (0.4 + 0.6 * chargeS) * flick, 30 + k, false);
             }
         }
-
-        // --- горение: столб пламени, огненный шар, свет
         if (erupting) {
-            double hgt = Math.max(FryLook.height(t), 0.12) * f.height;
             double lift = FryLook.lift(t);
             double jet = Math.max(FryLook.jet(t), 0.9 * (1.0 - smooth(t / 0.1)));
             double fb = FryLook.fireball(t);
             double widthF = FryLook.widthFactor(t);
-            double bodyInten = Math.max(jet, fb) * flick;
+            double bodyInten = Math.min(1.0, Math.max(jet, fb) * (0.9 + 0.1 * flick));
             for (int k = 0; k < OUTER_TONGUES; k++) {
                 double ang = AnomalyNoise.rand(seed, k, 251) * Math.PI * 2.0;
-                double off = 0.14 * f.width * AnomalyNoise.rand(seed, k, 252);
-                double hf = 0.80 + 0.20 * AnomalyNoise.rand(seed, k, 253);
-                double wf = 0.75 + 0.35 * AnomalyNoise.rand(seed, k, 254);
+                double off = 0.30 * f.width * AnomalyNoise.rand(seed, k, 252);
+                double hf = 0.74 + 0.26 * AnomalyNoise.rand(seed, k, 253);
+                double wf = 0.70 + 0.40 * AnomalyNoise.rand(seed, k, 254);
                 double top = hgt * hf;
                 tongue(f, f.cx + Math.cos(ang) * off, f.cz + Math.sin(ang) * off, top * lift, top, 0.5 * f.width * wf * widthF, bodyInten, k, false);
             }
-            for (int k = 0; k < CORE_TONGUES; k++) {
+            // горячее ядро поверх: те же кадры, уже и добавлением (белеет посередине)
+            for (int k = 0; k < HOT_TONGUES; k++) {
                 double ang = AnomalyNoise.rand(seed, k, 261) * Math.PI * 2.0;
-                double off = 0.06 * f.width * AnomalyNoise.rand(seed, k, 262);
-                double hf = 0.68 + 0.17 * AnomalyNoise.rand(seed, k, 263);
-                double wf = 0.45 + 0.15 * AnomalyNoise.rand(seed, k, 264);
-                double top = hgt * hf;
-                tongue(f, f.cx + Math.cos(ang) * off, f.cz + Math.sin(ang) * off, top * lift, top, 0.5 * f.width * wf * widthF, bodyInten, 10 + k, true);
+                double off = 0.08 * f.width * AnomalyNoise.rand(seed, k, 262);
+                double top = hgt * (0.62 + 0.16 * AnomalyNoise.rand(seed, k, 263));
+                tongue(f, f.cx + Math.cos(ang) * off, f.cz + Math.sin(ang) * off, top * lift, top, 0.5 * f.width * 0.5 * widthF, 0.55 * bodyInten, 10 + k, true);
             }
             if (fb > 0.01) {
-                double cyBall = f.cy + hgt * 0.68;
-                double r = 0.55 * f.width * widthF * 1.6;
-                for (int j = 0; j < 4; j++) {
+                useTexture(TEX_BLOB);
+                double cyBall = f.cy + hgt * 0.66;
+                double r = 0.55 * f.width * widthF * 1.7;
+                for (int j = 0; j < 3; j++) {
                     double ph = AnomalyNoise.rand(seed, j, 271) * Math.PI * 2.0;
-                    double ox = 0.32 * f.width * Math.sin(time * 2.1 + ph);
-                    double oy = 0.24 * f.width * Math.cos(time * 1.7 + 1.3 * ph);
-                    double bx = f.cx + AnomalyGlow.rightX * ox + AnomalyGlow.upX * oy;
-                    double by = cyBall + AnomalyGlow.upY * oy;
-                    double bz = f.cz + AnomalyGlow.rightZ * ox + AnomalyGlow.upZ * oy;
+                    double ox = 0.30 * f.width * Math.sin(time * 2.1 + ph);
+                    double oy = 0.22 * f.width * Math.cos(time * 1.7 + 1.3 * ph);
                     normal();
-                    AnomalyGlow.glow(bx, by, bz, r * (0.85 + 0.08 * j), 0.62 * fb, 1.0F, 0.50F, 0.13F);
-                    AnomalyGlow.glow(bx, by, bz, r * 0.6, 0.62 * fb, 1.0F, 0.80F, 0.35F);
+                    blob(f, ox, cyBall + oy, r * (0.85 + 0.12 * j), 0.95 * fb, j * 3 + 1, time * 0.6 + ph);
                 }
                 additive();
-                AnomalyGlow.glow(f.cx, cyBall, f.cz, r * 0.42, Math.min(1.0, 0.95 * fb * flick), 1.0F, 0.97F, 0.82F);
+                blob(f, 0.0, cyBall, r * 0.55, 0.55 * fb * flick, 5, time * 0.9);
             }
-            additive();
-            double lt = FryLook.light(t);
-            AnomalyGlow.glow(f.cx, f.cy + hgt * 0.5, f.cz, f.height * 0.9, 0.10 * lt * flick, 1.0F, 0.5F, 0.15F);
+        }
+
+        // --- общее свечение вокруг пламени
+        GlStateManager.disableTexture2D();
+        additive();
+        if (erupting) {
+            AnomalyGlow.glow(f.cx, f.cy + hgt * 0.5, f.cz, f.height * 0.9, 0.10 * lightT * flick, 1.0F, 0.5F, 0.15F);
         } else if (t >= FryLook.ERUPT_SECONDS) {
-            additive();
-            AnomalyGlow.glow(f.cx, f.cy + 0.5, f.cz, f.height * 0.6, 0.07 * FryLook.light(t), 1.0F, 0.45F, 0.12F);
+            AnomalyGlow.glow(f.cx, f.cy + 0.5, f.cz, f.height * 0.6, 0.07 * lightT, 1.0F, 0.45F, 0.12F);
         }
     }
 
-    // ---------- язык пламени
+    // ---------- искры
 
-    /** Цвет тела вдоль высоты: оранжевый, к кончику красный. */
-    private static void bodyColor(double h, float[] out) {
-        if (h < 0.45) {
-            out[0] = 1.0F;
-            out[1] = 0.62F;
-            out[2] = 0.18F;
-        } else if (h < 0.8) {
-            double k = (h - 0.45) / 0.35;
-            out[0] = 1.0F;
-            out[1] = (float) (0.62 - 0.16 * k);
-            out[2] = (float) (0.18 - 0.08 * k);
-        } else {
-            double k = (h - 0.8) / 0.2;
-            out[0] = (float) (1.0 - 0.15 * k);
-            out[1] = (float) (0.46 - 0.24 * k);
-            out[2] = 0.10F;
+    /** Искры из столба: мягкие точки летят вверх и в стороны по дуге и остывают от жёлтого к красному. Траектории считаются от зерна и времени. */
+    private static void drawSparks(Fx f, double hgt) {
+        double t = f.t;
+        for (int i = 0; i < SPARKS; i++) {
+            double birth = AnomalyNoise.rand(f.seed, i, 281) * 1.0;
+            double life = 0.5 + 0.8 * AnomalyNoise.rand(f.seed, i, 282);
+            double age = t - birth;
+            if (age <= 0.0 || age >= life) {
+                continue;
+            }
+            double u = age / life;
+            double ang = AnomalyNoise.rand(f.seed, i, 283) * Math.PI * 2.0;
+            double sp = 0.4 + 1.0 * AnomalyNoise.rand(f.seed, i, 284);
+            double vy = 2.5 + 3.5 * AnomalyNoise.rand(f.seed, i, 285);
+            double y0 = 0.1 + 0.5 * AnomalyNoise.rand(f.seed, i, 286) * hgt / f.height;
+            double x = f.cx + Math.cos(ang) * (0.15 + sp * age);
+            double z = f.cz + Math.sin(ang) * (0.15 + sp * age);
+            double y = f.cy + y0 + vy * age - 1.5 * 3.0 * age * age;
+            if (y < f.cy) {
+                continue;
+            }
+            double a = Math.pow(1.0 - u, 1.3);
+            double rad = 0.05 + 0.04 * AnomalyNoise.rand(f.seed, i, 287);
+            AnomalyGlow.glow(x, y, z, rad, a, 1.0F, (float) (0.85 - 0.6 * u), (float) (0.40 - 0.32 * u));
         }
     }
 
-    /** Цвет ядра вдоль высоты: бело-жёлтое, к кончику жёлтое. */
-    private static void coreColor(double h, float[] out) {
-        double k = clamp01((h - 0.3) / 0.6);
-        out[0] = 1.0F;
-        out[1] = (float) (0.94 - 0.16 * k);
-        out[2] = (float) (0.60 - 0.30 * k);
+    // ---------- текстурные примитивы
+
+    /** Кадр {@code frame} (0..7) из ряда в атласе: границы по U с отступом полпикселя, чтобы плавная фильтрация не цепляла соседний кадр. */
+    private static double u0(int frame) {
+        return (double) frame / FRAMES + 0.5 / (64.0 * FRAMES);
+    }
+
+    private static double u1(int frame) {
+        return (double) (frame + 1) / FRAMES - 0.5 / (64.0 * FRAMES);
     }
 
     /**
-     * Один язык пламени: вертикальная полоса, повёрнутая лицом к игроку, профиль ширины «копьё» ({@link FryLook#tongueShape}), боковая раскачка
-     * ({@link FryLook#sway}) и рваный край ({@link FryLook#edge}), поперёк мягкие края. Тело рисуется обычным смешиванием (остаётся оранжевым даже
-     * на ярком небе), ядро добавлением (белеет).
+     * Один язык пламени: вертикальная полоса из {@value #SAMPLES} звеньев, повёрнутая лицом к игроку вокруг вертикальной оси, с кадром
+     * из атласа пламени. Нужный кадр плавно переходит в следующий: сначала рисуется текущий, поверх следующий с растущей прозрачностью.
+     * Форма «копья» уже нарисована в текстуре, поэтому здесь только размеры и лёгкая раскачка ({@link FryLook#sway}).
      *
-     * @param bottom  высота низа над землёй, блоков
-     * @param top     высота верха над землёй, блоков
-     * @param halfMax полуширина в самом широком месте, блоков
-     * @param inten   яркость 0..1
-     * @param k       номер языка (фаза движения)
-     * @param core    истинно: внутреннее горячее ядро (узкое, светлое, добавлением)
+     * @param bottom   высота низа над землёй, блоков
+     * @param top      высота верха над землёй, блоков
+     * @param halfMax  полуширина в самом широком месте, блоков
+     * @param inten    яркость 0..1
+     * @param k        номер языка (сдвиг кадров и фаза раскачки)
+     * @param additive истинно: рисовать добавлением (горячее ядро), иначе обычным смешиванием (оранжевое тело)
      */
-    private static void tongue(Fx f, double bx, double bz, double bottom, double top, double halfMax, double inten, int k, boolean core) {
+    private static void tongue(Fx f, double bx, double bz, double bottom, double top, double halfMax, double inten, int k, boolean additive) {
         if (inten < 0.02 || top - bottom < 0.02 || halfMax < 0.005) {
             return;
         }
-        if (core) {
+        if (additive) {
             additive();
         } else {
             normal();
         }
-        float[] c = new float[3];
-        double[][] pos = new double[SAMPLES][3];
-        double[] hw = new double[SAMPLES];
-        double[] al = new double[SAMPLES];
-        float[][] col = new float[SAMPLES][3];
+        double pos = f.time * FLAME_FPS + k * 2.3;
+        int frame = ((int) Math.floor(pos) % FRAMES + FRAMES) % FRAMES;
+        double mix = pos - Math.floor(pos);
+        double quadHalf = halfMax * 1.19; // самое широкое место в текстуре занимает 84% ширины кадра
+        double[][] p = new double[SAMPLES][3];
+        double[] rt = new double[SAMPLES * 2];
         for (int i = 0; i < SAMPLES; i++) {
             double h = (double) i / (SAMPLES - 1);
-            double y = f.cy + bottom + (top - bottom) * h;
-            double sx = FryLook.sway(h, f.time, f.seed, k) * (core ? 0.6 : 1.0);
-            double sz = FryLook.sway(h, f.time, f.seed, k + 50) * (core ? 0.6 : 1.0);
-            pos[i][0] = bx + sx;
-            pos[i][1] = y;
-            pos[i][2] = bz + sz;
-            hw[i] = halfMax * FryLook.tongueShape(h) * FryLook.edge(h, f.time, f.seed, k);
-            double fade = smooth(h / 0.07) * (1.0 - smooth((h - 0.78) / 0.22));
-            al[i] = inten * fade * (core ? 0.85 : 0.92);
-            if (core) {
-                coreColor(h, c);
-            } else {
-                bodyColor(h, c);
-            }
-            col[i][0] = c[0];
-            col[i][1] = c[1];
-            col[i][2] = c[2];
+            double sx = FryLook.sway(h, f.time, f.seed, k) * 0.55;
+            double sz = FryLook.sway(h, f.time, f.seed, k + 50) * 0.55;
+            p[i][0] = bx + sx;
+            p[i][1] = f.cy + bottom + (top - bottom) * h;
+            p[i][2] = bz + sz;
+            double[] r = right(p[i]);
+            rt[i * 2] = r[0];
+            rt[i * 2 + 1] = r[1];
         }
-        // профиль поперёк: края прозрачные, середина полная
-        double[] across = {-1.0, -0.55, 0.55, 1.0};
-        double[] acrossA = {0.0, 1.0, 1.0, 0.0};
+        quads(p, rt, quadHalf, frame, inten);
+        if (mix > 0.02) {
+            quads(p, rt, quadHalf, (frame + 1) % FRAMES, inten * mix);
+        }
+    }
+
+    private static void quads(double[][] p, double[] rt, double half, int frame, double alpha) {
+        float a = (float) Math.max(0.0, Math.min(1.0, alpha));
+        double ua = u0(frame);
+        double ub = u1(frame);
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-        for (int i = 0; i + 1 < SAMPLES; i++) {
-            double[] rt0 = right(pos[i]);
-            double[] rt1 = right(pos[i + 1]);
-            for (int s = 0; s < 3; s++) {
-                put(buf, pos[i], rt0, hw[i] * across[s], col[i], al[i] * acrossA[s]);
-                put(buf, pos[i + 1], rt1, hw[i + 1] * across[s], col[i + 1], al[i + 1] * acrossA[s]);
-                put(buf, pos[i + 1], rt1, hw[i + 1] * across[s + 1], col[i + 1], al[i + 1] * acrossA[s + 1]);
-                put(buf, pos[i], rt0, hw[i] * across[s + 1], col[i], al[i] * acrossA[s + 1]);
-            }
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+        for (int i = 0; i + 1 < p.length; i++) {
+            double h0 = (double) i / (p.length - 1);
+            double h1 = (double) (i + 1) / (p.length - 1);
+            // у текстуры верх картинки (v=0) это кончик пламени
+            double v0 = 1.0 - h0;
+            double v1 = 1.0 - h1;
+            buf.pos(p[i][0] - rt[i * 2] * half, p[i][1], p[i][2] - rt[i * 2 + 1] * half).tex(ua, v0).color(1.0F, 1.0F, 1.0F, a).endVertex();
+            buf.pos(p[i][0] + rt[i * 2] * half, p[i][1], p[i][2] + rt[i * 2 + 1] * half).tex(ub, v0).color(1.0F, 1.0F, 1.0F, a).endVertex();
+            buf.pos(p[i + 1][0] + rt[i * 2 + 2] * half, p[i + 1][1], p[i + 1][2] + rt[i * 2 + 3] * half).tex(ub, v1).color(1.0F, 1.0F, 1.0F, a).endVertex();
+            buf.pos(p[i + 1][0] - rt[i * 2 + 2] * half, p[i + 1][1], p[i + 1][2] - rt[i * 2 + 3] * half).tex(ua, v1).color(1.0F, 1.0F, 1.0F, a).endVertex();
+        }
+        tess.draw();
+    }
+
+    /**
+     * Облако огненного шара: квадрат с кадром из атласа шаров, лицом к камере, повёрнутый на {@code angle}. Как у языков, кадр плавно
+     * переходит в следующий.
+     *
+     * @param ox     смещение по горизонтали «вправо» от экрана, блоков
+     * @param cy     высота центра над миром, блоков
+     * @param radius полуразмер квадрата, блоков
+     */
+    private static void blob(Fx f, double ox, double cy, double radius, double alpha, int frameOffset, double angle) {
+        double pos = f.time * FLAME_FPS * 0.8 + frameOffset;
+        int frame = ((int) Math.floor(pos) % FRAMES + FRAMES) % FRAMES;
+        double mix = pos - Math.floor(pos);
+        drawBlob(f, ox, cy, radius, alpha, frame, angle);
+        if (mix > 0.02) {
+            drawBlob(f, ox, cy, radius, alpha * mix, (frame + 1) % FRAMES, angle);
+        }
+    }
+
+    private static void drawBlob(Fx f, double ox, double cy, double radius, double alpha, int frame, double angle) {
+        float a = (float) Math.max(0.0, Math.min(1.0, alpha));
+        double ua = u0(frame);
+        double ub = u1(frame);
+        double cx = f.cx + AnomalyGlow.rightX * ox;
+        double cz = f.cz + AnomalyGlow.rightZ * ox;
+        double ca = Math.cos(angle);
+        double sa = Math.sin(angle);
+        double[][] corner = {{-1, -1, 0, 1}, {1, -1, 1, 1}, {1, 1, 1, 0}, {-1, 1, 0, 0}};
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+        for (double[] c : corner) {
+            double rx = (c[0] * ca - c[1] * sa) * radius;
+            double ry = (c[0] * sa + c[1] * ca) * radius;
+            double u = c[2] == 0 ? ua : ub;
+            buf.pos(cx + AnomalyGlow.rightX * rx + AnomalyGlow.upX * ry, cy + AnomalyGlow.upY * ry, cz + AnomalyGlow.rightZ * rx + AnomalyGlow.upZ * ry)
+                    .tex(u, c[3]).color(1.0F, 1.0F, 1.0F, a).endVertex();
         }
         tess.draw();
     }
@@ -514,9 +586,5 @@ public final class FryFlames {
             return new double[] {1.0, 0.0};
         }
         return new double[] {-tz / len, tx / len};
-    }
-
-    private static void put(BufferBuilder buf, double[] p, double[] rt, double off, float[] c, double a) {
-        buf.pos(p[0] + rt[0] * off, p[1], p[2] + rt[1] * off).color(c[0], c[1], c[2], (float) Math.max(0.0, Math.min(1.0, a))).endVertex();
     }
 }
