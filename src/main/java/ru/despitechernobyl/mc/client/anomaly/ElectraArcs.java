@@ -55,11 +55,21 @@ public final class ElectraArcs {
     private static final double CORE_HEIGHT = 1.0;
 
     /** Толщина нити в пикселях (полуширина) при высоте экрана 1080; на другом экране масштабируется. */
-    private static final double HALF_PX = 1.25;
+    private static final double HALF_PX = 1.6;
 
     // профиль мягкого свечения: радиус (в долях) и яркость на нём
-    private static final double[] RING_R = {0.0, 0.10, 0.22, 0.38, 0.58, 0.80, 1.0};
-    private static final double[] RING_A = {1.0, 0.80, 0.52, 0.28, 0.12, 0.035, 0.0};
+    private static final int RINGS = 14;
+    private static final double[] RING_R = new double[RINGS + 1];
+    private static final double[] RING_A = new double[RINGS + 1];
+
+    static {
+        for (int i = 0; i <= RINGS; i++) {
+            double r = (double) i / RINGS;
+            RING_R[i] = r;
+            double k = 1.0 - r * r * (3.0 - 2.0 * r); // 1 в центре, 0 на краю, без изломов
+            RING_A[i] = k * k;
+        }
+    }
 
     private static final class Burst {
         final BlockPos pos;
@@ -291,8 +301,8 @@ public final class ElectraArcs {
                 double distEye = Math.max(0.5, -p.centerEye[2]);
                 double reachPx = dominant.reach * pr[5] * h / (2.0 * distEye);
                 ElectraPost.capture(w, h, false);
-                p.bloom = 2.6 * dominant.activity * dominant.prox;
-                p.bloomPx = h * 0.014;
+                p.bloom = 4.0 * dominant.activity * dominant.prox;
+                p.bloomPx = h * 0.02;
                 p.regionPx = Math.min(h * 1.2, reachPx * 1.9 + h * 0.08);
                 ElectraPost.run(w, h, p);
             }
@@ -383,7 +393,7 @@ public final class ElectraArcs {
                 if (cache.ballSlot != f.slot) {
                     cache.ballSlot = f.slot;
                     cache.ball = ElectraBolts.ball(slotSeed, f.cx, f.coreY, f.cz, f.reach * ElectraLook.ballScale(f.blastT),
-                            ElectraLook.primaries(f.blastT, radius), cache.targets);
+                            ElectraLook.primaries(f.blastT, radius), cache.targets, f.cy);
                 }
                 drawBolts(cache.ball, ballEnv * Math.min(1.0, 0.6 + 0.5 * f.flick));
             }
@@ -393,7 +403,7 @@ public final class ElectraArcs {
                 if (cache.longSlot != longSlot) {
                     cache.longSlot = longSlot;
                     int count = ElectraLook.longBolts(f.blastT, f.seed, longSlot);
-                    cache.longs = truncate(world, ElectraBolts.longBolts(slotSeed + 17L, f.cx, f.coreY, f.cz, f.reach, count));
+                    cache.longs = truncate(world, ElectraBolts.longBolts(slotSeed + 17L, f.cx, f.coreY, f.cz, f.reach, count, f.cy));
                 }
                 drawBolts(cache.longs, boltEnv * Math.min(1.0, 0.7 + 0.4 * f.flick));
             }
@@ -402,7 +412,7 @@ public final class ElectraArcs {
             if (cache.ballSlot != f.slot) {
                 cache.ballSlot = f.slot;
                 double c = f.charge;
-                cache.ball = ElectraBolts.ball(slotSeed, f.cx, f.coreY, f.cz, f.reach * (0.3 + 0.5 * c), 2 + (int) (10.0 * c * c), cache.targets);
+                cache.ball = ElectraBolts.ball(slotSeed, f.cx, f.coreY, f.cz, f.reach * (0.3 + 0.5 * c), 2 + (int) (10.0 * c * c), cache.targets, f.cy);
             }
             drawBolts(cache.ball, (0.3 + 0.55 * f.charge) * Math.min(1.0, 0.55 + 0.6 * f.flick));
         } else {
@@ -504,7 +514,7 @@ public final class ElectraArcs {
             if (b.depth < 2) {
                 ribbon(b.pts, halfPx * taper * 7.0, 0.25F, 0.42F, 1.0F, (float) (a * 0.10));
             }
-            ribbon(b.pts, halfPx * taper * 2.8, 0.45F, 0.62F, 1.0F, (float) (a * 0.30));
+            ribbon(b.pts, halfPx * taper * 3.0, 0.45F, 0.62F, 1.0F, (float) (a * 0.36));
             ribbon(b.pts, halfPx * taper, 0.95F, 0.97F, 1.0F, (float) Math.min(1.0, a * 1.1));
         }
     }

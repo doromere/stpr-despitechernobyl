@@ -15,9 +15,9 @@ public class ElectraBoltsTest {
 
     @Test
     public void sameSeedSameBallDifferentSeedDifferent() {
-        List<ElectraBolts.Bolt> a = ElectraBolts.ball(7L, 0, 1, 0, 3.0, 20, null);
-        List<ElectraBolts.Bolt> b = ElectraBolts.ball(7L, 0, 1, 0, 3.0, 20, null);
-        List<ElectraBolts.Bolt> c = ElectraBolts.ball(8L, 0, 1, 0, 3.0, 20, null);
+        List<ElectraBolts.Bolt> a = ElectraBolts.ball(7L, 0, 1, 0, 3.0, 20, null, 0.0);
+        List<ElectraBolts.Bolt> b = ElectraBolts.ball(7L, 0, 1, 0, 3.0, 20, null, 0.0);
+        List<ElectraBolts.Bolt> c = ElectraBolts.ball(8L, 0, 1, 0, 3.0, 20, null, 0.0);
         assertEquals(a.size(), b.size());
         for (int i = 0; i < a.size(); i++) {
             assertEquals(a.get(i).pts[a.get(i).pts.length - 1][0], b.get(i).pts[b.get(i).pts.length - 1][0], 0.0);
@@ -29,7 +29,7 @@ public class ElectraBoltsTest {
     @Test
     public void ballHasManyBranchesAllFiniteAndNearTheCenter() {
         double reach = 3.0;
-        List<ElectraBolts.Bolt> ball = ElectraBolts.ball(1L, 5, 2, -4, reach, 24, null);
+        List<ElectraBolts.Bolt> ball = ElectraBolts.ball(1L, 5, 2, -4, reach, 24, null, 0.0);
         int primary = 0;
         int forks = 0;
         for (ElectraBolts.Bolt b : ball) {
@@ -51,7 +51,7 @@ public class ElectraBoltsTest {
 
     @Test
     public void forksStartOnAnEarlierBolt() {
-        List<ElectraBolts.Bolt> ball = ElectraBolts.ball(3L, 0, 1, 0, 2.5, 12, null);
+        List<ElectraBolts.Bolt> ball = ElectraBolts.ball(3L, 0, 1, 0, 2.5, 12, null, 0.0);
         for (int i = 0; i < ball.size(); i++) {
             ElectraBolts.Bolt f = ball.get(i);
             if (f.depth == 0) {
@@ -71,29 +71,54 @@ public class ElectraBoltsTest {
     }
 
     @Test
-    public void primariesStartAtTheCenterAndMostGoUpOrSideways() {
-        List<ElectraBolts.Bolt> ball = ElectraBolts.ball(11L, 0, 1.2, 0, 3.0, 40, null);
-        int low = 0;
-        int total = 0;
+    public void primariesStartAtTheCenterAndGoInAllDirectionsButNeverUnderTheGround() {
+        double ground = 0.0;
+        List<ElectraBolts.Bolt> ball = ElectraBolts.ball(11L, 0, 1.2, 0, 3.0, 60, null, ground);
+        int up = 0;
+        int down = 0;
         for (ElectraBolts.Bolt b : ball) {
+            for (double[] p : b.pts) {
+                assertTrue("point under the ground: " + p[1], p[1] >= ground - 1e-9);
+            }
             if (b.depth != 0) {
                 continue;
             }
-            total++;
             assertEquals(0.0, b.pts[0][0], 1e-9);
             assertEquals(1.2, b.pts[0][1], 1e-9);
             double[] end = b.pts[b.pts.length - 1];
-            if (end[1] < 1.2 - 0.6 * 3.0) {
-                low++;
+            if (end[1] > 1.2) {
+                up++;
+            } else {
+                down++;
             }
         }
-        assertTrue("few rays should dive deep under the center: " + low + " of " + total, low < total / 3);
+        assertTrue("rays go up: " + up, up > 15);
+        assertTrue("rays also go down, to the ground: " + down, down > 8);
+    }
+
+    @Test
+    public void downwardRaysEndOnTheGround() {
+        List<ElectraBolts.Bolt> ball = ElectraBolts.ball(5L, 0, 1.0, 0, 5.0, 40, null, 0.0);
+        int onGround = 0;
+        for (ElectraBolts.Bolt b : ball) {
+            if (b.depth == 0 && Math.abs(b.pts[b.pts.length - 1][1]) < 1e-6) {
+                onGround++;
+            }
+        }
+        assertTrue("some rays must land on the ground: " + onGround, onGround >= 5);
+    }
+
+    @Test
+    public void clipToGroundShortensOnlyDownwardRays() {
+        assertEquals(5.0, ElectraBolts.clipToGround(new double[] {0, 2, 0}, new double[] {0, 1, 0}, 5.0, 0.0), 1e-9);
+        assertEquals(2.0, ElectraBolts.clipToGround(new double[] {0, 2, 0}, new double[] {0, -1, 0}, 5.0, 0.0), 1e-9);
+        assertEquals(1.0, ElectraBolts.clipToGround(new double[] {0, 2, 0}, new double[] {0, -1, 0}, 1.0, 0.0), 1e-9);
     }
 
     @Test
     public void aimedBoltsReachTheirTargets() {
         double[][] targets = {{3, 1, 0}, {0, 2, -4}};
-        List<ElectraBolts.Bolt> ball = ElectraBolts.ball(2L, 0, 1, 0, 3.0, 10, targets);
+        List<ElectraBolts.Bolt> ball = ElectraBolts.ball(2L, 0, 1, 0, 3.0, 10, targets, 0.0);
         double[] end0 = ball.get(0).pts[ball.get(0).pts.length - 1];
         assertEquals(3.0, end0[0], 1e-9);
         assertEquals(1.0, end0[1], 1e-9);
@@ -109,7 +134,7 @@ public class ElectraBoltsTest {
 
     @Test
     public void longBoltsAreLongAndUpward() {
-        List<ElectraBolts.Bolt> bolts = ElectraBolts.longBolts(4L, 0, 1, 0, 3.0, 3);
+        List<ElectraBolts.Bolt> bolts = ElectraBolts.longBolts(4L, 0, 1, 0, 3.0, 3, 0.0);
         int mains = 0;
         for (ElectraBolts.Bolt b : bolts) {
             if (b.depth == 0) {
@@ -138,8 +163,8 @@ public class ElectraBoltsTest {
 
     @Test
     public void zeroCountsGiveNothing() {
-        assertTrue(ElectraBolts.ball(1L, 0, 0, 0, 3.0, 0, null).isEmpty());
-        assertTrue(ElectraBolts.longBolts(1L, 0, 0, 0, 3.0, 0).isEmpty());
+        assertTrue(ElectraBolts.ball(1L, 0, 0, 0, 3.0, 0, null, -1.0).isEmpty());
+        assertTrue(ElectraBolts.longBolts(1L, 0, 0, 0, 3.0, 0, -1.0).isEmpty());
         assertTrue(ElectraBolts.sparks(1L, 0, 0, 0, 3.0, 0).isEmpty());
     }
 }

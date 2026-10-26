@@ -114,7 +114,7 @@ public final class ElectraLook {
 
     /** Сколько основных нитей в клубке в момент {@code t} для зоны радиуса {@code radius} (больше зона, больше нитей; к концу вдвое меньше). */
     public static int primaries(double t, int radius) {
-        double base = 14.0 + 2.0 * Math.max(1, Math.min(8, radius));
+        double base = 18.0 + 3.0 * Math.max(1, Math.min(8, radius));
         return Math.max(4, (int) Math.round(base * lerp(1.0, 0.45, t / BALL_SECONDS)));
     }
 
@@ -143,7 +143,7 @@ public final class ElectraLook {
 
     /** Свет в покое: едва заметное голубое свечение, чуть дышит (по номеру кадра). */
     public static double idleLight(long seed, long slot) {
-        return 0.06 + 0.05 * rand(seed, slot / 6, 21);
+        return 0.10 + 0.08 * rand(seed, slot / 6, 21);
     }
 
     /** Доля ядра (сгусток света) при зарядке 0..1: разгорается и в конце уже почти полная. */

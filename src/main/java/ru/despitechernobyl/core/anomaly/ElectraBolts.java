@@ -85,14 +85,30 @@ public final class ElectraBolts {
         return pts;
     }
 
-    /** Растит нить и её ответвления (до уровня 2). Ответвления отходят от случайных точек, чуть наружу от центра клубка. */
-    private static void grow(List<Bolt> out, Random rng, double[] start, double[] dir, double length, int depth, double[] center, double power) {
+    /** Длина луча из {@code start} по {@code dir}, обрезанная по земле (плоскость {@code groundY}): молния не уходит под землю, а упирается в неё. */
+    static double clipToGround(double[] start, double[] dir, double length, double groundY) {
+        if (dir[1] >= -1.0e-6) {
+            return length;
+        }
+        double hit = (start[1] - groundY) / -dir[1];
+        return Math.max(0.15, Math.min(length, hit));
+    }
+
+    /** Растит нить и её ответвления (до уровня 2). Ответвления отходят от случайных точек, чуть наружу от центра клубка; ниже земли не идут. */
+    private static void grow(List<Bolt> out, Random rng, double[] start, double[] dir, double length, int depth, double[] center, double power,
+                             double groundY) {
         if (out.size() >= MAX_BOLTS) {
             return;
         }
         int levels = depth == 0 ? 4 : depth == 1 ? 3 : 2;
+        length = clipToGround(start, dir, length, groundY);
         double[] end = {start[0] + dir[0] * length, start[1] + dir[1] * length, start[2] + dir[2] * length};
         double[][] pts = jag(rng, start, end, levels, depth == 0 ? 0.16 : 0.2);
+        for (double[] pt : pts) {
+            if (pt[1] < groundY) {
+                pt[1] = groundY; // излом не уводит точку под землю
+            }
+        }
         out.add(new Bolt(pts, depth, power));
         if (depth >= 2) {
             return;
@@ -108,17 +124,18 @@ public final class ElectraBolts {
             double[] child = unit(tangent[0] * 0.5 + outward[0] * 0.25 + r[0] * 0.85, tangent[1] * 0.5 + outward[1] * 0.25 + r[1] * 0.85,
                     tangent[2] * 0.5 + outward[2] * 0.25 + r[2] * 0.85);
             double childLen = length * (0.22 + 0.32 * rng.nextDouble()) * (depth == 0 ? 1.0 : 0.75);
-            grow(out, rng, pts[i], child, childLen, depth + 1, center, power * 0.85);
+            grow(out, rng, pts[i], child, childLen, depth + 1, center, power * 0.85, groundY);
         }
     }
 
     // ---------- что рисуем
 
     /**
-     * Клубок: {@code primaries} основных нитей из центра {@code (cx, cy, cz)} в случайные стороны (чаще вверх и в стороны, чем вниз, в землю),
-     * длиной 45..120% от {@code reach}. Первые нити (не больше трёх) нацеливаются на {@code targets} (живые существа рядом: молния бьёт в них).
+     * Клубок: {@code primaries} основных нитей из центра {@code (cx, cy, cz)} во все стороны (чуть чаще вверх), длиной 45..120% от
+     * {@code reach}; нити, что идут вниз, упираются в землю на высоте {@code groundY}. Первые нити (не больше трёх) нацеливаются на
+     * {@code targets} (живые существа рядом: молния бьёт в них).
      */
-    public static List<Bolt> ball(long seed, double cx, double cy, double cz, double reach, int primaries, double[][] targets) {
+    public static List<Bolt> ball(long seed, double cx, double cy, double cz, double reach, int primaries, double[][] targets, double groundY) {
         Random rng = new Random(seed);
         List<Bolt> out = new ArrayList<>();
         double[] c = {cx, cy, cz};
@@ -132,13 +149,10 @@ public final class ElectraBolts {
                 length = Math.max(0.5, len(new double[] {t[0] - cx, t[1] - cy, t[2] - cz}));
             } else {
                 dir = randomUnit(rng);
-                if (dir[1] < -0.2) {
-                    dir[1] = -dir[1] * 0.5; // ниже земли не идём: отражаем вверх
-                    dir = unit(dir[0], dir[1], dir[2]);
-                }
+                dir = unit(dir[0], dir[1] * 0.9 + 0.12, dir[2]); // шар, слегка вытянутый вверх
                 length = reach * (0.45 + 0.75 * rng.nextDouble());
             }
-            grow(out, rng, c, dir, length, 0, c, 1.0);
+            grow(out, rng, c, dir, length, 0, c, 1.0, groundY);
         }
         return out;
     }
@@ -147,7 +161,7 @@ public final class ElectraBolts {
      * Длинные молнии: {@code count} нитей из центра на 1.6..2.8 длины {@code reach}, больше вверх и в стороны. Клиент обрезает их по первому
      * твёрдому блоку, куда они попадают.
      */
-    public static List<Bolt> longBolts(long seed, double cx, double cy, double cz, double reach, int count) {
+    public static List<Bolt> longBolts(long seed, double cx, double cy, double cz, double reach, int count, double groundY) {
         Random rng = new Random(seed);
         List<Bolt> out = new ArrayList<>();
         double[] c = {cx, cy, cz};
@@ -166,7 +180,7 @@ public final class ElectraBolts {
                 double[] t = unit(pts[idx + 1][0] - pts[idx - 1][0], pts[idx + 1][1] - pts[idx - 1][1], pts[idx + 1][2] - pts[idx - 1][2]);
                 double[] r = randomUnit(rng);
                 double[] cd = unit(t[0] * 0.5 + r[0], t[1] * 0.5 + r[1], t[2] * 0.5 + r[2]);
-                grow(out, rng, pts[idx], cd, length * (0.12 + 0.18 * rng.nextDouble()), 1, c, 0.8);
+                grow(out, rng, pts[idx], cd, length * (0.12 + 0.18 * rng.nextDouble()), 1, c, 0.8, groundY);
             }
         }
         return out;
