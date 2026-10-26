@@ -40,13 +40,7 @@ public final class ElectraLook {
 
     /** Псевдослучайное число 0..1 из трёх чисел (одинаковые входы дают одинаковый результат; для кадров анимации и тестов). */
     public static double rand(long seed, long a, long b) {
-        long h = seed * 0x9E3779B97F4A7C15L + a * 0xC2B2AE3D27D4EB4FL + b * 0x165667B19E3779F9L;
-        h ^= h >>> 33;
-        h *= 0xFF51AFD7ED558CCDL;
-        h ^= h >>> 33;
-        h *= 0xC4CEB9FE1A85EC53L;
-        h ^= h >>> 33;
-        return (h >>> 11) * (1.0 / (1L << 53));
+        return AnomalyNoise.rand(seed, a, b);
     }
 
     /** Номер кадра анимации (по {@link #SLOTS_PER_SECOND}) для момента {@code seconds}. */
