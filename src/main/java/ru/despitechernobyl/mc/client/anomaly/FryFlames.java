@@ -291,7 +291,7 @@ public final class FryFlames {
                 double distEye = Math.max(0.5, -p.centerEye[2]);
                 double reachPx = dominant.height * pr[5] * h / (2.0 * distEye);
                 AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, false);
-                p.bloom = 2.2 * dominant.body * dominant.prox;
+                p.bloom = 2.2 * dominant.body * dominant.prox * (0.35 + 0.65 * (1.0 - sky));
                 p.bloomPx = h * 0.018;
                 p.regionPx = Math.min(h * 1.2, reachPx * 1.6 + h * 0.08);
                 AnomalyLightPost.run(w, h, p);
@@ -420,10 +420,11 @@ public final class FryFlames {
 
         // --- общее свечение вокруг пламени: мягкий спрайт со сглаженным профилем (кольца AnomalyGlow на таком большом размере видны ступеньками)
         useTexture(TEX_SPARK);
+        double dayDim = 0.25 + 0.75 * (1.0 - f.sky); // днём на ярком небе сияние выглядело бы белёсой дымкой: приглушаем
         if (f.body > 0.01) {
-            halo(f.cx, f.cy + f.height * 0.45, f.cz, f.height * 0.95, 0.11 * f.body * flick);
+            halo(f.cx, f.cy + f.height * 0.45, f.cz, f.height * 0.95, 0.11 * f.body * flick * dayDim);
         } else if (t >= 0.0 && lightT > 0.01) {
-            halo(f.cx, f.cy + 0.5, f.cz, f.height * 0.65, 0.08 * lightT);
+            halo(f.cx, f.cy + 0.5, f.cz, f.height * 0.65, 0.08 * lightT * dayDim);
         }
     }
 
