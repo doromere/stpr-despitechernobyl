@@ -13,6 +13,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import org.lwjgl.opengl.GL11;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.anomaly.FryRules;
 import ru.despitechernobyl.core.anomaly.SpringboardRules;
 import ru.despitechernobyl.core.anomaly.VortexRules;
 import ru.despitechernobyl.mc.config.GameplayConfig;
@@ -70,7 +71,7 @@ public final class AnomalyMarkerRenderer {
             double cx = a.getPos().getX() + 0.5;
             double cz = a.getPos().getZ() + 0.5;
             double y0 = a.getPos().getY() - SpringboardRules.ZONE_DEPTH;
-            double y1 = a.getPos().getY() + SpringboardRules.ZONE_HEIGHT;
+            double y1 = a.getPos().getY() + (a.getKind() == TileEntityAnomaly.Kind.FRY ? FryRules.ZONE_HEIGHT : SpringboardRules.ZONE_HEIGHT); // столб жарки выше
             ring(cx, y0, cz, a.getRadius(), 1.0F, 0.65F, 0.15F);
             ring(cx, y1, cz, a.getRadius(), 1.0F, 0.65F, 0.15F);
             if (a.getKind() == TileEntityAnomaly.Kind.VORTEX) {
