@@ -42,6 +42,32 @@ final class AnomalyLightPost {
     static final int SCENE = 0;
     static final int BASE = 1;
 
+    /**
+     * Считает положение точки мира {@code (x, y, z)} (обычно ядро аномалии) в координатах камеры и на экране (0..1) и кладёт в {@code p}.
+     * Ложь, если точка за спиной камеры. {@code (px, py, pz)} это положение ног наблюдателя: вершины мира рисуются относительно ног, а в видовой
+     * матрице уже есть смещение на высоту глаз.
+     */
+    static boolean fillCenter(Params p, double x, double y, double z, float[] mv, float[] pr, double px, double py, double pz) {
+        double dx = x - px;
+        double dy = y - py;
+        double dz = z - pz;
+        double ex = mv[0] * dx + mv[4] * dy + mv[8] * dz + mv[12];
+        double ey = mv[1] * dx + mv[5] * dy + mv[9] * dz + mv[13];
+        double ez = mv[2] * dx + mv[6] * dy + mv[10] * dz + mv[14];
+        p.centerEye[0] = ex;
+        p.centerEye[1] = ey;
+        p.centerEye[2] = ez;
+        double cw = pr[3] * ex + pr[7] * ey + pr[11] * ez + pr[15];
+        if (cw < 0.05) {
+            p.centerU = 0.5;
+            p.centerV = 0.5;
+            return false;
+        }
+        p.centerU = ((pr[0] * ex + pr[4] * ey + pr[8] * ez + pr[12]) / cw) * 0.5 + 0.5;
+        p.centerV = ((pr[1] * ex + pr[5] * ey + pr[9] * ez + pr[13]) / cw) * 0.5 + 0.5;
+        return true;
+    }
+
     private static int sceneTexture = -1;
     private static int baseTexture = -1;
     private static int depthTexture = -1;

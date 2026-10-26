@@ -69,6 +69,14 @@ public final class AnomalyEffects {
                     ElectraArcs.discharge(pos, radius);
                     spawnElectraDischarge(Minecraft.getMinecraft().world, pos, radius);
                     break;
+                case PacketAnomalyTrigger.FRY_CHARGE:
+                    CHARGING.put(pos.toImmutable(), now);
+                    break;
+                case PacketAnomalyTrigger.FRY_ERUPT:
+                    CHARGING.remove(pos);
+                    FryFlames.erupt(pos);
+                    spawnFryBurst(Minecraft.getMinecraft().world, pos, radius);
+                    break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:
                     CHARGING.remove(pos);
                     TRIGGERS.put(pos.toImmutable(), now);
@@ -124,6 +132,20 @@ public final class AnomalyEffects {
         return Math.min(1.0, t / ELECTRA_RAMP_SECONDS);
     }
 
+    /** Насколько жарка «разогрелась» 0..1 (0 в покое, за {@link ru.despitechernobyl.core.anomaly.FryLook#CHARGE_SECONDS} секунды растёт до 1). */
+    public static double fryCharge(BlockPos pos) {
+        Long start = CHARGING.get(pos);
+        if (start == null) {
+            return 0.0;
+        }
+        double t = (AnomalyClock.nanoTime() - start) / 1.0e9;
+        if (t > 30.0) {
+            CHARGING.remove(pos); // сообщение о выбросе потерялось
+            return 0.0;
+        }
+        return Math.min(1.0, t / ru.despitechernobyl.core.anomaly.FryLook.CHARGE_SECONDS);
+    }
+
     /** Раз в тик: частицы у воронок и электр рядом с игроком. */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -137,6 +159,8 @@ public final class AnomalyEffects {
             }
             if (tile.getKind() == TileEntityAnomaly.Kind.VORTEX) {
                 spawnVortexAmbient(mc.world, tile.getPos(), tile.getRadius(), chargeLevel(tile.getPos()));
+            } else if (tile.getKind() == TileEntityAnomaly.Kind.FRY) {
+                spawnFryAmbient(mc.world, tile.getPos(), tile.getRadius());
             }
         }
     }
@@ -160,6 +184,55 @@ public final class AnomalyEffects {
             value = Math.max(value, 1.0 - pulse * 0.8); // разряд: дымка вспыхивает сразу и держится
         }
         return Math.max(0.0, Math.min(1.0, value));
+    }
+
+    /** Жарка вспыхнула: россыпь искр и горячих капель вверх из столба (само пламя рисует {@link FryFlames}). */
+    private static void spawnFryBurst(World world, BlockPos pos, int radius) {
+        if (world == null) {
+            return;
+        }
+        double cx = pos.getX() + 0.5;
+        double cy = pos.getY() + 0.15;
+        double cz = pos.getZ() + 0.5;
+        for (int i = 0; i < 14 + radius * 3; i++) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double dist = Math.sqrt(RANDOM.nextDouble()) * Math.max(0.5, radius * 0.5);
+            world.spawnParticle(EnumParticleTypes.FLAME, cx + Math.cos(ang) * dist, cy, cz + Math.sin(ang) * dist,
+                    Math.cos(ang) * 0.04, 0.18 + RANDOM.nextDouble() * 0.30, Math.sin(ang) * 0.04);
+        }
+        for (int i = 0; i < 6; i++) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            world.spawnParticle(EnumParticleTypes.LAVA, cx + Math.cos(ang) * 0.4, cy + 0.5, cz + Math.sin(ang) * 0.4, 0.0, 0.0, 0.0);
+        }
+    }
+
+    /** Жарка рядом с игроком раз в тик: пока горит, искры и дым вдоль столба; после горения дым поднимается ещё пару секунд; в покое редкая струйка дыма. */
+    private static void spawnFryAmbient(World world, BlockPos pos, int radius) {
+        double cx = pos.getX() + 0.5;
+        double cy = pos.getY();
+        double cz = pos.getZ() + 0.5;
+        double t = FryFlames.eruptSeconds(pos);
+        double h = 3.0 + 0.35 * radius;
+        if (t >= 0.0 && t < ru.despitechernobyl.core.anomaly.FryLook.ERUPT_SECONDS) {
+            for (int i = 0; i < 2; i++) {
+                double hh = RANDOM.nextDouble() * h * 0.9;
+                world.spawnParticle(EnumParticleTypes.FLAME, cx + (RANDOM.nextDouble() - 0.5) * 0.5, cy + hh, cz + (RANDOM.nextDouble() - 0.5) * 0.5,
+                        (RANDOM.nextDouble() - 0.5) * 0.03, 0.10 + RANDOM.nextDouble() * 0.12, (RANDOM.nextDouble() - 0.5) * 0.03);
+            }
+            if (RANDOM.nextInt(3) == 0) {
+                world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL, cx + (RANDOM.nextDouble() - 0.5) * 0.6, cy + h * (0.6 + 0.4 * RANDOM.nextDouble()),
+                        cz + (RANDOM.nextDouble() - 0.5) * 0.6, 0.0, 0.05, 0.0);
+            }
+        } else if (t >= 0.0 && t < ru.despitechernobyl.core.anomaly.FryLook.ERUPT_SECONDS + 2.0) {
+            if (RANDOM.nextInt(4) == 0) {
+                world.spawnParticle(EnumParticleTypes.SMOKE_LARGE, cx + (RANDOM.nextDouble() - 0.5) * 0.8, cy + 0.3 + RANDOM.nextDouble() * 1.5,
+                        cz + (RANDOM.nextDouble() - 0.5) * 0.8, 0.0, 0.04, 0.0);
+            }
+        } else if (RANDOM.nextInt(60) == 0) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double dist = Math.sqrt(RANDOM.nextDouble()) * Math.max(1.0, radius * 0.7);
+            world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL, cx + Math.cos(ang) * dist, cy + 0.1, cz + Math.sin(ang) * dist, 0.0, 0.03, 0.0);
+        }
     }
 
     /** Разряд электры: несколько комьев земли подпрыгивают у центра (молнии, свет и ядро рисует {@link ElectraArcs}). */

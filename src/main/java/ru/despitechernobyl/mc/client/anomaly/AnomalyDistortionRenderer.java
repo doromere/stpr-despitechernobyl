@@ -58,6 +58,8 @@ public final class AnomalyDistortionRenderer {
         double swirl;
         double core;
         double dome;
+        /** Во сколько раз сильнее обычного дрожит воздух (у жарки растёт при разогреве и горении). */
+        double heat = 1.0;
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
@@ -94,14 +96,17 @@ public final class AnomalyDistortionRenderer {
         List<Spot> spots = new ArrayList<>();
         for (TileEntityAnomaly tile : anomalies) {
             boolean vortex = tile.getKind() == TileEntityAnomaly.Kind.VORTEX;
+            boolean fry = tile.getKind() == TileEntityAnomaly.Kind.FRY;
             if (tile.getKind() == TileEntityAnomaly.Kind.ELECTRA) {
                 continue; // электра воздух не искажает: её вид рисует ElectraArcs (молнии, свечение, засветка кадра)
             }
             // у воронки искажение покрывает всю область втягивания, у трамплина зону срабатывания
-            double radius = vortex ? VortexRules.pullRadius(tile.getRadius(), GameplayConfig.anomaly.vortexPullRadiusScale) * 0.85 : tile.getRadius();
+            // у жарки марево над всей зоной и выше (столб пламени высокий)
+            double radius = vortex ? VortexRules.pullRadius(tile.getRadius(), GameplayConfig.anomaly.vortexPullRadiusScale) * 0.85
+                    : fry ? tile.getRadius() * 1.2 + 0.4 : tile.getRadius();
             // центр искажения: купол над землёй, чуть выше маркера
             double cx = tile.getPos().getX() + 0.5;
-            double cy = tile.getPos().getY() + (vortex ? 0.9 : radius * 0.45); // у воронки центр купола чуть выше земли
+            double cy = tile.getPos().getY() + (vortex ? 0.9 : fry ? 1.6 + 0.2 * tile.getRadius() : radius * 0.45); // у воронки центр купола чуть выше земли
             double cz = tile.getPos().getZ() + 0.5;
             double dx = cx - camX;
             double dy = cy - camY;
@@ -138,6 +143,7 @@ public final class AnomalyDistortionRenderer {
             // купол дымки: примерно с зону срабатывания, в долях области искажения
             s.core = vortex ? Math.max(0.28, Math.min(0.62, tile.getRadius() * 1.15 / radius)) : 0.0;
             s.dome = vortex ? AnomalyEffects.shock(tile.getPos()) : 0.0;
+            s.heat = fry ? FryFlames.heat(tile.getPos()) : 1.0;
             spots.add(s);
         }
         if (spots.isEmpty()) {
@@ -179,7 +185,7 @@ public final class AnomalyDistortionRenderer {
             GL20.glUniform2f(AnomalyShader.uCenter, (float) (s.sx / w), (float) (s.sy / h));
             GL20.glUniform2f(AnomalyShader.uRadius, (float) (s.rx / w), (float) (s.ry / h));
             // смещение в долях экрана: пропорционально размеру на экране, но на большой дистанции не меньше пары пикселей
-            double ampPixels = Math.max(s.ry * 0.045, 2.4) * (pulse >= 0.0 ? 1.8 : 1.0);
+            double ampPixels = Math.max(s.ry * 0.045, 2.4) * (pulse >= 0.0 ? 1.8 : 1.0) * s.heat;
             GL20.glUniform1f(AnomalyShader.uAmp, (float) (ampPixels / h));
             GL20.glUniform1f(AnomalyShader.uStrength, (float) s.strength);
             GL20.glUniform1f(AnomalyShader.uPulse, (float) pulse);

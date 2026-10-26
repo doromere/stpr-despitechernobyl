@@ -232,7 +232,7 @@ public final class ElectraArcs {
             AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, true);
             AnomalyLightPost.Params p = new AnomalyLightPost.Params();
             p.mode = 0;
-            fillCenter(p, dominant, mv, pr, px, py, pz);
+            AnomalyLightPost.fillCenter(p, dominant.cx, dominant.coreY, dominant.cz, mv, pr, px, py, pz);
             p.proj[0] = pr[0];
             p.proj[1] = pr[5];
             p.proj[2] = pr[10];
@@ -272,7 +272,7 @@ public final class ElectraArcs {
         if (post && ModConfig.ui.electraBloom && dominant.activity > 0.02) {
             AnomalyLightPost.Params p = new AnomalyLightPost.Params();
             p.mode = 1;
-            if (fillCenter(p, dominant, mv, pr, px, py, pz)) {
+            if (AnomalyLightPost.fillCenter(p, dominant.cx, dominant.coreY, dominant.cz, mv, pr, px, py, pz)) {
                 double distEye = Math.max(0.5, -p.centerEye[2]);
                 double reachPx = dominant.reach * pr[5] * h / (2.0 * distEye);
                 AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, false);
@@ -282,29 +282,6 @@ public final class ElectraArcs {
                 AnomalyLightPost.run(w, h, p);
             }
         }
-    }
-
-    /** Положение ядра в координатах камеры и на экране (0..1). Ложь, если ядро за спиной камеры. */
-    private static boolean fillCenter(AnomalyLightPost.Params p, Fx f, float[] mv, float[] pr, double px, double py, double pz) {
-        // вершины мира рисуются относительно ног игрока; в видовой матрице уже есть смещение на высоту глаз
-        double dx = f.cx - px;
-        double dy = f.coreY - py;
-        double dz = f.cz - pz;
-        double ex = mv[0] * dx + mv[4] * dy + mv[8] * dz + mv[12];
-        double ey = mv[1] * dx + mv[5] * dy + mv[9] * dz + mv[13];
-        double ez = mv[2] * dx + mv[6] * dy + mv[10] * dz + mv[14];
-        p.centerEye[0] = ex;
-        p.centerEye[1] = ey;
-        p.centerEye[2] = ez;
-        double cw = pr[3] * ex + pr[7] * ey + pr[11] * ez + pr[15];
-        if (cw < 0.05) {
-            p.centerU = 0.5;
-            p.centerV = 0.5;
-            return false;
-        }
-        p.centerU = ((pr[0] * ex + pr[4] * ey + pr[8] * ez + pr[12]) / cw) * 0.5 + 0.5;
-        p.centerV = ((pr[1] * ex + pr[5] * ey + pr[9] * ez + pr[13]) / cw) * 0.5 + 0.5;
-        return true;
     }
 
     private static Fx computeFx(TileEntityAnomaly a, long now, double time, double sky, double px, double py, double pz) {
