@@ -18,8 +18,11 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GLContext;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.anomaly.FuzzLook;
+import ru.despitechernobyl.core.anomaly.FuzzSway;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
 import ru.despitechernobyl.mc.anomaly.TileEntityFuzz;
@@ -35,6 +38,10 @@ import ru.despitechernobyl.mc.anomaly.TileEntityFuzz;
  * Когда существо касается пуха (сообщение {@code FUZZ_TOUCH} от сервера, раз в 5 тиков), пряди дрожат сильнее и чуть светлеют с тёплым оттенком;
  * потом за секунду успокаиваются. Всё считается от времени, без случайных перебросов по кадрам. Положения, форму и ритм считает {@link FuzzLook}
  * (без Minecraft, с тестами); длину столба передаёт сервер.
+ * <p>
+ * Если есть модель автора ({@link FuzzModel}, файлы делает {@code tools/prepare_fuzz_model.py}), рисуется она, а не пряди: тёмно-серая полупрозрачная сетка
+ * из .glb, подогнанная под зону маркера (по горизонтали по радиусу, по вертикали по длине столба) и едва заметно колышущаяся ({@link FuzzSway}:
+ * верх у потолка стоит, свободный конец качается туда-сюда, плюс мелкое дрожание волокон). Прядей и хлопьев тогда нет. Без модели рисуются пряди.
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 @SideOnly(Side.CLIENT)
@@ -76,12 +83,37 @@ public final class FuzzRenderer {
         double dist2;
     }
 
+    /** Один столб, который рисуем моделью автора в этом кадре. */
+    private static final class ModelDraw {
+        double cx;
+        double cz;
+        double top;
+        double length;
+        int radius;
+        double bright;
+        double fade;
+        double phase;
+        long seed;
+        float r;
+        float g;
+        float b;
+    }
+
     private static final Map<BlockPos, Column> COLUMNS = new HashMap<>();
     private static final Item[] ITEMS = new Item[MAX_STRAND_ITEMS];
     private static final FuzzLook.Flake FLAKE = new FuzzLook.Flake();
     private static final double[] SWAY = new double[2];
     private static final double[] TINT = new double[3];
     private static int itemCount;
+    private static final double[] DRIVE = new double[2];
+    private static final double[] FLUTTER = new double[2];
+    private static float[] modelX = new float[0];
+    private static float[] modelY = new float[0];
+    private static float[] modelZ = new float[0];
+    private static int mipmappedTexture = -1;
+    /** Насколько модель ниже потолка (блоков): чтобы верхние грани не мигали вровень с плоскостью потолка. */
+    private static final double MODEL_TOP_GAP = 0.02;
+    private static final double MODEL_MAX_STRETCH = 1.25;
 
     static {
         for (int i = 0; i < ITEMS.length; i++) {
@@ -137,6 +169,8 @@ public final class FuzzRenderer {
         // хлопья нужно рисовать после прядей, поэтому сначала собираем всё, потом рисуем; параметры столбов для хлопьев запоминаем в этих списках
         java.util.List<double[]> flakeColumns = new java.util.ArrayList<>();
         java.util.List<TileEntityFuzz> flakeTiles = new java.util.ArrayList<>();
+        java.util.List<ModelDraw> modelDraws = new java.util.ArrayList<>();
+        FuzzModel model = FuzzModel.get();
         for (TileEntityAnomaly a : AnomalyRegistry.anomaliesIn(mc.world)) {
             if (a.getKind() != TileEntityAnomaly.Kind.FUZZ || !(a instanceof TileEntityFuzz) || columns >= MAX_COLUMNS) {
                 continue;
@@ -177,6 +211,23 @@ public final class FuzzRenderer {
             double bright = FuzzLook.brightness(light, col.flare);
             FuzzLook.tint(TINT, col.flare);
             double distFade = Math.max(0.0, Math.min(1.0, (DRAW_DISTANCE - dist) / 12.0));
+            if (model != null) { // модель автора вместо прядей и хлопьев
+                ModelDraw md = new ModelDraw();
+                md.cx = cx;
+                md.cz = cz;
+                md.top = top;
+                md.length = length;
+                md.radius = radius;
+                md.bright = FuzzLook.modelBrightness(light, col.flare);
+                md.fade = distFade;
+                md.phase = col.phase;
+                md.seed = seed;
+                md.r = (float) (TINT[0] * md.bright);
+                md.g = (float) (TINT[1] * md.bright);
+                md.b = (float) (TINT[2] * md.bright);
+                modelDraws.add(md);
+                continue;
+            }
             for (FuzzLook.Strand s : col.strands) {
                 if (itemCount >= MAX_STRAND_ITEMS) {
                     break;
@@ -201,7 +252,7 @@ public final class FuzzRenderer {
             flakeColumns.add(new double[] {cx, cz, top, length, radius, bright * distFade, col.phase, seed});
             flakeTiles.add(tile);
         }
-        if (itemCount == 0 && flakeColumns.isEmpty()) {
+        if (itemCount == 0 && flakeColumns.isEmpty() && modelDraws.isEmpty()) {
             return;
         }
         GlStateManager.pushMatrix();
@@ -214,6 +265,14 @@ public final class FuzzRenderer {
         GlStateManager.depthMask(false);
         GlStateManager.enableTexture2D();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        if (!modelDraws.isEmpty()) {
+            // текстура модели с обычной (не предумноженной) прозрачностью; тест прозрачности выключаем: альфа у текстуры слабая и иначе её отсекло бы
+            GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                    GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+            GlStateManager.disableAlpha();
+            drawModels(model, modelDraws);
+            GlStateManager.enableAlpha();
+        }
         drawStrands(px, pz);
         drawFlakes(flakeColumns, view, px, pz);
         GlStateManager.depthMask(true);
@@ -228,6 +287,71 @@ public final class FuzzRenderer {
                 it.remove();
             }
         }
+    }
+
+    /**
+     * Рисует модель автора для каждого столба: каждая вершина сдвигается колыханием ({@link FuzzSway}: ведущее качание столба на высоту вершины плюс мелкое
+     * дрожание волокон), потом все треугольники выводятся одним проходом. Модель вытягивается так, чтобы её верх был у потолка, а низ у конца столба
+     * (по вертикали не больше чем в {@link #MODEL_MAX_STRETCH} раза от размеров модели), по горизонтали так, чтобы радиус модели совпал с радиусом зоны.
+     * Цвет у модели общий (тёмно-серый из текстуры), порядок треугольников не важен: слои слабой прозрачности складываются почти одинаково в любом порядке.
+     */
+    private static void drawModels(FuzzModel m, java.util.List<ModelDraw> draws) {
+        int n = m.vertexCount();
+        if (modelX.length < n) {
+            modelX = new float[n];
+            modelY = new float[n];
+            modelZ = new float[n];
+        }
+        useModelTexture();
+        double height = Math.max(1.0e-6, m.top - m.bottom);
+        Tessellator tess = Tessellator.getInstance();
+        for (ModelDraw d : draws) {
+            double sxz = Math.max(0.3, d.radius / Math.max(0.1, m.radius));
+            double sy = Math.min(MODEL_MAX_STRETCH, d.length / height);
+            double amp = FuzzSway.amplitude(d.length);
+            FuzzSway.drive(DRIVE, d.seed, d.phase);
+            double driveX = DRIVE[0] * amp;
+            double driveZ = DRIVE[1] * amp;
+            double yTop = d.top - MODEL_TOP_GAP;
+            for (int i = 0; i < n; i++) {
+                double x = m.pos[i * 3];
+                double y = m.pos[i * 3 + 1];
+                double z = m.pos[i * 3 + 2];
+                double hh = m.h[i];
+                FuzzSway.flutter(FLUTTER, d.phase, x, z, hh, d.length);
+                double bend = m.bend[i];
+                modelX[i] = (float) (d.cx + x * sxz + driveX * bend + FLUTTER[0]);
+                modelY[i] = (float) (yTop - (m.top - y) * sy);
+                modelZ[i] = (float) (d.cz + z * sxz + driveZ * bend + FLUTTER[1]);
+            }
+            BufferBuilder buf = tess.getBuffer();
+            buf.begin(GL11.GL_TRIANGLES, DefaultVertexFormats.POSITION_TEX_COLOR);
+            float a = (float) d.fade;
+            for (int k = 0; k < m.idx.length; k++) {
+                int i = m.idx[k];
+                buf.pos(modelX[i], modelY[i], modelZ[i]).tex(m.uv[i * 2], m.uv[i * 2 + 1]).color(d.r, d.g, d.b, a).endVertex();
+            }
+            tess.draw();
+        }
+    }
+
+    /** Текстура модели: линейная фильтрация с мипмапами (мелкие волокна не рябят вдали) и повтор развёртки (её координаты выходят за 0..1). */
+    private static void useModelTexture() {
+        net.minecraft.client.renderer.texture.ITextureObject tex = Minecraft.getMinecraft().getTextureManager().getTexture(FuzzModel.TEXTURE);
+        Minecraft.getMinecraft().getTextureManager().bindTexture(FuzzModel.TEXTURE);
+        tex = Minecraft.getMinecraft().getTextureManager().getTexture(FuzzModel.TEXTURE);
+        boolean mips = false;
+        if (tex != null && GLContext.getCapabilities().OpenGL30) {
+            if (mipmappedTexture != tex.getGlTextureId()) {
+                GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
+                mipmappedTexture = tex.getGlTextureId();
+            }
+            mips = true;
+        }
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, mips ? GL11.GL_LINEAR_MIPMAP_LINEAR : GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
     }
 
     private static void useTexture(ResourceLocation rl) {

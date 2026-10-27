@@ -210,6 +210,9 @@ public class FuzzLookTest {
         assertEquals(1.0, FuzzLook.brightness(15, 0.0), 1e-9);
         assertTrue(FuzzLook.brightness(8, 0.0) > FuzzLook.brightness(3, 0.0));
         assertTrue(FuzzLook.brightness(15, 1.0) <= 1.2 + 1e-9);
+        assertEquals(0.70, FuzzLook.modelBrightness(0, 0.0), 1e-9);
+        assertEquals(1.0, FuzzLook.modelBrightness(15, 0.0), 1e-9);
+        assertTrue(FuzzLook.modelBrightness(15, 1.0) <= 1.1 + 1e-9 && FuzzLook.modelBrightness(7, 0.0) > FuzzLook.modelBrightness(2, 0.0));
         assertEquals(1.0, FuzzLook.shiver(0.0), 0.0);
         assertEquals(2.2, FuzzLook.shiver(1.0), 1e-9);
         double[] c = new double[3];

@@ -200,6 +200,15 @@ public final class FuzzLook {
         return b * (1.0 + 0.2 * clamp01(flare));
     }
 
+    /**
+     * Яркость модели пуха (она и сама тёмно-серая и полупрозрачная, поэтому в тёмном месте гасим её слабее, чем пряди): от 0.7 в темноте до 1 на свету;
+     * при касании чуть ярче.
+     */
+    public static double modelBrightness(int light, double flare) {
+        double b = 0.70 + 0.30 * clamp01(light / 15.0);
+        return b * (1.0 + 0.1 * clamp01(flare));
+    }
+
     /** Цвет пуха (красный, зелёный, синий в 0..1): бледно-серый с едва заметным тёплым оттенком, при вспышке едва теплеет. */
     public static void tint(double[] out, double flare) {
         double f = 0.12 * clamp01(flare);
