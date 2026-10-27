@@ -72,6 +72,7 @@ public final class AnomalyEffects {
             switch (event) {
                 case PacketAnomalyTrigger.VORTEX_CHARGE:
                     CHARGING.put(pos.toImmutable(), now);
+                    AnomalySounds.vortexCharge(pos);
                     break;
                 case PacketAnomalyTrigger.ELECTRA_CHARGE:
                     CHARGING.put(pos.toImmutable(), now);

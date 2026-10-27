@@ -38,10 +38,12 @@ EVENTS = {
     "anomaly_springboard_ambient": ("ambient", True),  # трамплин в покое: редкий низкий гул, играет сам раз в 8..14 секунд, пока игрок рядом
     "anomaly_springboard_launch": ("block", True),     # трамплин подбросил: удар
     "anomaly_springboard_whoosh": ("block", True),     # трамплин подбросил: свист (звучит вместе с ударом)
+    "anomaly_vortex_idle": ("ambient", True),   # воронка в покое: ровный низкий гул, зацикливается, слышно вокруг воронки
+    "anomaly_vortex_charge": ("block", True),   # воронка сработала: нарастающий гул, пик около 2.4 с (в этот момент разряд), потом спад
 }
 
 # события, которые игра проигрывает по кругу: из них делаются бесшовные петли (обрезается затухание в конце, конец сводится с началом)
-LOOPS = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "bio_level_1", "bio_level_2", "bio_level_3_death", "psi_level_1", "psi_level_2", "psi_level_3_death"}
+LOOPS = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "bio_level_1", "bio_level_2", "bio_level_3_death", "psi_level_1", "psi_level_2", "psi_level_3_death", "anomaly_vortex_idle"}
 
 # усиление при конвертации, децибелы (по умолчанию 0). Нужно, если запись заметно тише остальных звуков.
 # Исходный файл в art/audio не меняется. Чтобы отключить, поставьте 0 или удалите строку и запустите prepare_sound.py ещё раз.

@@ -166,5 +166,17 @@
     "sounds": [
       "despitechernobyl:anomaly_springboard_whoosh"
     ]
+  },
+  "anomaly_vortex_idle": {
+    "category": "ambient",
+    "sounds": [
+      "despitechernobyl:anomaly_vortex_idle"
+    ]
+  },
+  "anomaly_vortex_charge": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_vortex_charge"
+    ]
   }
 }

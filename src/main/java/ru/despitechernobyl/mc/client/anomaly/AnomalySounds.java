@@ -22,7 +22,8 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 /**
  * Звуки аномалий на клиенте. Звук привязан к месту в мире (затухает с расстоянием, файлы моно), играется на клиенте по тем же сообщениям сервера, что и вид
  * ({@link AnomalyEffects}), поэтому слышен там же, где видно. Общая громкость: настройка {@code ui.soundVolume}. Событие без файла молчит (в журнал
- * ничего не пишется). Сейчас озвучен трамплин: удар и свист при подбросе, а рядом с ним в покое раз в 8..14 секунд редкий низкий гул.
+ * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул) и воронка (ровный гул вокруг, при срабатывании
+ * нарастающий звук с пиком в момент разряда).
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 @SideOnly(Side.CLIENT)
@@ -33,6 +34,12 @@ public final class AnomalySounds {
     private static final Random RANDOM = new Random();
     /** Когда (по времени мира, тики) трамплин в {@code pos} в следующий раз гудит. */
     private static final Map<BlockPos, Long> NEXT_AMBIENT = new HashMap<>();
+    /** Дальше этого расстояния (блоков) зацикленный гул воронки не включаем (слышно примерно до 16..24 блоков). */
+    private static final double LOOP_RANGE = 30.0;
+    /** Ровный гул воронки: у каждой воронки свой зацикленный звук, пока игрок в пределах {@link #LOOP_RANGE}. */
+    private static final Map<BlockPos, AnomalyLoopSound> LOOPS = new HashMap<>();
+    /** Звук срабатывания воронки рассчитан на 2.5 секунды до пика (разряда): при другой зарядке в настройках слегка меняем темп. */
+    private static final double VORTEX_CHARGE_SOUND_SECONDS = 2.5;
 
     private AnomalySounds() {
     }
@@ -58,12 +65,26 @@ public final class AnomalySounds {
         play(ModSounds.ANOMALY_SPRINGBOARD_WHOOSH, x, y, z, 0.85F, 1.0F, 0.08F);
     }
 
+    /** Воронка сработала: нарастающий гул, пик которого приходится на разряд; при другой длительности зарядки темп слегка подстраивается (не сильнее чем на четверть). */
+    static void vortexCharge(BlockPos pos) {
+        double seconds = Math.max(0.5, ru.despitechernobyl.mc.config.GameplayConfig.anomaly.vortexChargeSeconds);
+        float pitch = (float) Math.max(0.8, Math.min(1.25, VORTEX_CHARGE_SOUND_SECONDS / seconds));
+        play(ModSounds.ANOMALY_VORTEX_CHARGE, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1.4F, pitch, 0.0F);
+    }
+
     /** Раз в тик: рядом с трамплином в покое иногда звучит низкий гул (у каждого свой случайный ритм). */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (event.phase != TickEvent.Phase.END || mc.world == null || mc.player == null || mc.isGamePaused()) {
-            NEXT_AMBIENT.clear();
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (mc.world == null || mc.player == null) {
+            NEXT_AMBIENT.clear(); // вышли из мира: забываем расписание и зацикленные звуки (сами завершатся)
+            LOOPS.clear();
+            return;
+        }
+        if (mc.isGamePaused()) {
             return;
         }
         long now = mc.world.getTotalWorldTime();
@@ -71,6 +92,10 @@ public final class AnomalySounds {
             return;
         }
         for (TileEntityAnomaly a : AnomalyRegistry.anomaliesIn(mc.world)) {
+            if (a.getKind() == TileEntityAnomaly.Kind.VORTEX) {
+                ensureVortexLoop(mc, a);
+                continue;
+            }
             if (a.getKind() != TileEntityAnomaly.Kind.SPRINGBOARD) {
                 continue;
             }
@@ -87,5 +112,24 @@ public final class AnomalySounds {
                 NEXT_AMBIENT.put(pos.toImmutable(), now + 160L + RANDOM.nextInt(120)); // дальше раз в 8..14 секунд
             }
         }
+    }
+
+    /** Включает ровный гул воронки, если игрок рядом (а звука ещё нет); при зарядке гул приглушается, чтобы не мешал звуку срабатывания. */
+    private static void ensureVortexLoop(Minecraft mc, TileEntityAnomaly a) {
+        BlockPos pos = a.getPos();
+        if (pos.distanceSq(mc.player.getPosition()) > LOOP_RANGE * LOOP_RANGE) {
+            return;
+        }
+        AnomalyLoopSound existing = LOOPS.get(pos);
+        if (existing != null && !existing.isDonePlaying()) {
+            return;
+        }
+        if (mc.getSoundHandler().getAccessor(ModSounds.ANOMALY_VORTEX_IDLE.getSoundName()) == null) {
+            return; // нет файла: тишина
+        }
+        AnomalyLoopSound sound = new AnomalyLoopSound(ModSounds.ANOMALY_VORTEX_IDLE, pos, 0.9, a.getClass(),
+                () -> 0.9 * (1.0 - 0.7 * AnomalyEffects.chargeLevel(pos)), LOOP_RANGE);
+        LOOPS.put(pos.toImmutable(), sound);
+        mc.getSoundHandler().playSound(sound);
     }
 }
