@@ -43,6 +43,8 @@ import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
 public final class PlasmaGlobe {
 
     private static final double DRAW_DISTANCE = 80.0;
+    /** Тёмно-лиловая палитра для обычного смешивания: днём светящаяся (добавлением) нить на светлом небе белеет, а эта держит цвет. */
+    private static final float[][] DARK_VIOLET = {{0.20F, 0.06F, 0.50F}, {0.34F, 0.14F, 0.75F}, {0.62F, 0.35F, 1.0F}};
     private static final int LAT = 14;
     private static final int LON = 28;
     private static final double LIGHT_X = -0.42;
@@ -65,6 +67,16 @@ public final class PlasmaGlobe {
     static void zap(BlockPos pos) {
         State s = STATES.computeIfAbsent(pos.toImmutable(), k -> new State());
         s.zapStart = AnomalyClock.nanoTime();
+    }
+
+    private static void additive() {
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+    }
+
+    private static void normal() {
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
     }
 
     private static long seedOf(BlockPos pos) {
@@ -144,15 +156,17 @@ public final class PlasmaGlobe {
         List<double[]> found = new ArrayList<>();
         for (Entity e : mc.world.getEntitiesWithinAABB(Entity.class, box)) {
             boolean living = e instanceof EntityLivingBase;
-            if (e.isDead || !(living || e instanceof EntityBolt) || (e == mc.player && mc.gameSettings.thirdPersonView == 0)) {
-                continue; // себя в первом лице не рисуем: молния пошла бы прямо в камеру
+            if (e.isDead || !(living || e instanceof EntityBolt)) {
+                continue;
             }
+            boolean self = e == mc.player && mc.gameSettings.thirdPersonView == 0;
             double dx = e.posX - cx;
             double dz = e.posZ - cz;
             if (dx * dx + dz * dz > r * r) {
                 continue;
             }
-            double y = e.posY + (living ? e.height * 0.6 : 0.1);
+            // в себя в первом лице бьём у ног, чтобы молния шла вниз перед глазами, а не прямо в камеру
+            double y = e.posY + (self ? 0.25 : living ? e.height * 0.6 : 0.1);
             double ddy = y - cy;
             found.add(new double[] {e.posX, y, e.posZ, dx * dx + ddy * ddy + dz * dz});
         }
@@ -206,21 +220,38 @@ public final class PlasmaGlobe {
         double[] base = new double[3];
         double[] dir = new double[3];
         double[] from = {cx, cy, cz};
-        List<ElectraBolts.Bolt> one = new ArrayList<>(1);
+        List<double[]> ends = new ArrayList<>(n);
+        List<List<ElectraBolts.Bolt>> filaments = new ArrayList<>(n);
+        double[] jit = new double[n];
         for (int i = 0; i < n; i++) {
             PlasmaLook.filamentDirection(base, seed, i, time);
             PlasmaLook.lean(dir, base, tdir, st.lean, seed, i);
             double[] end = {cx + dir[0] * ballR * 0.97, cy + dir[1] * ballR * 0.97, cz + dir[2] * ballR * 0.97};
             double jitter = 0.7 + 0.3 * AnomalyNoise.rand(seed, i, slot * 7L + 331L);
-            one.clear();
+            List<ElectraBolts.Bolt> one = new ArrayList<>(1);
             one.add(ElectraBolts.arc(seed * 31L + i * 1013L + slot * 7919L, from, end, 4, 0.10, 1.0));
-            BoltDraw.bolts(one, fade * jitter * flick * (1.0 + 0.8 * zap), BoltDraw.VIOLET);
-            AnomalyGlow.glow(end[0], end[1], end[2], ballR * 0.10, fade * 0.55 * jitter, 0.85F, 0.7F, 1.0F);
+            filaments.add(one);
+            jit[i] = jitter;
+            ends.add(end);
+        }
+        // сначала обычным смешиванием тёмным лиловым (держит цвет на светлом небе), потом светящимся добавлением
+        normal();
+        for (int i = 0; i < n; i++) {
+            BoltDraw.bolts(filaments.get(i), fade * jit[i] * 0.9, DARK_VIOLET, 1.6);
+        }
+        additive();
+        for (int i = 0; i < n; i++) {
+            BoltDraw.bolts(filaments.get(i), fade * jit[i] * flick * (1.0 + 0.8 * zap), BoltDraw.VIOLET, 1.35);
+            double[] end = ends.get(i);
+            AnomalyGlow.glow(end[0], end[1], end[2], ballR * 0.10, fade * 0.55 * jit[i], 0.85F, 0.7F, 1.0F);
         }
         AnomalyGlow.glow(cx, cy, cz, ballR * 0.30, fade * Math.min(1.0, 0.9 * flick), 1.0F, 0.92F, 1.0F);
 
         // --- стеклянная стенка поверх нитей (яркая у края, с бликом)
-        drawShell(cx, cy, cz, ballR, px, eyeY, pz, fade * (0.8 + 0.4 * zap));
+        normal();
+        drawShell(cx, cy, cz, ballR, px, eyeY, pz, fade, true);
+        additive();
+        drawShell(cx, cy, cz, ballR, px, eyeY, pz, fade * (0.8 + 0.4 * zap), false);
 
         // --- молния наружу при ударе
         if (zap > 0.01) {
@@ -229,7 +260,7 @@ public final class PlasmaGlobe {
     }
 
     /** Сфера из полос: непрозрачность по углу взгляда (стекло ярче у края) плюс блик от света. */
-    private static void drawShell(double cx, double cy, double cz, double r, double eyeX, double eyeY, double eyeZ, double gain) {
+    private static void drawShell(double cx, double cy, double cz, double r, double eyeX, double eyeY, double eyeZ, double gain, boolean tint) {
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
@@ -244,17 +275,17 @@ public final class PlasmaGlobe {
                 ring1[j] = new double[] {Math.sin(t1) * Math.cos(p), Math.cos(t1), Math.sin(t1) * Math.sin(p)};
             }
             for (int j = 0; j < LON; j++) {
-                shellVertex(buf, ring0[j], cx, cy, cz, r, eyeX, eyeY, eyeZ, gain);
-                shellVertex(buf, ring1[j], cx, cy, cz, r, eyeX, eyeY, eyeZ, gain);
-                shellVertex(buf, ring1[j + 1], cx, cy, cz, r, eyeX, eyeY, eyeZ, gain);
-                shellVertex(buf, ring0[j + 1], cx, cy, cz, r, eyeX, eyeY, eyeZ, gain);
+                shellVertex(buf, ring0[j], cx, cy, cz, r, eyeX, eyeY, eyeZ, gain, tint);
+                shellVertex(buf, ring1[j], cx, cy, cz, r, eyeX, eyeY, eyeZ, gain, tint);
+                shellVertex(buf, ring1[j + 1], cx, cy, cz, r, eyeX, eyeY, eyeZ, gain, tint);
+                shellVertex(buf, ring0[j + 1], cx, cy, cz, r, eyeX, eyeY, eyeZ, gain, tint);
             }
         }
         tess.draw();
     }
 
     private static void shellVertex(BufferBuilder buf, double[] n, double cx, double cy, double cz, double r, double eyeX, double eyeY, double eyeZ,
-                                    double gain) {
+                                    double gain, boolean tint) {
         double x = cx + n[0] * r;
         double y = cy + n[1] * r;
         double z = cz + n[2] * r;
@@ -264,6 +295,10 @@ public final class PlasmaGlobe {
         double vl = Math.sqrt(vx * vx + vy * vy + vz * vz);
         double facing = vl < 1.0e-9 ? 1.0 : Math.abs((n[0] * vx + n[1] * vy + n[2] * vz) / vl);
         double alpha = PlasmaLook.shellAlpha(facing);
+        if (tint) { // тёмно-лиловое стекло обычным смешиванием: держит цвет и днём
+            buf.pos(x, y, z).color(0.30F, 0.12F, 0.70F, (float) Math.min(1.0, (0.10 + 1.1 * alpha) * gain)).endVertex();
+            return;
+        }
         double hl = PlasmaLook.highlight(n[0] * LIGHT_X + n[1] * LIGHT_Y + n[2] * LIGHT_Z);
         float white = (float) Math.min(1.0, hl * 1.4);
         float cr = 0.42F + (1.0F - 0.42F) * white;
@@ -301,8 +336,10 @@ public final class PlasmaGlobe {
                 double[] fe = {p[0] + Math.cos(ang) * len, p[1] + (AnomalyNoise.rand(seed, slot * 5L + k, 381 + f) - 0.5) * len, p[2] + Math.sin(ang) * len};
                 list.add(new ElectraBolts.Bolt(ElectraBolts.arc(seed + slot * 13L + k * 7L + f, p, fe, 3, 0.2, 0.7).pts, 1, 0.7));
             }
-            AnomalyGlow.glow(to[0], to[1], to[2], 0.5, Math.min(1.0, 0.55 * alpha), 0.8F, 0.65F, 1.0F);
+            if (!targets.isEmpty()) {
+                AnomalyGlow.glow(to[0], to[1], to[2], 0.5, Math.min(1.0, 0.55 * alpha), 0.8F, 0.65F, 1.0F); // вспышка там, куда ударило
+            }
         }
-        BoltDraw.bolts(list, Math.min(1.0, alpha), BoltDraw.VIOLET);
+        BoltDraw.bolts(list, Math.min(1.0, alpha), BoltDraw.VIOLET, 2.0);
     }
 }

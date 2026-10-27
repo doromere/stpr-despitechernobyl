@@ -42,6 +42,11 @@ final class BoltDraw {
 
     /** Рисует нити тремя проходами. Толщина постоянна на экране (около 2.5 пикселей). */
     static void bolts(List<ElectraBolts.Bolt> bolts, double alpha, float[][] palette) {
+        bolts(bolts, alpha, palette, 1.0);
+    }
+
+    /** То же, но толщина нити умножается на {@code thickness} (1 = обычная). */
+    static void bolts(List<ElectraBolts.Bolt> bolts, double alpha, float[][] palette, double thickness) {
         if (alpha < 0.01) {
             return;
         }
@@ -50,7 +55,7 @@ final class BoltDraw {
             if (a < 0.02) {
                 continue;
             }
-            double taper = b.depth == 0 ? 1.0 : b.depth == 1 ? 0.78 : 0.6;
+            double taper = (b.depth == 0 ? 1.0 : b.depth == 1 ? 0.78 : 0.6) * thickness;
             if (b.depth < 2) {
                 ribbon(b.pts, halfPx * taper * 7.0, palette[0][0], palette[0][1], palette[0][2], (float) (a * 0.10));
             }
