@@ -132,9 +132,11 @@ public final class AnomalyEffects {
                     SpaceBubbleRenderer.charge(pos, a / 100.0);
                     break;
                 case PacketAnomalyTrigger.BUBBLE_DEPART:
+                    AnomalySounds.bubbleDepart(pos);
                     SpaceBubbleRenderer.depart(pos, radius);
                     break;
                 case PacketAnomalyTrigger.BUBBLE_ARRIVE:
+                    AnomalySounds.bubbleArrive(pos);
                     SpaceBubbleRenderer.arrive(pos);
                     break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:

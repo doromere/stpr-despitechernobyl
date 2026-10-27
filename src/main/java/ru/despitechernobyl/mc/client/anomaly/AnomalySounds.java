@@ -22,7 +22,7 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 /**
  * Звуки аномалий на клиенте. Звук привязан к месту в мире (затухает с расстоянием, файлы моно), играется на клиенте по тем же сообщениям сервера, что и вид
  * ({@link AnomalyEffects}), поэтому слышен там же, где видно. Общая громкость: настройка {@code ui.soundVolume}. Событие без файла молчит (в журнал
- * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул), электра (ровный гул, треск при заряде, удар при разряде), карусель (редкий гул, звук крутки), плазма (гул и разряд при ударе), маятник (длинная волна звука), кисель (бульканье и удар) и жгучий пух (удар) и воронка (ровный гул вокруг, при срабатывании
+ * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул), электра (ровный гул, треск при заряде, удар при разряде), карусель (редкий гул, звук крутки), плазма (гул и разряд при ударе), маятник (длинная волна звука), кисель (бульканье и удар) жгучий пух (удар), пространственный пузырь (гул покоя, перенос, появление) и воронка (ровный гул вокруг, при срабатывании
  * нарастающий звук при заряде и отдельный хлопок строго в момент разряда).
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
@@ -126,6 +126,16 @@ public final class AnomalySounds {
         hit(ModSounds.ANOMALY_KISSEL_HIT, pos, 1.1F);
     }
 
+    /** Пузырь переносит кого-то (вспышка в шаре); сообщение приходит на каждого перенесённого, поэтому не чаще раза в секунду. */
+    static void bubbleDepart(BlockPos pos) {
+        hit(ModSounds.ANOMALY_BUBBLE_DEPART, pos, 1.4F);
+    }
+
+    /** Перенесённый появился у выхода. */
+    static void bubbleArrive(BlockPos pos) {
+        hit(ModSounds.ANOMALY_BUBBLE_ARRIVE, pos, 1.4F);
+    }
+
     /** Жгучий пух обжёг: короткий удар (не чаще раза в секунду). */
     static void fuzzTouch(BlockPos pos) {
         hit(ModSounds.ANOMALY_FUZZ_TOUCH, pos, 1.1F);
@@ -192,6 +202,9 @@ public final class AnomalySounds {
             if (a.getKind() == TileEntityAnomaly.Kind.SPRINGBOARD) {
                 ambient = ModSounds.ANOMALY_SPRINGBOARD_AMBIENT;
                 ambientVolume = 0.9F;
+            } else if (a.getKind() == TileEntityAnomaly.Kind.BUBBLE) {
+                ambient = ModSounds.ANOMALY_BUBBLE_IDLE;
+                ambientVolume = 1.0F;
             } else if (a.getKind() == TileEntityAnomaly.Kind.WHIRL) {
                 ambient = ModSounds.ANOMALY_WHIRL_IDLE;
                 ambientVolume = 1.0F;
@@ -211,8 +224,8 @@ public final class AnomalySounds {
                 NEXT_AMBIENT.put(pos.toImmutable(), now + 20L + RANDOM.nextInt(100)); // первый раз через 1..6 секунд
             } else if (now >= next) {
                 play(ambient, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, ambientVolume, a.getKind() == TileEntityAnomaly.Kind.STEAM ? 1.15F : 1.0F, 0.05F);
-                // дальше раз в 8..14 секунд, у карусели реже (раз в 20..35 секунд): её гул длинный
-                NEXT_AMBIENT.put(pos.toImmutable(), now + (a.getKind() == TileEntityAnomaly.Kind.WHIRL ? 400L + RANDOM.nextInt(300) : 160L + RANDOM.nextInt(120)));
+                // дальше раз в 8..14 секунд, у карусели и пузыря реже (раз в 20..35 секунд): их гул длинный
+                NEXT_AMBIENT.put(pos.toImmutable(), now + (a.getKind() == TileEntityAnomaly.Kind.WHIRL || a.getKind() == TileEntityAnomaly.Kind.BUBBLE ? 400L + RANDOM.nextInt(300) : 160L + RANDOM.nextInt(120)));
             }
         }
     }

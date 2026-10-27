@@ -257,6 +257,24 @@
       "despitechernobyl:anomaly_fuzz_touch"
     ]
   },
+  "anomaly_bubble_idle": {
+    "category": "ambient",
+    "sounds": [
+      "despitechernobyl:anomaly_bubble_idle"
+    ]
+  },
+  "anomaly_bubble_depart": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_bubble_depart"
+    ]
+  },
+  "anomaly_bubble_arrive": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_bubble_arrive"
+    ]
+  },
   "anomaly_vortex_discharge": {
     "category": "block",
     "sounds": [
