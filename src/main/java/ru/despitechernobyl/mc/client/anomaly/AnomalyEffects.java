@@ -94,15 +94,15 @@ public final class AnomalyEffects {
                     FryFlames.erupt(pos, a > 0 ? a / 20.0 : FryLook.DEFAULT_FLAME_SECONDS, b > 0 ? b / 20.0 : FryLook.DEFAULT_FADE_SECONDS); // само пламя, искры и угольки рисует FryFlames
                     break;
                 case PacketAnomalyTrigger.WHIRL_PULL:
-                    AnomalySounds.whirlPull(pos, a > 0 ? a : VortexRules.ticks(GameplayConfig.anomaly.whirlPullSeconds), b > 0 ? b : VortexRules.ticks(GameplayConfig.anomaly.whirlSpinSeconds));
                     WhirlDome.spin(pos, b > 0 ? b / 20.0 : GameplayConfig.anomaly.whirlSpinSeconds, a > 0 ? a / 20.0 : GameplayConfig.anomaly.whirlPullSeconds);
                     break;
+                case PacketAnomalyTrigger.WHIRL_SPIN:
+                    AnomalySounds.whirlSpin(pos, a > 0 ? a : VortexRules.ticks(GameplayConfig.anomaly.whirlSpinSeconds));
+                    break;
                 case PacketAnomalyTrigger.WHIRL_REST:
-                    AnomalySounds.whirlRest(pos);
                     WhirlDome.rest(pos);
                     break;
                 case PacketAnomalyTrigger.WHIRL_THROW:
-                    AnomalySounds.whirlThrow(pos);
                     WhirlDome.thrown(pos);
                     spawnWhirlThrow(Minecraft.getMinecraft().world, pos, radius);
                     break;

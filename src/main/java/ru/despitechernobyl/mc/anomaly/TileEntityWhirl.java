@@ -145,6 +145,7 @@ public class TileEntityWhirl extends TileEntityAnomaly {
             sendEvent(PacketAnomalyTrigger.WHIRL_REST, cx, cy, cz, 0, 0);
         } else {
             stage = Stage.SPIN;
+            sendEvent(PacketAnomalyTrigger.WHIRL_SPIN, cx, cy, cz, spinTicks, 0);
         }
     }
 

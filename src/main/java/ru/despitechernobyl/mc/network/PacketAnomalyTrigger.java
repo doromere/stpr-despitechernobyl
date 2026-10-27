@@ -42,6 +42,8 @@ public class PacketAnomalyTrigger implements IMessage {
     /** Пар набирает давление (шипение, дымка у земли) и выбросил струю (числа: тики полной силы и тики ослабления). */
     public static final int STEAM_CHARGE = 17;
     public static final int STEAM_ERUPT = 18;
+    /** Карусель схватила тех, кто остался, и начала крутить (число: длительность кручения в тиках); только для звука. */
+    public static final int WHIRL_SPIN = 19;
 
     private long pos;
     private int radius;

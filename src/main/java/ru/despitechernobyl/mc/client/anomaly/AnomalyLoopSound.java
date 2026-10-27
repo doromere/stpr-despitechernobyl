@@ -26,30 +26,14 @@ final class AnomalyLoopSound extends MovingSound {
     private final DoubleSupplier level;
     private final double range;
     private double current;
-    /** Первый тик сразу берёт нужную громкость, без плавного нарастания (звук срабатывания, который не должен опаздывать за картинкой). */
-    private boolean instantStart;
-    private boolean started;
 
     AnomalyLoopSound(SoundEvent event, BlockPos pos, double height, Class<? extends TileEntityAnomaly> tileClass, DoubleSupplier level, double range) {
-        this(event, pos, height, tileClass, level, range, true, 1.0F);
-    }
-
-    /** Звук без плавного нарастания громкости в начале (остальные изменения громкости по-прежнему плавные). */
-    AnomalyLoopSound instantStart() {
-        this.instantStart = true;
-        return this;
-    }
-
-    /** То же, но можно играть один раз ({@code repeat = false}, звук срабатывания, который можно плавно приглушить через {@code level}) и менять темп. */
-    AnomalyLoopSound(SoundEvent event, BlockPos pos, double height, Class<? extends TileEntityAnomaly> tileClass, DoubleSupplier level, double range,
-                     boolean repeat, float pitch) {
         super(event, SoundCategory.AMBIENT);
         this.pos = pos.toImmutable();
         this.tileClass = tileClass;
         this.level = level;
         this.range = range;
-        this.repeat = repeat;
-        this.pitch = pitch;
+        this.repeat = true;
         this.repeatDelay = 0;
         this.attenuationType = ISound.AttenuationType.LINEAR;
         this.xPosF = pos.getX() + 0.5F;
@@ -67,10 +51,6 @@ final class AnomalyLoopSound extends MovingSound {
             return;
         }
         double target = Math.max(0.0, level.getAsDouble());
-        if (instantStart && !started) {
-            current = target;
-        }
-        started = true;
         current += (target - current) * 0.15; // плавно: за пол-секунды почти доходит
         this.volume = (float) Math.max(0.0001, current * ModConfig.ui.soundVolume);
     }
