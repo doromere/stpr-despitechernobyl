@@ -114,7 +114,7 @@ public final class AnomalySounds {
         WHIRL_HUSH.remove(key);
         WHIRL_QUIET.put(key, System.nanoTime() + (long) (seconds * 1.0e9) + 1_500_000_000L);
         AnomalyLoopSound sound = new AnomalyLoopSound(ModSounds.ANOMALY_WHIRL_ACTION, key, 1.0, TileEntityWhirl.class,
-                () -> WHIRL_HUSH.containsKey(key) ? 0.0 : 1.3, LOOP_RANGE, false, pitch);
+                () -> WHIRL_HUSH.containsKey(key) ? 0.0 : 1.3, LOOP_RANGE, false, pitch).instantStart();
         mc.getSoundHandler().playSound(sound);
     }
 
