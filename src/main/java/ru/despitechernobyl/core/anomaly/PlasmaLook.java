@@ -119,8 +119,8 @@ public final class PlasmaLook {
             double offU = 0.0;
             double offV = 0.0;
             for (int m = 1; m <= 4; m++) {
-                double amp = (m < 4 ? 0.13 : 0.022) * len / Math.pow(m, 0.8);
-                double spatial = m < 4 ? 2.2 * m + 0.8 : 17.0;
+                double amp = (m < 4 ? 0.06 : 0.02) * len / Math.pow(m, 0.8);
+                double spatial = m < 4 ? 1.7 * m + 0.6 : 17.0;
                 double w = m < 4 ? 0.6 + 0.9 * AnomalyNoise.rand(seed, i, 400 + m) : 3.2 + AnomalyNoise.rand(seed, i, 404);
                 double sign = AnomalyNoise.rand(seed, i, 410 + m) < 0.5 ? -1.0 : 1.0;
                 double p0 = AnomalyNoise.rand(seed, i, 420 + m) * 6.2832;
