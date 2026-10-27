@@ -43,8 +43,8 @@ import ru.despitechernobyl.mc.config.ModConfig;
 public final class PendulumRenderer {
 
     private static final double DRAW_DISTANCE = 100.0;
-    private static final int LAT = 28;
-    private static final int LON = 56;
+    private static final int LAT = 20;
+    private static final int LON = 40;
 
     private static final Map<BlockPos, Long> HITS = new HashMap<>();
     private static final FloatBuffer PROJECTION = BufferUtils.createFloatBuffer(16);
@@ -159,7 +159,18 @@ public final class PendulumRenderer {
         GlStateManager.popMatrix();
     }
 
-    /** Рисует волну одной полосы; возвращает {x, y, z, радиус, прозрачность} пятна на земле под ней. */
+    /**
+     * Фронт и слои волны сжатия: смещение назад от фронта (вдоль полосы), полутолщина слоя, знак и сила линзы (минус это разрежение), яркость края.
+     * Фронт тонкий и сильный, за ним три затухающих слоя чередуют сжатие и разрежение, как бегущая рябь.
+     */
+    private static final double[][] LAYERS = {
+            {0.0, 0.70, 1.00, 1.00},
+            {1.5, 0.38, -0.70, 0.50},
+            {2.6, 0.30, 0.50, 0.30},
+            {3.6, 0.24, -0.35, 0.15},
+    };
+
+    /** Рисует волну одной полосы; возвращает {x, y, z, радиус, прозрачность} пятна на земле под фронтом. */
     private static double[] drawWave(TileEntityPendulum t, long now, double worldTime, double period, double eyeX, double eyeY, double eyeZ) {
         BlockPos pos = t.getPos();
         int radius = t.getRadius();
@@ -174,41 +185,93 @@ public final class PendulumRenderer {
         double flare = hitAt == null ? 0.0 : PendulumLook.hitFlare((now - hitAt) / 1.0e9);
         double cx = pos.getX() + 0.5;
         double cz = pos.getZ() + 0.5;
-        double along = wavePos - length * 0.5; // от центра полосы
-        double wx = axis == 0 ? cx + along : cx;
-        double wz = axis == 1 ? cz + along : cz;
         double halfWidth = t.getWidth() * 0.5 + 0.35;
         double halfHeight = (PendulumRules.ZONE_HEIGHT + PendulumRules.ZONE_DEPTH) * 0.5;
         double wy = pos.getY() - PendulumRules.ZONE_DEPTH + halfHeight;
-        double thick = PendulumRules.WAVE_HALF * 0.8; // тоньше шара: высокая узкая «стенка» воздуха, а не шар
-        double sx = axis == 0 ? thick : halfWidth;
-        double sz = axis == 0 ? halfWidth : thick;
-        double ex = eyeX - wx;
-        double ey = eyeY - wy;
-        double ez = eyeZ - wz;
-        boolean cameraInside = (ex * ex) / (sx * sx) + (ey * ey) / (halfHeight * halfHeight) + (ez * ez) / (sz * sz) < 1.0;
-        GlStateManager.cullFace(cameraInside ? GlStateManager.CullFace.FRONT : GlStateManager.CullFace.BACK);
-        GL20.glUniform3f(PendulumShader.uCenter, (float) wx, (float) wy, (float) wz);
-        GL20.glUniform3f(PendulumShader.uScale, (float) sx, (float) halfHeight, (float) sz);
+        long seed = pos.getX() * 73856093L ^ pos.getZ() * 19349663L ^ pos.getY() * 83492791L;
         GL20.glUniform3f(PendulumShader.uTravel, axis == 0 ? (float) sign : 0.0F, 0.0F, axis == 1 ? (float) sign : 0.0F);
         GL20.glUniform1f(PendulumShader.uSpeed, (float) speed);
-        long seed = pos.getX() * 73856093L ^ pos.getZ() * 19349663L ^ pos.getY() * 83492791L;
         GL20.glUniform1f(PendulumShader.uSeed, (float) ((seed & 1023L) / 97.0));
         GL20.glUniform1f(PendulumShader.uHit, (float) flare);
-        double[][][] g = unitSphere();
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
-        for (int i = 0; i < LAT; i++) {
-            for (int j = 0; j < LON; j++) {
-                double[][] q = {g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]};
-                for (double[] n : q) {
-                    buf.pos(wx + n[0] * sx, wy + n[1] * halfHeight, wz + n[2] * sz).endVertex();
+        double fx = 0.0;
+        double fz = 0.0;
+        // слои рисуем от дальнего (самый задний) к ближнему фронту
+        for (int k = LAYERS.length - 1; k >= 0; k--) {
+            double back = LAYERS[k][0] * (0.6 + 0.4 * speed); // чем быстрее волна, тем длиннее шлейф
+            double pLayer = wavePos - sign * back;
+            if (pLayer < -0.5 || pLayer > length + 0.5) {
+                continue; // за концом полосы слоя нет
+            }
+            double along = pLayer - length * 0.5;
+            double wx = axis == 0 ? cx + along : cx;
+            double wz = axis == 1 ? cz + along : cz;
+            if (k == 0) {
+                fx = wx;
+                fz = wz;
+            }
+            double thick = LAYERS[k][1];
+            double sx = axis == 0 ? thick : halfWidth;
+            double sz = axis == 0 ? halfWidth : thick;
+            double ex = eyeX - wx;
+            double ey = eyeY - wy;
+            double ez = eyeZ - wz;
+            boolean cameraInside = (ex * ex) / (sx * sx) + (ey * ey) / (halfHeight * halfHeight) + (ez * ez) / (sz * sz) < 1.0;
+            GlStateManager.cullFace(cameraInside ? GlStateManager.CullFace.FRONT : GlStateManager.CullFace.BACK);
+            GL20.glUniform3f(PendulumShader.uCenter, (float) wx, (float) wy, (float) wz);
+            GL20.glUniform3f(PendulumShader.uScale, (float) sx, (float) halfHeight, (float) sz);
+            GL20.glUniform1f(PendulumShader.uAmp, (float) LAYERS[k][2]);
+            GL20.glUniform1f(PendulumShader.uBright, (float) LAYERS[k][3]);
+            double[][][] g = unitSphere();
+            Tessellator tess = Tessellator.getInstance();
+            BufferBuilder buf = tess.getBuffer();
+            buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
+            for (int i = 0; i < LAT; i++) {
+                for (int j = 0; j < LON; j++) {
+                    double[][] q = {g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]};
+                    for (double[] n : q) {
+                        buf.pos(wx + n[0] * sx, wy + n[1] * halfHeight, wz + n[2] * sz).endVertex();
+                    }
                 }
             }
+            tess.draw();
         }
-        tess.draw();
         GlStateManager.cullFace(GlStateManager.CullFace.BACK);
-        return new double[] {wx, pos.getY() + 0.04, wz, Math.max(sx, sz) * 1.3, PendulumLook.groundGlow(speed) * (1.0 + 2.0 * flare)};
+        return new double[] {fx, pos.getY() + 0.04, fz, Math.max(halfWidth, 1.2) * 1.2, PendulumLook.groundGlow(speed) * (1.0 + 2.0 * flare), axis, sign};
     }
+
+    /** Пыль и мелкие обломки у фронта волны: раз в тик у быстрой волны с земли срываются частицы блока под ней (рисуются обычными частицами игры). */
+    @SubscribeEvent
+    public static void onClientTick(net.minecraftforge.fml.common.gameevent.TickEvent.ClientTickEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (event.phase != net.minecraftforge.fml.common.gameevent.TickEvent.Phase.END || mc.world == null || mc.player == null || mc.isGamePaused()) {
+            return;
+        }
+        double period = GameplayConfig.anomaly.pendulumPeriodSeconds;
+        double time = TileEntityPendulum.waveTime(mc.world.getTotalWorldTime(), 0.0);
+        for (TileEntityAnomaly a : AnomalyRegistry.anomaliesIn(mc.world)) {
+            if (!(a instanceof TileEntityPendulum) || a.getPos().distanceSq(mc.player.getPosition()) > 48.0 * 48.0) {
+                continue;
+            }
+            TileEntityPendulum t = (TileEntityPendulum) a;
+            double length = PendulumRules.length(t.getRadius());
+            double speed = PendulumLook.speedFactor(PendulumRules.waveVelocity(length, period, time, 0.0), PendulumRules.maxSpeed(length, period));
+            if (speed < 0.45) {
+                continue;
+            }
+            double sign = PendulumRules.waveVelocity(length, period, time, 0.0) >= 0.0 ? 1.0 : -1.0;
+            double along = PendulumRules.wavePosition(length, period, time, 0.0) - length * 0.5;
+            double halfWidth = t.getWidth() * 0.5;
+            int stateId = net.minecraft.block.Block.getStateId(mc.world.getBlockState(t.getPos().down()));
+            for (int n = 0; n < 2; n++) {
+                double across = (RANDOM.nextDouble() * 2.0 - 1.0) * halfWidth;
+                double px = t.getPos().getX() + 0.5 + (t.getAxis() == 0 ? along + (RANDOM.nextDouble() - 0.5) * 0.8 : across);
+                double pz = t.getPos().getZ() + 0.5 + (t.getAxis() == 1 ? along + (RANDOM.nextDouble() - 0.5) * 0.8 : across);
+                double vx = t.getAxis() == 0 ? sign * (0.05 + 0.10 * RANDOM.nextDouble()) : (RANDOM.nextDouble() - 0.5) * 0.04;
+                double vz = t.getAxis() == 1 ? sign * (0.05 + 0.10 * RANDOM.nextDouble()) : (RANDOM.nextDouble() - 0.5) * 0.04;
+                mc.world.spawnParticle(net.minecraft.util.EnumParticleTypes.BLOCK_DUST, px, t.getPos().getY() + 0.08, pz, vx, 0.04 + 0.08 * RANDOM.nextDouble(), vz, stateId);
+            }
+        }
+    }
+
+    private static final java.util.Random RANDOM = new java.util.Random();
 }

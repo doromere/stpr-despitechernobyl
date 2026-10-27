@@ -46,6 +46,8 @@ final class PendulumShader {
             + "uniform float uTime;\n"
             + "uniform float uSeed;\n"
             + "uniform float uHit;\n"
+            + "uniform float uAmp;\n"
+            + "uniform float uBright;\n"
             + "varying vec3 vPos;\n"
             + "varying float vW;\n"
             + "float hash(vec3 p) {\n"
@@ -83,7 +85,8 @@ final class PendulumShader {
             + "    // сильная линза: картинка за волной выгибается и смещается\n"
             + "    vec2 ns = vec2(dot(n, uRight), dot(n, uUp));\n"
             + "    float avg = (uScale.x + uScale.y + uScale.z) / 3.0;\n"
-            + "    float lens = (0.10 + 0.75 * edge * edge) * (0.6 + 0.8 * uSpeed) + 0.25 * uHit * edge;\n"
+            + "    // фронт сжатия: тонкий слой, который сдвигает картинку вперёд (uAmp > 0), за ним слои разрежения и сжатия слабее и с обратным знаком\n"
+            + "    float lens = (0.10 + 0.75 * edge * edge + 0.55 * facing) * (0.6 + 0.8 * uSpeed) * uAmp + 0.25 * uHit * edge;\n"
             + "    float shiver = (arcs * 0.10 + bands * 0.06) * avg;\n"
             + "    vec2 off = (-ns * lens * avg + vec2(ns.y, -ns.x) * shiver) * uProj * 0.5 / max(vW, 0.1);\n"
             + "    vec2 uv = gl_FragCoord.xy / uScreen;\n"
@@ -92,9 +95,9 @@ final class PendulumShader {
             + "    if (texture2D(uDepth, suv).r < myDepth) suv = uv;\n"
             + "    vec3 col = texture2D(uScene, suv).rgb;\n"
             + "    col = mix(col, col * vec3(0.90, 0.95, 1.06) + 0.015, 0.4);\n"
-            + "    col += vec3(0.80, 0.88, 1.0) * arcs * (0.10 + 0.45 * edge) * 0.45;\n"
-            + "    col += vec3(0.75, 0.86, 1.0) * bands * (0.05 + 0.25 * edge) * (0.3 + 0.7 * uSpeed);\n"
-            + "    col += vec3(0.70, 0.85, 1.0) * lead * (0.10 + 0.40 * edge) * 0.8;\n"
+            + "    col += vec3(0.80, 0.88, 1.0) * arcs * (0.10 + 0.45 * edge) * 0.25 * abs(uAmp);\n"
+            + "    col += vec3(0.75, 0.86, 1.0) * bands * (0.05 + 0.25 * edge) * (0.3 + 0.7 * uSpeed) * 0.5 * abs(uAmp);\n"
+            + "    col += vec3(0.80, 0.90, 1.0) * uBright * (0.12 + 0.75 * pow(edge, 1.6)) * (0.5 + 0.5 * uSpeed);\n"
             + "    col = mix(col, vec3(0.92, 0.95, 1.0), clamp(uHit * 0.55 * (1.0 - 0.4 * edge), 0.0, 1.0));\n"
             + "    float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;\n"
             + "    float alpha = smoothstep(0.0, 0.06, facing) + dither;\n"
@@ -118,6 +121,8 @@ final class PendulumShader {
     static int uTime;
     static int uSeed;
     static int uHit;
+    static int uAmp;
+    static int uBright;
 
     private PendulumShader() {
     }
@@ -160,6 +165,8 @@ final class PendulumShader {
             uTime = GL20.glGetUniformLocation(p, "uTime");
             uSeed = GL20.glGetUniformLocation(p, "uSeed");
             uHit = GL20.glGetUniformLocation(p, "uHit");
+            uAmp = GL20.glGetUniformLocation(p, "uAmp");
+            uBright = GL20.glGetUniformLocation(p, "uBright");
             program = p;
             return true;
         } catch (RuntimeException e) {
