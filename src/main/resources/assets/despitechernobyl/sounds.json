@@ -233,6 +233,12 @@
       "despitechernobyl:anomaly_plasma_zap"
     ]
   },
+  "anomaly_pendulum_wave": {
+    "category": "ambient",
+    "sounds": [
+      "despitechernobyl:anomaly_pendulum_wave"
+    ]
+  },
   "anomaly_vortex_discharge": {
     "category": "block",
     "sounds": [

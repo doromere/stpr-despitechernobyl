@@ -22,7 +22,7 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 /**
  * Звуки аномалий на клиенте. Звук привязан к месту в мире (затухает с расстоянием, файлы моно), играется на клиенте по тем же сообщениям сервера, что и вид
  * ({@link AnomalyEffects}), поэтому слышен там же, где видно. Общая громкость: настройка {@code ui.soundVolume}. Событие без файла молчит (в журнал
- * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул), электра (ровный гул, треск при заряде, удар при разряде), карусель (редкий гул, звук крутки), плазма (гул и разряд при ударе) и воронка (ровный гул вокруг, при срабатывании
+ * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул), электра (ровный гул, треск при заряде, удар при разряде), карусель (редкий гул, звук крутки), плазма (гул и разряд при ударе), маятник (длинная волна звука) и воронка (ровный гул вокруг, при срабатывании
  * нарастающий звук при заряде и отдельный хлопок строго в момент разряда).
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
@@ -46,6 +46,10 @@ public final class AnomalySounds {
 
     /** Звук выброса жарки и пара записан на 6.8 секунды: 4 секунды ровно и спад; темп подстраивается под настоящую длительность выброса (в пределах 0.8..1.25). */
     private static final double FRY_BURN_SOUND_SECONDS = 6.77;
+
+    /** Звук маятника: после обрезки тишины в начале пик громкости на 5.5 секунде записи, при периоде волны 8 секунд это середина второго прохода (волна там быстрее всего). */
+    private static final double PENDULUM_SOUND_PEAK_SECONDS = 5.5;
+    private static final double PENDULUM_DEFAULT_PERIOD = 8.0;
 
     private AnomalySounds() {
     }
@@ -150,6 +154,10 @@ public final class AnomalySounds {
                 ensurePlasmaLoop(mc, a);
                 continue;
             }
+            if (a.getKind() == TileEntityAnomaly.Kind.PENDULUM) {
+                pendulumWave(mc, a, now);
+                continue;
+            }
             SoundEvent ambient;
             float ambientVolume;
             if (a.getKind() == TileEntityAnomaly.Kind.SPRINGBOARD) {
@@ -197,6 +205,27 @@ public final class AnomalySounds {
                 () -> 0.7 * (1.0 - 0.5 * AnomalyEffects.electraCharge(pos)), LOOP_RANGE);
         LOOPS.put(pos.toImmutable(), sound);
         mc.getSoundHandler().playSound(sound);
+    }
+
+    /**
+     * Маятник: длинное нарастание и спад играют раз в три периода волны и привязаны ко времени мира, поэтому пик громкости приходится на то время, когда
+     * волна несётся быстрее всего (три четверти периода), а не «когда придётся». Темп подстраивается под период из настроек (0.8..1.25).
+     */
+    private static void pendulumWave(Minecraft mc, TileEntityAnomaly a, long now) {
+        BlockPos pos = a.getPos();
+        if (pos.distanceSq(mc.player.getPosition()) > AMBIENT_RANGE * AMBIENT_RANGE) {
+            return;
+        }
+        double period = Math.max(2.0, ru.despitechernobyl.mc.config.GameplayConfig.anomaly.pendulumPeriodSeconds);
+        float pitch = (float) Math.max(0.8, Math.min(1.25, PENDULUM_DEFAULT_PERIOD / period));
+        // начало звука так, чтобы его пик пришёлся на три четверти периода: старт = 0.75 периода минус время до пика
+        double startSeconds = 0.75 * period - PENDULUM_SOUND_PEAK_SECONDS / pitch;
+        long cycle = Math.round(3.0 * period * 20.0);
+        long offset = Math.round(Math.max(0.0, startSeconds) * 20.0);
+        long phase = ((now - offset) % cycle + cycle) % cycle;
+        if (phase < 5L) { // ровно одно срабатывание за цикл: этот метод вызывается раз в 5 тиков
+            play(ModSounds.ANOMALY_PENDULUM_WAVE, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 1.3F, pitch, 0.0F);
+        }
     }
 
     /** Включает ровный гул плазмы, если игрок рядом (а звука ещё нет). */

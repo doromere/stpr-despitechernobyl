@@ -49,6 +49,7 @@ public final class ModSounds {
     public static final SoundEvent ANOMALY_VORTEX_DISCHARGE = create("anomaly_vortex_discharge");
     public static final SoundEvent ANOMALY_FRY_AMBIENT = create("anomaly_fry_ambient");
     public static final SoundEvent ANOMALY_FRY_BURN = create("anomaly_fry_burn");
+    public static final SoundEvent ANOMALY_PENDULUM_WAVE = create("anomaly_pendulum_wave");
     public static final SoundEvent ANOMALY_PLASMA_IDLE = create("anomaly_plasma_idle");
     public static final SoundEvent ANOMALY_PLASMA_ZAP = create("anomaly_plasma_zap");
     public static final SoundEvent ANOMALY_WHIRL_IDLE = create("anomaly_whirl_idle");
@@ -63,7 +64,7 @@ public final class ModSounds {
             ANOMALY_SPRINGBOARD_AMBIENT, ANOMALY_SPRINGBOARD_LAUNCH, ANOMALY_SPRINGBOARD_WHOOSH, ANOMALY_VORTEX_IDLE, ANOMALY_VORTEX_CHARGE, ANOMALY_VORTEX_DISCHARGE,
             ANOMALY_ELECTRA_IDLE, ANOMALY_ELECTRA_CHARGE, ANOMALY_ELECTRA_DISCHARGE,
             ANOMALY_WHIRL_IDLE, ANOMALY_WHIRL_ACTION, ANOMALY_FRY_AMBIENT, ANOMALY_FRY_BURN,
-            ANOMALY_PLASMA_IDLE, ANOMALY_PLASMA_ZAP
+            ANOMALY_PLASMA_IDLE, ANOMALY_PLASMA_ZAP, ANOMALY_PENDULUM_WAVE
     };
 
     private ModSounds() {
