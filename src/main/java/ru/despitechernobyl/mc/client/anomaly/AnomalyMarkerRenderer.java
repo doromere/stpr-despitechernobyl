@@ -85,7 +85,7 @@ public final class AnomalyMarkerRenderer {
             double cz = a.getPos().getZ() + 0.5;
             if (a instanceof TileEntityPsiWall) { // пси-стена: прямоугольник по контуру стены (не цилиндр)
                 double[] f = ru.despitechernobyl.core.anomaly.PsiWallRules.footprint(((TileEntityPsiWall) a).getAxis(), cx, cz, a.getRadius());
-                wallBox(f, a.getPos().getY(), a.getPos().getY() + ru.despitechernobyl.core.anomaly.PsiWallRules.HEIGHT, 0.75F, 0.5F, 1.0F);
+                wallBox(f, a.getPos().getY(), a.getPos().getY() + ((TileEntityPsiWall) a).getHeight(), 0.9F, 0.9F, 1.0F);
                 continue;
             }
             double y0 = a.getPos().getY() - SpringboardRules.ZONE_DEPTH;

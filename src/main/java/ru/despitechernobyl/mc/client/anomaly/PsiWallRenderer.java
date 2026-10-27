@@ -29,7 +29,7 @@ import ru.despitechernobyl.mc.config.ModConfig;
 /**
  * Вид аномалии «Пси-искажение»: вертикальная длинная стена дрожащего воздуха. Три тонких слоя-плоскости (по обе стороны от центральной, чтобы
  * получалась глубина и лёгкое двоение) рисуются в мире с обычной глубиной; шейдер {@link PsiWallShader} берёт копию кадра, смещает пиксели
- * волнами, бегущими вверх, и добавляет бледно-лиловые полосы. Использует ту же копию кадра, что и искажение воздуха у гравитационных аномалий
+ * волнами, бегущими вверх, и добавляет белые полосы. Использует ту же копию кадра, что и искажение воздуха у гравитационных аномалий
  * ({@link AnomalyDistortionRenderer#captureFrame}), и отключается вместе с ним ({@code ui.anomalyDistortion}).
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
@@ -105,7 +105,6 @@ public final class PsiWallRenderer {
         GL20.glUniform2f(PsiWallShader.uScreen, w, h);
         GL20.glUniform2f(PsiWallShader.uProj, pr0, pr5);
         GL20.glUniform1f(PsiWallShader.uTime, (float) time);
-        GL20.glUniform1f(PsiWallShader.uHeight, (float) PsiWallRules.HEIGHT);
         GL20.glUniform1f(PsiWallShader.uAmpBlocks, (float) AMP_BLOCKS);
         for (TileEntityPsiWall wall : walls) {
             drawWall(wall, px, pz);
@@ -126,10 +125,12 @@ public final class PsiWallRenderer {
         double cx = wall.getPos().getX() + 0.5;
         double cz = wall.getPos().getZ() + 0.5;
         double y0 = wall.getPos().getY();
-        double y1 = y0 + PsiWallRules.HEIGHT;
+        double height = wall.getHeight();
+        double y1 = y0 + height;
         long seed = wall.getPos().getX() * 73856093L ^ wall.getPos().getZ() * 19349663L;
         double seedPhase = (seed & 255L) / 25.0;
         GL20.glUniform1f(PsiWallShader.uLength, (float) length);
+        GL20.glUniform1f(PsiWallShader.uHeight, (float) height);
         Tessellator tess = Tessellator.getInstance();
         for (int layer = 0; layer < LAYER_OFFSET.length; layer++) {
             GL20.glUniform1f(PsiWallShader.uPhase, (float) (LAYER_PHASE[layer] + seedPhase));
@@ -155,8 +156,8 @@ public final class PsiWallRenderer {
             buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
             buf.pos(ax, y0, az).tex(0.0, 0.0).endVertex();
             buf.pos(bx, y0, bz).tex(length, 0.0).endVertex();
-            buf.pos(bx, y1, bz).tex(length, PsiWallRules.HEIGHT).endVertex();
-            buf.pos(ax, y1, az).tex(0.0, PsiWallRules.HEIGHT).endVertex();
+            buf.pos(bx, y1, bz).tex(length, height).endVertex();
+            buf.pos(ax, y1, az).tex(0.0, height).endVertex();
             tess.draw();
         }
     }

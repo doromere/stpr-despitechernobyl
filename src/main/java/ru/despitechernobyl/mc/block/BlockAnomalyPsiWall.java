@@ -16,7 +16,7 @@ import ru.despitechernobyl.mc.anomaly.TileEntityPsiWall;
 
 /**
  * Маркер аномалии «Пси-искажение» для строителей карты. Стена встаёт поперёк взгляда того, кто поставил блок. Правый клик в творческом режиме
- * меняет длину («радиус» 1..8, 4 блока на единицу), правый клик с пустой рукой на корточках поворачивает стену на 90 градусов.
+ * меняет длину («радиус» 1..8, 4 блока на единицу), правый клик по верхней грани маркера меняет высоту (по списку 2..24 блоков), правый клик с пустой рукой на корточках поворачивает стену на 90 градусов.
  */
 public class BlockAnomalyPsiWall extends BlockAnomalySpringboard {
 
@@ -48,17 +48,28 @@ public class BlockAnomalyPsiWall extends BlockAnomalySpringboard {
             if (!world.isRemote && hand == EnumHand.MAIN_HAND) {
                 TileEntityPsiWall wall = (TileEntityPsiWall) tile;
                 wall.setAxis(PsiWallRules.rotate(wall.getAxis()));
-                player.sendStatusMessage(new TextComponentTranslation("msg.despitechernobyl.anomaly.psiwall", wall.getAxis() == 0 ? "X" : "Z",
-                        (int) PsiWallRules.length(wall.getRadius())), true);
+                status(player, wall);
+            }
+            return true;
+        }
+        if (facing == EnumFacing.UP && tile instanceof TileEntityPsiWall) { // верхняя грань: высота
+            if (!world.isRemote && hand == EnumHand.MAIN_HAND) {
+                TileEntityPsiWall wall = (TileEntityPsiWall) tile;
+                wall.setHeight(PsiWallRules.nextHeight(wall.getHeight()));
+                status(player, wall);
             }
             return true;
         }
         boolean handled = super.onBlockActivated(world, pos, state, player, hand, facing, hitX, hitY, hitZ);
         if (!world.isRemote && hand == EnumHand.MAIN_HAND && tile instanceof TileEntityPsiWall) {
-            TileEntityPsiWall wall = (TileEntityPsiWall) tile;
-            player.sendStatusMessage(new TextComponentTranslation("msg.despitechernobyl.anomaly.psiwall", wall.getAxis() == 0 ? "X" : "Z",
-                    (int) PsiWallRules.length(wall.getRadius())), true);
+            status(player, (TileEntityPsiWall) tile);
         }
         return handled;
+    }
+
+    /** Строка состояния: ось, длина и высота. */
+    private static void status(EntityPlayer player, TileEntityPsiWall wall) {
+        player.sendStatusMessage(new TextComponentTranslation("msg.despitechernobyl.anomaly.psiwall", wall.getAxis() == 0 ? "X" : "Z",
+                (int) PsiWallRules.length(wall.getRadius()), wall.getHeight()), true);
     }
 }

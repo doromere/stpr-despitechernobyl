@@ -13,7 +13,7 @@ import ru.despitechernobyl.Reference;
 /**
  * Шейдер «Пси-искажения»: вертикальная стена дрожащего воздуха. Стена это плоскость в мире (рисуется с обычной глубиной, поэтому то, что ближе
  * стены, её закрывает), а шейдер берёт копию кадра и подставляет вместо каждого пикселя соседний, смещённый волнами, что бегут по стене вверх
- * (как у гравитационных аномалий, только по плоскости). К воздуху добавлены бледно-лиловые вертикальные полосы и лёгкое остывание цвета: пси-поле.
+ * (как у гравитационных аномалий, только по плоскости). К воздуху добавлены белые вертикальные полосы и лёгкое обесцвечивание: пси-поле.
  * Края (концы, низ, верх) мягко сходят на нет: формулу гасит {@code ru.despitechernobyl.core.anomaly.PsiWallRules#fade} (шейдер считает то же).
  * Копия глубины нужна, чтобы смещение не затягивало в стену то, что стоит перед ней.
  */
@@ -57,7 +57,7 @@ final class PsiWallShader {
             + "    float x = vWall.x;\n"
             + "    float y = vWall.y;\n"
             + "    float ends = smoothstep(0.0, 2.0, min(x, uLength - x));\n"
-            + "    float fade = ends * smoothstep(0.0, 0.8, y) * smoothstep(0.0, 2.0, uHeight - y);\n"
+            + "    float fade = ends * smoothstep(0.0, 0.8, y) * smoothstep(0.0, min(2.0, uHeight * 0.4), uHeight - y);\n"
             + "    if (fade < 0.002) discard;\n"
             + "    float t = uTime;\n"
             + "    float ph = uPhase;\n"
@@ -75,13 +75,13 @@ final class PsiWallShader {
             + "    vec2 suv = uv + off;\n"
             + "    if (texture2D(uDepth, suv).r < myDepth) suv = uv;\n"
             + "    vec3 col = texture2D(uScene, suv).rgb;\n"
-            + "    // бледно-лиловые вертикальные полосы пси-поля и лёгкое остывание цвета\n"
+            + "    // белые вертикальные полосы пси-поля и лёгкое обесцвечивание\n"
             + "    float streak = smoothstep(0.58, 1.0, noise(vec2(x * 2.6 + ph * 3.0, y * 0.22 - t * 0.55)));\n"
             + "    float sheet = smoothstep(0.35, 0.9, noise(vec2(x * 0.5 - ph, y * 0.18 - t * 0.25)));\n"
-            + "    vec3 tint = vec3(0.62, 0.40, 1.0);\n"
+            + "    vec3 tint = vec3(1.0, 1.0, 1.0);\n"
             + "    float luma = dot(col, vec3(0.299, 0.587, 0.114));\n"
-            + "    col = mix(col, vec3(luma) * vec3(0.90, 0.86, 1.05) + vec3(0.03, 0.02, 0.06), 0.32 * fade * (0.5 + 0.5 * sheet));\n"
-            + "    col += tint * (streak * 0.17 + sheet * 0.035) * fade;\n"
+            + "    col = mix(col, vec3(luma) + vec3(0.03), 0.30 * fade * (0.5 + 0.5 * sheet));\n"
+            + "    col += tint * (streak * 0.22 + sheet * 0.05) * fade;\n"
             + "    gl_FragColor = vec4(col, fade * uGain);\n"
             + "}\n";
 

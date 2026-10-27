@@ -40,16 +40,38 @@ public class PsiWallRulesTest {
     @Test
     public void distortionFadesAtTheEdgesAndIsStrongInTheMiddle() {
         double length = 12.0;
-        assertEquals(0.0, PsiWallRules.fade(0.0, 3.0, length), 1e-9);
-        assertEquals(0.0, PsiWallRules.fade(length, 3.0, length), 1e-9);
-        assertEquals(0.0, PsiWallRules.fade(6.0, 0.0, length), 1e-9);
-        assertEquals(0.0, PsiWallRules.fade(6.0, PsiWallRules.HEIGHT, length), 1e-9);
-        assertEquals(1.0, PsiWallRules.fade(6.0, 3.0, length), 1e-9);
+        assertEquals(0.0, PsiWallRules.fade(0.0, 3.0, length, 6.0), 1e-9);
+        assertEquals(0.0, PsiWallRules.fade(length, 3.0, length, 6.0), 1e-9);
+        assertEquals(0.0, PsiWallRules.fade(6.0, 0.0, length, 6.0), 1e-9);
+        assertEquals(0.0, PsiWallRules.fade(6.0, 6.0, length, 6.0), 1e-9);
+        assertEquals(1.0, PsiWallRules.fade(6.0, 3.0, length, 6.0), 1e-9);
         double prev = 0.0;
         for (double a = 0.0; a <= 6.0; a += 0.1) {
-            double f = PsiWallRules.fade(a, 3.0, length);
+            double f = PsiWallRules.fade(a, 3.0, length, 6.0);
             assertTrue(f >= prev - 1e-12);
             prev = f;
         }
+    }
+
+    @Test
+    public void heightsCycleThroughTheListAndOddValuesSnapToIt() {
+        int h = PsiWallRules.HEIGHTS[0];
+        for (int i = 0; i < PsiWallRules.HEIGHTS.length; i++) {
+            assertEquals(PsiWallRules.HEIGHTS[i], h);
+            h = PsiWallRules.nextHeight(h);
+        }
+        assertEquals(PsiWallRules.HEIGHTS[0], h); // круг замкнулся
+        assertEquals(2, PsiWallRules.clampHeight(-5));
+        assertEquals(24, PsiWallRules.clampHeight(100));
+        assertTrue(PsiWallRules.clampHeight(5) == 4 || PsiWallRules.clampHeight(5) == 6);
+        assertEquals(PsiWallRules.DEFAULT_HEIGHT, PsiWallRules.clampHeight(PsiWallRules.DEFAULT_HEIGHT));
+    }
+
+    @Test
+    public void lowWallsStillFadeAtTheTopAndBottom() {
+        assertEquals(0.0, PsiWallRules.fade(6.0, 2.0, 12.0, 2.0), 1e-9);
+        assertEquals(0.0, PsiWallRules.fade(6.0, 0.0, 12.0, 2.0), 1e-9);
+        assertTrue(PsiWallRules.fade(6.0, 1.0, 12.0, 2.0) > 0.0);
+        assertEquals(1.0, PsiWallRules.fade(6.0, 12.0, 12.0, 24.0), 1e-9);
     }
 }

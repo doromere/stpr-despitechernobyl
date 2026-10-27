@@ -282,4 +282,4 @@ death.attack.anomaly_fuzz=%1$s was burned by the burnt fuzz
 tile.despitechernobyl.anomaly_plasma.name=Anomaly: Plasma
 death.attack.anomaly_plasma=%1$s was fried by the plasma
 tile.despitechernobyl.anomaly_psi_wall.name=Anomaly: Psi Distortion (wall)
-msg.despitechernobyl.anomaly.psiwall=Psi wall: axis %1$s, length %2$s blocks
+msg.despitechernobyl.anomaly.psiwall=Psi wall: axis %1$s, length %2$s, height %3$s blocks
