@@ -24,32 +24,26 @@ import org.lwjgl.opengl.GL20;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.anomaly.KisselCloud;
 import ru.despitechernobyl.core.anomaly.KisselLook;
-import ru.despitechernobyl.core.anomaly.KisselVapour;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
 import ru.despitechernobyl.mc.anomaly.TileEntityKissel;
 
 /**
- * Вид аномалии «Кисель» по видео-референсу автора (S.T.A.L.K.E.R. 2): матовая серно-жёлтая плёнка на земле с рваными пятнами разной толщины,
- * тёмными проплешинами и лёгкой дымкой по краю; никакого неона и блеска. Саму плёнку (пятна, край, зерно, мелкие пузыри) считает шейдер
- * {@link KisselShader}, числа пузырей и дымки {@link KisselLook} и {@link KisselVapour} (без Minecraft, с тестами). Дымка это мягкие клубы-спрайты
- * из {@code textures/fx/kissel_mist.png} (рисует {@code tools/gen_kissel_textures.py}), которые поднимаются над краем лужи и тают.
- * Когда в луже кто-то стоит (сообщение {@code KISSEL_STIR} от сервера, раз в полсекунды), плёнка течёт быстрее, пузырей и дымки больше;
- * после ухода за пару секунд всё успокаивается. Два вида: жёлтый и бирюзовый (цвета в {@link KisselLook#palette}).
+ * Вид аномалии «Кисель» по видео-референсу автора (S.T.A.L.K.E.R. 2): матовая серно-жёлтая плёнка на земле с рваными пятнами разной толщины
+ * и тёмными проплешинами; никакого неона и блеска. Саму плёнку (пятна, край, зерно, лопание) считает шейдер {@link KisselShader}, числа
+ * лопаний {@link KisselLook} (без Minecraft, с тестами). Раз в 20..40 с над лужей поднимается облако кислоты ({@link KisselCloud}): мягкие
+ * клубы-спрайты из {@code textures/fx/kissel_cloud.png} (рисует {@code tools/gen_kissel_textures.py}). Дыма по краю лужи нет (убран по просьбе автора).
+ * Когда в луже кто-то стоит (сообщение {@code KISSEL_STIR} от сервера, раз в полсекунды), плёнка течёт быстрее; после ухода за пару секунд
+ * всё успокаивается. Два вида: жёлтый и бирюзовый (цвета в {@link KisselLook#palette}).
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 @SideOnly(Side.CLIENT)
 public final class KisselRenderer {
 
     private static final double DRAW_DISTANCE = 80.0;
-    private static final int MAX_WISP_QUADS = 192;
-    private static final ResourceLocation TEX_MIST = new ResourceLocation(Reference.MOD_ID, "textures/fx/kissel_mist.png");
     private static final int MAX_CLOUD_QUADS = 160;
     private static final ResourceLocation TEX_CLOUD = new ResourceLocation(Reference.MOD_ID, "textures/fx/kissel_cloud.png");
     private static final double CLOUD_INSET = 0.5 / 512.0;
-    private static final int MIST_COLS = 2;
-    private static final int MIST_ROWS = 2;
-    private static final double MIST_INSET = 0.5 / 256.0;
 
     private static final class Puddle {
         long lastTouch = Long.MIN_VALUE;
@@ -60,7 +54,7 @@ public final class KisselRenderer {
         double stir;
     }
 
-    /** Одна прядь дымки в этом кадре. */
+    /** Один клуб облака в этом кадре. */
     private static final class Quad {
         double x;
         double y;
@@ -79,18 +73,12 @@ public final class KisselRenderer {
     private static final FloatBuffer BUBBLES_A = BufferUtils.createFloatBuffer(KisselLook.BUBBLES * 4);
     private static final FloatBuffer BUBBLES_B = BufferUtils.createFloatBuffer(KisselLook.BUBBLES * 4);
     private static final KisselLook.Bubble BUBBLE = new KisselLook.Bubble();
-    private static final KisselVapour.Wisp WISP = new KisselVapour.Wisp();
-    private static final Quad[] QUADS = new Quad[MAX_WISP_QUADS];
-    private static int quadCount;
     private static final Quad[] CLOUD_QUADS = new Quad[MAX_CLOUD_QUADS];
     private static int cloudCount;
     private static final KisselCloud.Cloud CLOUD = new KisselCloud.Cloud();
     private static final KisselCloud.Puff CLOUD_PUFF = new KisselCloud.Puff();
 
     static {
-        for (int i = 0; i < QUADS.length; i++) {
-            QUADS[i] = new Quad();
-        }
         for (int i = 0; i < CLOUD_QUADS.length; i++) {
             CLOUD_QUADS[i] = new Quad();
         }
@@ -148,7 +136,6 @@ public final class KisselRenderer {
         long now = AnomalyClock.nanoTime();
         double time = (now / 1.0e9) % 10000.0;
 
-        quadCount = 0;
         cloudCount = 0;
         boolean started = false;
         for (TileEntityAnomaly a : AnomalyRegistry.anomaliesIn(mc.world)) {
@@ -230,14 +217,12 @@ public final class KisselRenderer {
             buf.pos(cx + half, y, cz - half).tex(half, -half).endVertex();
             tess.draw();
 
-            collectWisps(a, p, seed, cyan, fade * (0.75 + 0.5 * stir), px, pz);
             collectClouds(mc, a, seed, cyan, fade, now / 1.0e9, px, pz);
         }
         if (started) {
             GL20.glUseProgram(0);
             GlStateManager.doPolygonOffset(0.0F, 0.0F);
             GlStateManager.disablePolygonOffset();
-            drawWisps(px, pz);
             drawClouds(view);
             GlStateManager.depthMask(true);
             GlStateManager.enableCull();
@@ -258,40 +243,6 @@ public final class KisselRenderer {
     private static void premultiplied() {
         GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-    }
-
-    /** Собирает пряди дымки этой лужи (в мировых координатах), чтобы потом нарисовать все вместе от дальних к ближним. */
-    private static void collectWisps(TileEntityAnomaly a, Puddle p, long seed, boolean cyan, double level, double camX, double camZ) {
-        if (level < 0.01) {
-            return;
-        }
-        BlockPos pos = a.getPos();
-        double radius = a.getRadius();
-        double cx = pos.getX() + 0.5;
-        double cz = pos.getZ() + 0.5;
-        int n = KisselVapour.count(a.getRadius());
-        float tr = cyan ? 0.35F : 1.0F;
-        float tg = cyan ? 1.0F : 0.92F;
-        float tb = cyan ? 0.95F : 0.12F;
-        for (int i = 0; i < n && quadCount < MAX_WISP_QUADS; i++) {
-            if (!KisselVapour.wisp(WISP, seed, i, p.phase, Math.min(1.0, level))) {
-                continue;
-            }
-            Quad q = QUADS[quadCount++];
-            q.x = cx + WISP.x * radius;
-            q.z = cz + WISP.z * radius;
-            q.y = pos.getY() + 0.02 + WISP.y;
-            q.half = WISP.halfWidth;
-            q.alpha = WISP.alpha;
-            q.frame = WISP.frame;
-            q.flip = WISP.flip;
-            q.r = tr;
-            q.g = tg;
-            q.b = tb;
-            double ddx = q.x - camX;
-            double ddz = q.z - camZ;
-            q.dist2 = ddx * ddx + ddz * ddz;
-        }
     }
 
     /**
@@ -347,6 +298,7 @@ public final class KisselRenderer {
             }
             CLOUD_QUADS[j + 1] = key;
         }
+        GlStateManager.enableTexture2D();
         Minecraft.getMinecraft().getTextureManager().bindTexture(TEX_CLOUD);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
@@ -383,58 +335,6 @@ public final class KisselRenderer {
             buf.pos(q.x + rx * h - ux * h, q.y - uy * h, q.z + rz * h - uz * h).tex(uR, vb).color(cr, cg, cb, w).endVertex();
             buf.pos(q.x + rx * h + ux * h, q.y + uy * h, q.z + rz * h + uz * h).tex(uR, va).color(cr, cg, cb, w).endVertex();
             buf.pos(q.x - rx * h + ux * h, q.y + uy * h, q.z - rz * h + uz * h).tex(uL, va).color(cr, cg, cb, w).endVertex();
-        }
-        tess.draw();
-    }
-
-    private static void drawWisps(double camX, double camZ) {
-        if (quadCount == 0) {
-            return;
-        }
-        // от дальних к ближним (вставками: пряди в основном уже расположены в порядке лужи)
-        for (int i = 1; i < quadCount; i++) {
-            Quad key = QUADS[i];
-            int j = i - 1;
-            while (j >= 0 && QUADS[j].dist2 < key.dist2) {
-                QUADS[j + 1] = QUADS[j];
-                j--;
-            }
-            QUADS[j + 1] = key;
-        }
-        GlStateManager.enableTexture2D();
-        Minecraft.getMinecraft().getTextureManager().bindTexture(TEX_MIST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
-        for (int i = 0; i < quadCount; i++) {
-            Quad q = QUADS[i];
-            double tx = camX - q.x;
-            double tz = camZ - q.z;
-            double len = Math.sqrt(tx * tx + tz * tz);
-            double rx = len < 1.0e-6 ? 1.0 : -tz / len;
-            double rz = len < 1.0e-6 ? 0.0 : tx / len;
-            double ua = (double) (q.frame % MIST_COLS) / MIST_COLS + MIST_INSET;
-            double ub = (double) (q.frame % MIST_COLS + 1) / MIST_COLS - MIST_INSET;
-            double va = (double) (q.frame / MIST_COLS) / MIST_ROWS + MIST_INSET;
-            double vb = (double) (q.frame / MIST_COLS + 1) / MIST_ROWS - MIST_INSET;
-            double uLeft = q.flip ? ub : ua;
-            double uRight = q.flip ? ua : ub;
-            // дымка светится (плёнка под ней сама излучает свет): добавляет цвет и почти не затемняет то, что за ней
-            float w = (float) Math.min(1.0, q.alpha);
-            float cr = w * q.r;
-            float cg = w * q.g;
-            float cb = w * q.b;
-            float wa = w * 0.40F;
-            double hw = q.half;
-            double hh = q.half * 0.85;
-            buf.pos(q.x - rx * hw, q.y - hh, q.z - rz * hw).tex(uLeft, vb).color(cr, cg, cb, wa).endVertex();
-            buf.pos(q.x + rx * hw, q.y - hh, q.z + rz * hw).tex(uRight, vb).color(cr, cg, cb, wa).endVertex();
-            buf.pos(q.x + rx * hw, q.y + hh, q.z + rz * hw).tex(uRight, va).color(cr, cg, cb, wa).endVertex();
-            buf.pos(q.x - rx * hw, q.y + hh, q.z - rz * hw).tex(uLeft, va).color(cr, cg, cb, wa).endVertex();
         }
         tess.draw();
     }
