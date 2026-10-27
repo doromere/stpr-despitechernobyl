@@ -22,6 +22,7 @@ import ru.despitechernobyl.mc.config.GameplayConfig;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
 import ru.despitechernobyl.mc.anomaly.TileEntityFuzz;
+import ru.despitechernobyl.mc.anomaly.TileEntityPsiWall;
 import ru.despitechernobyl.mc.init.ModBlocks;
 
 /**
@@ -52,13 +53,14 @@ public final class AnomalyMarkerRenderer {
         Item kisselCyanMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_KISSEL_CYAN);
         Item fuzzMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_FUZZ);
         Item plasmaMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_PLASMA);
+        Item psiWallMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_PSI_WALL);
         Item held = player.getHeldItemMainhand().getItem();
         Item heldOff = player.getHeldItemOffhand().getItem();
         boolean show = player.isCreative() || held == marker || heldOff == marker || held == vortexMarker || heldOff == vortexMarker
                 || held == electraMarker || heldOff == electraMarker || held == fryMarker || heldOff == fryMarker
                 || held == whirlMarker || heldOff == whirlMarker || held == kisselMarker || heldOff == kisselMarker
                 || held == kisselCyanMarker || heldOff == kisselCyanMarker || held == fuzzMarker || heldOff == fuzzMarker
-                || held == plasmaMarker || heldOff == plasmaMarker;
+                || held == plasmaMarker || heldOff == plasmaMarker || held == psiWallMarker || heldOff == psiWallMarker;
         if (!show) {
             return;
         }
@@ -81,6 +83,11 @@ public final class AnomalyMarkerRenderer {
         for (TileEntityAnomaly a : list) {
             double cx = a.getPos().getX() + 0.5;
             double cz = a.getPos().getZ() + 0.5;
+            if (a instanceof TileEntityPsiWall) { // пси-стена: прямоугольник по контуру стены (не цилиндр)
+                double[] f = ru.despitechernobyl.core.anomaly.PsiWallRules.footprint(((TileEntityPsiWall) a).getAxis(), cx, cz, a.getRadius());
+                wallBox(f, a.getPos().getY(), a.getPos().getY() + ru.despitechernobyl.core.anomaly.PsiWallRules.HEIGHT, 0.75F, 0.5F, 1.0F);
+                continue;
+            }
             double y0 = a.getPos().getY() - SpringboardRules.ZONE_DEPTH;
             double y1 = a.getPos().getY() + zoneHeight(a.getKind()); // у жарки и карусели зона выше
             if (a.getKind() == TileEntityAnomaly.Kind.PLASMA) { // шар парит над землёй: зона выше
@@ -131,6 +138,28 @@ public final class AnomalyMarkerRenderer {
             double z = cz + Math.sin(ang) * r;
             buf.pos(x, y0, z).color(red, green, blue, 0.9F).endVertex();
             buf.pos(x, y1, z).color(red, green, blue, 0.9F).endVertex();
+        }
+        tess.draw();
+    }
+
+    /** Контур стены: прямоугольник внизу и вверху и четыре вертикальные линии по углам. */
+    private static void wallBox(double[] f, double y0, double y1, float red, float green, float blue) {
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        for (double y : new double[] {y0, y1}) {
+            buf.begin(GL11.GL_LINE_STRIP, DefaultVertexFormats.POSITION_COLOR);
+            buf.pos(f[0], y, f[1]).color(red, green, blue, 0.9F).endVertex();
+            buf.pos(f[2], y, f[1]).color(red, green, blue, 0.9F).endVertex();
+            buf.pos(f[2], y, f[3]).color(red, green, blue, 0.9F).endVertex();
+            buf.pos(f[0], y, f[3]).color(red, green, blue, 0.9F).endVertex();
+            buf.pos(f[0], y, f[1]).color(red, green, blue, 0.9F).endVertex();
+            tess.draw();
+        }
+        buf.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
+        double[][] corners = {{f[0], f[1]}, {f[2], f[1]}, {f[2], f[3]}, {f[0], f[3]}};
+        for (double[] c : corners) {
+            buf.pos(c[0], y0, c[1]).color(red, green, blue, 0.9F).endVertex();
+            buf.pos(c[0], y1, c[1]).color(red, green, blue, 0.9F).endVertex();
         }
         tess.draw();
     }

@@ -105,6 +105,9 @@ public final class AnomalyDistortionRenderer {
             if (tile.getKind() == TileEntityAnomaly.Kind.KISSEL) {
                 continue; // кисель это лужа на земле, воздух над ним не дрожит: рисует KisselRenderer
             }
+            if (tile.getKind() == TileEntityAnomaly.Kind.PSI_WALL) {
+                continue; // пси-стена это плоскость в мире, воздух за ней искажает PsiWallRenderer
+            }
             if (tile.getKind() == TileEntityAnomaly.Kind.PLASMA) {
                 continue; // плазма это стеклянный шар с молниями, воздух не искажает: рисует PlasmaGlobe
             }
@@ -236,7 +239,7 @@ public final class AnomalyDistortionRenderer {
     }
 
     /** Копирует цвет и глубину текущего кадра в текстуры (размер подстраивается под окно). */
-    private static void captureFrame(int w, int h) {
+    static void captureFrame(int w, int h) {
         if (sceneTexture < 0) {
             sceneTexture = GlStateManager.generateTexture();
             depthTexture = GlStateManager.generateTexture();
@@ -256,6 +259,16 @@ public final class AnomalyDistortionRenderer {
         GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
         GlStateManager.bindTexture(depthTexture);
         GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+    }
+
+    /** Текстура с копией кадра (после {@link #captureFrame}). */
+    static int sceneTexture() {
+        return sceneTexture;
+    }
+
+    /** Текстура с копией глубины кадра (после {@link #captureFrame}). */
+    static int depthTexture() {
+        return depthTexture;
     }
 
     private static void setupTexture() {

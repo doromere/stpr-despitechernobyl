@@ -280,3 +280,5 @@ tile.despitechernobyl.anomaly_fuzz.name=Аномалия: Жгучий пух
 death.attack.anomaly_fuzz=%1$s был обожжён жгучим пухом
 tile.despitechernobyl.anomaly_plasma.name=Аномалия: Плазма
 death.attack.anomaly_plasma=%1$s был испепелён плазмой
+tile.despitechernobyl.anomaly_psi_wall.name=Аномалия: Пси-искажение (стена)
+msg.despitechernobyl.anomaly.psiwall=Пси-стена: ось %1$s, длина %2$s блоков
