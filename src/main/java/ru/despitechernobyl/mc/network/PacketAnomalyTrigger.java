@@ -39,6 +39,9 @@ public class PacketAnomalyTrigger implements IMessage {
     public static final int BUBBLE_ARRIVE = 15;
     /** Волна маятника ударила по кому-то: волна на мгновение ярче. */
     public static final int PENDULUM_HIT = 16;
+    /** Пар набирает давление (шипение, дымка у земли) и выбросил струю (числа: тики полной силы и тики ослабления). */
+    public static final int STEAM_CHARGE = 17;
+    public static final int STEAM_ERUPT = 18;
 
     private long pos;
     private int radius;

@@ -59,6 +59,7 @@ public final class AnomalyMarkerRenderer {
         Item psiWallMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_PSI_WALL);
         Item bubbleMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_BUBBLE);
         Item pendulumMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_PENDULUM);
+        Item steamMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_STEAM);
         Item bubbleExitMarker = Item.getItemFromBlock(ModBlocks.BUBBLE_EXIT);
         Item held = player.getHeldItemMainhand().getItem();
         Item heldOff = player.getHeldItemOffhand().getItem();
@@ -67,7 +68,7 @@ public final class AnomalyMarkerRenderer {
                 || held == whirlMarker || heldOff == whirlMarker || held == kisselMarker || heldOff == kisselMarker
                 || held == kisselCyanMarker || heldOff == kisselCyanMarker || held == fuzzMarker || heldOff == fuzzMarker
                 || held == plasmaMarker || heldOff == plasmaMarker || held == psiWallMarker || heldOff == psiWallMarker
-                || held == pendulumMarker || heldOff == pendulumMarker || held == bubbleMarker || heldOff == bubbleMarker || held == bubbleExitMarker || heldOff == bubbleExitMarker
+                || held == pendulumMarker || heldOff == pendulumMarker || held == steamMarker || heldOff == steamMarker || held == bubbleMarker || heldOff == bubbleMarker || held == bubbleExitMarker || heldOff == bubbleExitMarker
                 || held == ru.despitechernobyl.mc.init.ModItems.BUBBLE_LINKER || heldOff == ru.despitechernobyl.mc.init.ModItems.BUBBLE_LINKER;
         if (!show) {
             return;
@@ -163,6 +164,8 @@ public final class AnomalyMarkerRenderer {
                 return WhirlRules.ZONE_HEIGHT;
             case KISSEL:
                 return KisselRules.ZONE_HEIGHT;
+            case STEAM:
+                return ru.despitechernobyl.core.anomaly.SteamRules.ZONE_HEIGHT;
             default:
                 return SpringboardRules.ZONE_HEIGHT;
         }

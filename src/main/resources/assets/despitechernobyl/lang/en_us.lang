@@ -297,3 +297,5 @@ msg.despitechernobyl.bubble.exit_info=Exit: facing %1$s degrees (right-click set
 tile.despitechernobyl.anomaly_pendulum.name=Anomaly: Pendulum
 death.attack.anomaly_pendulum=%1$s was knocked down by the pendulum wave
 msg.despitechernobyl.anomaly.pendulum=Pendulum: axis %1$s, length %2$s, width %3$s blocks
+tile.despitechernobyl.anomaly_steam.name=Anomaly: Steam
+death.attack.anomaly_steam=%1$s was scalded by the steam

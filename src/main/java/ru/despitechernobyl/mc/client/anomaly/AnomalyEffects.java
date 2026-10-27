@@ -108,6 +108,12 @@ public final class AnomalyEffects {
                 case PacketAnomalyTrigger.PLASMA_ZAP:
                     PlasmaGlobe.zap(pos);
                     break;
+                case PacketAnomalyTrigger.STEAM_CHARGE:
+                    SteamPlume.charge(pos);
+                    break;
+                case PacketAnomalyTrigger.STEAM_ERUPT:
+                    SteamPlume.erupt(pos, a > 0 ? a / 20.0 : 3.5, b > 0 ? b / 20.0 : 2.5);
+                    break;
                 case PacketAnomalyTrigger.PENDULUM_HIT:
                     PendulumRenderer.hit(pos);
                     break;

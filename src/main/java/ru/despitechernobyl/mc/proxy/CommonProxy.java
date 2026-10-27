@@ -47,6 +47,8 @@ public class CommonProxy {
                 new ResourceLocation(Reference.MOD_ID, "bubble_exit"));
         GameRegistry.registerTileEntity(ru.despitechernobyl.mc.anomaly.TileEntityPendulum.class,
                 new ResourceLocation(Reference.MOD_ID, "anomaly_pendulum"));
+        GameRegistry.registerTileEntity(ru.despitechernobyl.mc.anomaly.TileEntitySteam.class,
+                new ResourceLocation(Reference.MOD_ID, "anomaly_steam"));
         net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(Reference.MOD_ID, "bolt"),
                 ru.despitechernobyl.mc.anomaly.EntityBolt.class, "bolt", 0, ru.despitechernobyl.DespiteChernobyl.instance, 64, 10, true);
         ru.despitechernobyl.mc.crafting.PlayerRecipes.register();

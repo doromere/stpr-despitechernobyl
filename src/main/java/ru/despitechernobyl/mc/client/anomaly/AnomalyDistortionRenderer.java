@@ -105,6 +105,9 @@ public final class AnomalyDistortionRenderer {
             if (tile.getKind() == TileEntityAnomaly.Kind.KISSEL) {
                 continue; // кисель это лужа на земле, воздух над ним не дрожит: рисует KisselRenderer
             }
+            if (tile.getKind() == TileEntityAnomaly.Kind.STEAM) {
+                continue; // пар это белые клубы (SteamPlume), воздух не искажает
+            }
             if (tile.getKind() == TileEntityAnomaly.Kind.PENDULUM) {
                 continue; // волну маятника рисует PendulumRenderer
             }

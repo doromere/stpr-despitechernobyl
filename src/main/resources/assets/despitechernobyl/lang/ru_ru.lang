@@ -296,3 +296,5 @@ msg.despitechernobyl.bubble.exit_info=Выход: направление %1$s г
 tile.despitechernobyl.anomaly_pendulum.name=Аномалия: Маятник
 death.attack.anomaly_pendulum=%1$s был сбит волной маятника
 msg.despitechernobyl.anomaly.pendulum=Маятник: ось %1$s, длина %2$s, ширина %3$s блоков
+tile.despitechernobyl.anomaly_steam.name=Аномалия: Пар
+death.attack.anomaly_steam=%1$s был сварен паром

@@ -220,6 +220,30 @@ public class GameplayConfig {
         @Config.RangeDouble(min = 0.0, max = 5.0)
         public double pendulumKnock = 1.2;
 
+        @Config.Comment("«Пар»: сколько секунд набирается давление после срабатывания (шипение, белая дымка у земли), прежде чем пар выбросит струю.")
+        @Config.RangeDouble(min = 0.1, max = 20.0)
+        public double steamChargeSeconds = 0.8;
+
+        @Config.Comment("«Пар»: сколько секунд струя бьёт в полную силу.")
+        @Config.RangeDouble(min = 0.2, max = 60.0)
+        public double steamBurstSeconds = 3.5;
+
+        @Config.Comment("«Пар»: сколько секунд потом струя ослабевает (ниже и слабее, удары слабеют до нуля).")
+        @Config.RangeDouble(min = 0.2, max = 60.0)
+        public double steamFadeSeconds = 2.5;
+
+        @Config.Comment("«Пар»: перезарядка после струи, секунд. Пока в зоне кто-то стоит, пар сработает снова.")
+        @Config.RangeDouble(min = 0.5, max = 120.0)
+        public double steamCooldownSeconds = 4.0;
+
+        @Config.Comment("«Пар»: общий урон ожога за всё время струи (полная сила плюс ослабление) без защиты, единиц здоровья (20 это всё здоровье игрока). Делится на удары каждые 5 тиков. Заметно больше, чем у «Жарки» (10): пар не поджигает, но бьёт сильнее. Обычная броня не спасает, урон режет только защита от жара.")
+        @Config.RangeDouble(min = 0.0, max = 1000.0)
+        public double steamDamage = 20.0;
+
+        @Config.Comment("«Пар»: уровень опасности 1..5. Рейтинг защиты от жара «уровень × 100» гасит ожог целиком (по умолчанию 4: нужен рейтинг 400), меньший гасит часть.")
+        @Config.RangeInt(min = 1, max = 5)
+        public int steamLevel = 4;
+
         @Config.Comment("Скорость, с которой игрок бросает болт (клавиша B), и сколько живёт болт на земле после падения (секунд): за это время аномалия успевает его заметить.")
         @Config.RangeDouble(min = 0.5, max = 5.0)
         public double boltThrowSpeed = 1.6;
