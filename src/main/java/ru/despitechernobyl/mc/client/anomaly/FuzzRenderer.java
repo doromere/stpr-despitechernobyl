@@ -6,6 +6,7 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
@@ -34,9 +35,10 @@ import ru.despitechernobyl.mc.anomaly.TileEntityFuzz;
  * ({@link FuzzLook#sway}); много тонких полупрозрачных прядей друг на друге дают мягкий объём, сквозь который видно, что за ним. Пряди всегда повёрнуты
  * к игроку вокруг своей вертикали и рисуются от дальних к ближним; вблизи пряди становятся тоньше (нити, а не полотнища), а вплотную к камере тают,
  * чтобы не закрывать экран, когда стоишь внутри.
- * Вокруг медленно падают хлопья ({@code fuzz_flake.png}). Яркость зависит от освещённости места (в тёмном помещении пух тусклый, но не пропадает).
- * Когда существо касается пуха (сообщение {@code FUZZ_TOUCH} от сервера, раз в 5 тиков), пряди дрожат сильнее и чуть светлеют с тёплым оттенком;
- * потом за секунду успокаиваются. Всё считается от времени, без случайных перебросов по кадрам. Положения, форму и ритм считает {@link FuzzLook}
+ * Вокруг медленно падают хлопья ({@code fuzz_flake.png}). Пух не светится: яркость зависит от освещённости места, как у обычных предметов (ночью и в тёмном
+ * помещении он темнеет вместе со всем вокруг).
+ * Когда существо касается пуха (сообщение {@code FUZZ_TOUCH} от сервера, раз в 5 тиков), он дрожит сильнее, без вспышек и свечения;
+ * потом за секунду успокаивается. Всё считается от времени, без случайных перебросов по кадрам. Положения, форму и ритм считает {@link FuzzLook}
  * (без Minecraft, с тестами); длину столба передаёт сервер.
  * <p>
  * Если есть модель автора ({@link FuzzModel}, файлы делает {@code tools/prepare_fuzz_model.py}), рисуется она, а не пряди: тёмно-серая полупрозрачная сетка
@@ -90,13 +92,12 @@ public final class FuzzRenderer {
         double top;
         double length;
         int radius;
-        double bright;
         double fade;
         double phase;
         long seed;
-        float r;
-        float g;
-        float b;
+        /** Освещённость места для лайтмапа игры: свет блоков и неба, умноженные на 16 (как у предметов и сущностей). */
+        float lightU;
+        float lightV;
     }
 
     private static final Map<BlockPos, Column> COLUMNS = new HashMap<>();
@@ -208,8 +209,8 @@ public final class FuzzRenderer {
                 col.cachedRadius = radius;
             }
             int light = mc.world.getLight(new BlockPos(pos.getX(), (int) Math.floor(midY), pos.getZ()));
-            double bright = FuzzLook.brightness(light, col.flare);
-            FuzzLook.tint(TINT, col.flare);
+            double bright = FuzzLook.brightness(light);
+            FuzzLook.tint(TINT);
             double distFade = Math.max(0.0, Math.min(1.0, (DRAW_DISTANCE - dist) / 12.0));
             if (model != null) { // модель автора вместо прядей и хлопьев
                 ModelDraw md = new ModelDraw();
@@ -218,13 +219,13 @@ public final class FuzzRenderer {
                 md.top = top;
                 md.length = length;
                 md.radius = radius;
-                md.bright = FuzzLook.modelBrightness(light, col.flare);
                 md.fade = distFade;
+                // модель освещает мир, как обычный предмет (лайтмап игры по свету в середине столба): сама она не светится
+                int packed = mc.world.getCombinedLight(new BlockPos(pos.getX(), (int) Math.floor(midY), pos.getZ()), 0);
+                md.lightU = packed & 0xFFFF;
+                md.lightV = (packed >> 16) & 0xFFFF;
                 md.phase = col.phase;
                 md.seed = seed;
-                md.r = (float) md.bright; // модель серая без оттенка (тёплый оттенок касания только у прядей запасного вида)
-                md.g = (float) md.bright;
-                md.b = (float) md.bright;
                 modelDraws.add(md);
                 continue;
             }
@@ -294,6 +295,7 @@ public final class FuzzRenderer {
      * дрожание волокон), потом все треугольники выводятся одним проходом. Модель вытягивается так, чтобы её верх был у потолка, а низ у конца столба
      * (по вертикали не больше чем в {@link #MODEL_MAX_STRETCH} раза от размеров модели), по горизонтали так, чтобы радиус модели совпал с радиусом зоны.
      * Цвет у модели общий (тёмно-серый из текстуры), порядок треугольников не важен: слои слабой прозрачности складываются почти одинаково в любом порядке.
+     * Свечения нет: модель освещает лайтмап игры по свету в середине столба (днём тёмно-серая, ночью и в тёмном помещении темнеет вместе со всем вокруг).
      */
     private static void drawModels(FuzzModel m, java.util.List<ModelDraw> draws) {
         int n = m.vertexCount();
@@ -303,9 +305,11 @@ public final class FuzzRenderer {
             modelZ = new float[n];
         }
         useModelTexture();
+        Minecraft.getMinecraft().entityRenderer.enableLightmap();
         double height = Math.max(1.0e-6, m.top - m.bottom);
         Tessellator tess = Tessellator.getInstance();
         for (ModelDraw d : draws) {
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, d.lightU, d.lightV);
             double sxz = Math.max(0.3, d.radius / Math.max(0.1, m.radius));
             double sy = Math.min(MODEL_MAX_STRETCH, d.length / height);
             double amp = FuzzSway.amplitude(d.length);
@@ -329,10 +333,11 @@ public final class FuzzRenderer {
             float a = (float) d.fade;
             for (int k = 0; k < m.idx.length; k++) {
                 int i = m.idx[k];
-                buf.pos(modelX[i], modelY[i], modelZ[i]).tex(m.uv[i * 2], m.uv[i * 2 + 1]).color(d.r, d.g, d.b, a).endVertex();
+                buf.pos(modelX[i], modelY[i], modelZ[i]).tex(m.uv[i * 2], m.uv[i * 2 + 1]).color(1.0F, 1.0F, 1.0F, a).endVertex();
             }
             tess.draw();
         }
+        Minecraft.getMinecraft().entityRenderer.disableLightmap();
     }
 
     /** Текстура модели: линейная фильтрация с мипмапами (мелкие волокна не рябят вдали) и повтор развёртки (её координаты выходят за 0..1). */

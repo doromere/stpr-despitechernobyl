@@ -205,21 +205,21 @@ public class FuzzLookTest {
     }
 
     @Test
-    public void brightnessAndTintStayInTheDesignedRanges() {
-        assertEquals(0.42, FuzzLook.brightness(0, 0.0), 1e-9);
-        assertEquals(1.0, FuzzLook.brightness(15, 0.0), 1e-9);
-        assertTrue(FuzzLook.brightness(8, 0.0) > FuzzLook.brightness(3, 0.0));
-        assertTrue(FuzzLook.brightness(15, 1.0) <= 1.2 + 1e-9);
-        assertEquals(0.50, FuzzLook.modelBrightness(0, 0.0), 1e-9);
-        assertEquals(1.0, FuzzLook.modelBrightness(15, 0.0), 1e-9);
-        assertTrue(FuzzLook.modelBrightness(15, 1.0) <= 1.1 + 1e-9 && FuzzLook.modelBrightness(7, 0.0) > FuzzLook.modelBrightness(2, 0.0));
+    public void brightnessFollowsTheWorldLightAndNeverGlows() {
+        assertEquals(1.0, FuzzLook.brightness(15), 1e-9);
+        assertEquals(0.04, FuzzLook.brightness(0), 1e-9); // в полной темноте почти чёрный, не светится
+        double prev = 0.0;
+        for (int l = 0; l <= 15; l++) {
+            double b = FuzzLook.brightness(l);
+            assertTrue("brighter with more light: " + l, b >= prev);
+            assertTrue(b <= 1.0 + 1e-9);
+            prev = b;
+        }
+        assertTrue("half light is clearly darker than half of the full one", FuzzLook.brightness(8) < 0.35);
         assertEquals(1.0, FuzzLook.shiver(0.0), 0.0);
         assertEquals(2.2, FuzzLook.shiver(1.0), 1e-9);
         double[] c = new double[3];
-        FuzzLook.tint(c, 0.0);
-        assertTrue(Math.abs(c[0] - c[1]) < 0.02 && c[0] > c[2]); // бледно-серый, слегка тёплый
-        double[] hot = new double[3];
-        FuzzLook.tint(hot, 1.0);
-        assertTrue(hot[0] > c[0] && hot[1] < c[1] && hot[2] < c[2] && hot[2] > 0.7); // едва теплеет, не краснеет
+        FuzzLook.tint(c);
+        assertTrue("neutral pale grey, no tint", c[0] == c[1] && c[1] == c[2] && c[0] > 0.8 && c[0] < 1.0);
     }
 }
