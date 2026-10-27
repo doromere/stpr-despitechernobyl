@@ -310,13 +310,16 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         drawGradientRect(x + 1, y + 1, x + w - 1, y + h - 1, RarityColors.withAlpha(color, 0x10), RarityColors.withAlpha(color, 0x4A));
     }
 
+    /** Какую долю меньшей стороны области занимает иконка предмета (в сетке, в слотах, в круговом меню). */
+    protected static final float ICON_FILL = 0.86F;
+
     protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim) {
-        drawItem(spec, count, x, y, w, h, dim, 110, false);
+        drawItem(spec, count, x, y, w, h, dim, 200, false);
     }
 
     /** То же, но предмет повёрнут в сетке (клавиша R): картинка тоже поворачивается на 90 градусов вместе с клеткой. */
     protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, boolean rotated) {
-        drawItem(spec, count, x, y, w, h, dim, 110, rotated);
+        drawItem(spec, count, x, y, w, h, dim, 200, rotated);
     }
 
     protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, int maxPx) {
@@ -324,11 +327,12 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     }
 
     /**
-     * Иконка занимает около 60% меньшей стороны области, но не больше {@code maxPx} пикселей макета (как в макете: иконка не заполняет клетку).
+     * Иконка занимает {@link #ICON_FILL} (около 86%) меньшей стороны области, но не больше {@code maxPx} пикселей макета. Раньше было 62%, но
+     * предметы 1x1 в сетке получались мелкими и плохо различимыми (решение автора: крупнее).
      * {@code rotated}: картинка поворачивается на 90 градусов по часовой вокруг центра области, число стопки остаётся прямым.
      */
     protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, int maxPx, boolean rotated) {
-        drawItemSized(spec, count, x, y, w, h, dim, Math.max(28.0F, Math.min(maxPx, 0.62F * Math.min(w, h))), rotated);
+        drawItemSized(spec, count, x, y, w, h, dim, Math.max(28.0F, Math.min(maxPx, ICON_FILL * Math.min(w, h))), rotated);
     }
 
     /**
