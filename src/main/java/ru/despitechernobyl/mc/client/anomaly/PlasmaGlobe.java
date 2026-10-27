@@ -277,15 +277,73 @@ public final class PlasmaGlobe {
         AnomalyGlow.glow(cx, cy, cz, ballR * 0.30, fade * Math.min(1.0, 0.9 * flick), 0.92F, 0.97F, 1.0F);
 
         // --- стеклянная стенка поверх нитей (яркая у края, с бликом)
-        normal();
-        drawShell(cx, cy, cz, ballR, px, eyeY, pz, fade, true);
-        additive();
-        drawShell(cx, cy, cz, ballR, px, eyeY, pz, fade * (0.8 + 0.4 * zap), false);
+        if (PlasmaShellShader.ready()) {
+            drawShellShader(cx, cy, cz, ballR, px, eyeY, pz, fade, fade * (0.8 + 0.4 * zap));
+        } else {
+            normal();
+            drawShell(cx, cy, cz, ballR, px, eyeY, pz, fade, true);
+            additive();
+            drawShell(cx, cy, cz, ballR, px, eyeY, pz, fade * (0.8 + 0.4 * zap), false);
+        }
 
         // --- молния наружу при ударе
         if (zap > 0.01) {
             drawZap(a, seed, slot, cx, cy, cz, ballR, targets, zap * fade);
         }
+    }
+
+    /** Сетка единичной сферы (строится один раз): по ней рисует шейдерная стенка. */
+    private static double[][][] unitSphere;
+
+    private static double[][][] unitSphere() {
+        if (unitSphere == null) {
+            double[][][] g = new double[LAT + 1][LON + 1][];
+            for (int i = 0; i <= LAT; i++) {
+                double t = Math.PI * i / LAT;
+                for (int j = 0; j <= LON; j++) {
+                    double p = Math.PI * 2.0 * j / LON;
+                    g[i][j] = new double[] {Math.sin(t) * Math.cos(p), Math.cos(t), Math.sin(t) * Math.sin(p)};
+                }
+            }
+            unitSphere = g;
+        }
+        return unitSphere;
+    }
+
+    /**
+     * Стенка шара шейдером ({@link PlasmaShellShader}): освещение в каждом пикселе, поэтому никаких видимых многоугольников. Два прохода: тёмно-синее
+     * стекло обычным смешиванием и светящийся край с бликом добавлением.
+     */
+    private static void drawShellShader(double cx, double cy, double cz, double r, double eyeX, double eyeY, double eyeZ, double glassGain, double glowGain) {
+        double[][][] g = unitSphere();
+        org.lwjgl.opengl.GL20.glUseProgram(PlasmaShellShader.program());
+        org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uCenter, (float) cx, (float) cy, (float) cz);
+        org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uEye, (float) eyeX, (float) eyeY, (float) eyeZ);
+        org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uLight, (float) LIGHT_X, (float) LIGHT_Y, (float) LIGHT_Z);
+        org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uGlass, GLASS[0], GLASS[1], GLASS[2]);
+        org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uGlow, GLOW[0], GLOW[1], GLOW[2]);
+        for (int pass = 0; pass < 2; pass++) {
+            if (pass == 0) {
+                normal();
+            } else {
+                additive();
+            }
+            org.lwjgl.opengl.GL20.glUniform1f(PlasmaShellShader.uMode, pass);
+            org.lwjgl.opengl.GL20.glUniform1f(PlasmaShellShader.uGain, (float) (pass == 0 ? glassGain : glowGain));
+            Tessellator tess = Tessellator.getInstance();
+            BufferBuilder buf = tess.getBuffer();
+            buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
+            for (int i = 0; i < LAT; i++) {
+                for (int j = 0; j < LON; j++) {
+                    double[][] q = {g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]};
+                    for (double[] n : q) {
+                        buf.pos(cx + n[0] * r, cy + n[1] * r, cz + n[2] * r).endVertex();
+                    }
+                }
+            }
+            tess.draw();
+        }
+        org.lwjgl.opengl.GL20.glUseProgram(0);
     }
 
     /** Сфера из полос: непрозрачность по углу взгляда (стекло ярче у края) плюс блик от света. */
