@@ -178,5 +178,11 @@
     "sounds": [
       "despitechernobyl:anomaly_vortex_charge"
     ]
+  },
+  "anomaly_vortex_discharge": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_vortex_discharge"
+    ]
   }
 }

@@ -131,6 +131,7 @@ public final class AnomalyEffects {
                     DISCHARGED.put(pos.toImmutable(), new double[] {now / 1.0e9, chargeLevel(pos)});
                     CHARGING.remove(pos);
                     TRIGGERS.put(pos.toImmutable(), now);
+                    AnomalySounds.vortexDischarge(pos);
                     spawnDischarge(Minecraft.getMinecraft().world, pos, radius);
                     break;
                 default:

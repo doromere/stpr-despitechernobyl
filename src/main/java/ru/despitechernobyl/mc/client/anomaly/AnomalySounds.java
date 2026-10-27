@@ -23,7 +23,7 @@ import ru.despitechernobyl.mc.sound.ModSounds;
  * Звуки аномалий на клиенте. Звук привязан к месту в мире (затухает с расстоянием, файлы моно), играется на клиенте по тем же сообщениям сервера, что и вид
  * ({@link AnomalyEffects}), поэтому слышен там же, где видно. Общая громкость: настройка {@code ui.soundVolume}. Событие без файла молчит (в журнал
  * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул) и воронка (ровный гул вокруг, при срабатывании
- * нарастающий звук с пиком в момент разряда).
+ * нарастающий звук при заряде и отдельный хлопок строго в момент разряда).
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 @SideOnly(Side.CLIENT)
@@ -38,7 +38,7 @@ public final class AnomalySounds {
     private static final double LOOP_RANGE = 30.0;
     /** Ровный гул воронки: у каждой воронки свой зацикленный звук, пока игрок в пределах {@link #LOOP_RANGE}. */
     private static final Map<BlockPos, AnomalyLoopSound> LOOPS = new HashMap<>();
-    /** Звук срабатывания воронки рассчитан на 2.5 секунды до пика (разряда): при другой зарядке в настройках слегка меняем темп. */
+    /** Звук заряда воронки рассчитан на 2.5 секунды до разряда: при другой зарядке в настройках слегка меняем темп. */
     private static final double VORTEX_CHARGE_SOUND_SECONDS = 2.5;
 
     private AnomalySounds() {
@@ -65,11 +65,16 @@ public final class AnomalySounds {
         play(ModSounds.ANOMALY_SPRINGBOARD_WHOOSH, x, y, z, 0.85F, 1.0F, 0.08F);
     }
 
-    /** Воронка сработала: нарастающий гул, пик которого приходится на разряд; при другой длительности зарядки темп слегка подстраивается (не сильнее чем на четверть). */
+    /** Воронка начала заряд: нарастающий гул, который кончается у пика; при другой длительности зарядки темп слегка подстраивается (не сильнее чем на четверть). */
     static void vortexCharge(BlockPos pos) {
         double seconds = Math.max(0.5, ru.despitechernobyl.mc.config.GameplayConfig.anomaly.vortexChargeSeconds);
         float pitch = (float) Math.max(0.8, Math.min(1.25, VORTEX_CHARGE_SOUND_SECONDS / seconds));
         play(ModSounds.ANOMALY_VORTEX_CHARGE, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1.4F, pitch, 0.0F);
+    }
+
+    /** Воронка схлопнулась: хлопок и спад. Играется по событию разряда, поэтому всегда совпадает с анимацией, что бы ни стояло в настройках. */
+    static void vortexDischarge(BlockPos pos) {
+        play(ModSounds.ANOMALY_VORTEX_DISCHARGE, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1.4F, 1.0F, 0.0F);
     }
 
     /** Раз в тик: рядом с трамплином в покое иногда звучит низкий гул (у каждого свой случайный ритм). */
