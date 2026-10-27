@@ -208,7 +208,9 @@ public final class FuzzRenderer {
                 }
                 col.cachedRadius = radius;
             }
-            int light = mc.world.getLight(new BlockPos(pos.getX(), (int) Math.floor(midY), pos.getZ()));
+            // освещённость места с учётом времени суток: на клиенте World.getLight() небо не затемняет ночью, поэтому считаем сами
+            int packedLight = mc.world.getCombinedLight(new BlockPos(pos.getX(), (int) Math.floor(midY), pos.getZ()), 0);
+            int light = Math.max((packedLight >> 4) & 15, ((packedLight >> 20) & 15) - mc.world.calculateSkylightSubtracted(1.0F));
             double bright = FuzzLook.brightness(light);
             FuzzLook.tint(TINT);
             double distFade = Math.max(0.0, Math.min(1.0, (DRAW_DISTANCE - dist) / 12.0));
