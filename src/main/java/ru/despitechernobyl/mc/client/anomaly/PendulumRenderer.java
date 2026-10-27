@@ -180,7 +180,7 @@ public final class PendulumRenderer {
         double halfWidth = t.getWidth() * 0.5 + 0.35;
         double halfHeight = (PendulumRules.ZONE_HEIGHT + PendulumRules.ZONE_DEPTH) * 0.5;
         double wy = pos.getY() - PendulumRules.ZONE_DEPTH + halfHeight;
-        double thick = PendulumRules.WAVE_HALF * 1.15;
+        double thick = PendulumRules.WAVE_HALF * 0.8; // тоньше шара: высокая узкая «стенка» воздуха, а не шар
         double sx = axis == 0 ? thick : halfWidth;
         double sz = axis == 0 ? halfWidth : thick;
         double ex = eyeX - wx;

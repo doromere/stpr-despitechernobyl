@@ -83,7 +83,7 @@ final class PendulumShader {
             + "    // сильная линза: картинка за волной выгибается и смещается\n"
             + "    vec2 ns = vec2(dot(n, uRight), dot(n, uUp));\n"
             + "    float avg = (uScale.x + uScale.y + uScale.z) / 3.0;\n"
-            + "    float lens = (0.05 + 0.55 * edge * edge) * (0.5 + 0.7 * uSpeed) + 0.25 * uHit * edge;\n"
+            + "    float lens = (0.10 + 0.75 * edge * edge) * (0.6 + 0.8 * uSpeed) + 0.25 * uHit * edge;\n"
             + "    float shiver = (arcs * 0.10 + bands * 0.06) * avg;\n"
             + "    vec2 off = (-ns * lens * avg + vec2(ns.y, -ns.x) * shiver) * uProj * 0.5 / max(vW, 0.1);\n"
             + "    vec2 uv = gl_FragCoord.xy / uScreen;\n"
