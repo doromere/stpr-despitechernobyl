@@ -159,9 +159,9 @@ public final class SteamPlume {
         // свет мира в точке над маркером (пар не светится: ночью серый)
         int packed = mc.world.getCombinedLight(pos.up(), 0);
         int light = Math.max((packed >> 4) & 15, ((packed >> 20) & 15) - mc.world.calculateSkylightSubtracted(1.0F));
-        float bright = (float) KisselCloud.brightness(light);
+        float bright = (float) Math.max(0.30, KisselCloud.brightness(light)); // горячий пар заметен и ночью
         double height = 3.4 + 0.1 * radius;
-        double halfW = 0.5 + 0.35 * radius;
+        double halfW = 0.6 + 0.42 * radius;
         double cx = pos.getX() + 0.5;
         double cz = pos.getZ() + 0.5;
         double baseY = pos.getY() + 0.02;
@@ -180,7 +180,7 @@ public final class SteamPlume {
         double fadeT = st.fade;
         for (int i = 0; i < SteamStream.PUFFS && count < MAX_QUADS; i++) {
             if (SteamStream.puff(PUFF, seed, i, clock, level, t, burst, fadeT)) {
-                add(cx + PUFF.x * halfW, baseY + PUFF.y * height, cz + PUFF.z * halfW, PUFF.halfWidth * halfW, PUFF.alpha * 0.8 * fade, PUFF, bright, camX, camZ);
+                add(cx + PUFF.x * halfW, baseY + PUFF.y * height, cz + PUFF.z * halfW, PUFF.halfWidth * halfW, PUFF.alpha * 1.0 * fade, PUFF, bright, camX, camZ);
             }
         }
         if (t >= 0.0 && t < SteamStream.BURST_SECONDS) {
@@ -254,7 +254,7 @@ public final class SteamPlume {
             double uL = q.flip ? ub : ua;
             double uR = q.flip ? ua : ub;
             float w = (float) Math.min(1.0, q.alpha);
-            float c = w * q.shade;
+            float c = w * Math.min(1.0F, q.shade * 1.15F);
             double h = q.half;
             buf.pos(q.x - rx * h - ux * h, q.y - uy * h, q.z - rz * h - uz * h).tex(uL, vb).color(c, c, c, w).endVertex();
             buf.pos(q.x + rx * h - ux * h, q.y - uy * h, q.z + rz * h - uz * h).tex(uR, vb).color(c, c, c, w).endVertex();
