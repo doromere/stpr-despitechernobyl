@@ -74,7 +74,8 @@ final class FuzzModel {
     static FuzzModel get() {
         if (!tried) {
             tried = true;
-            instance = load();
+            // для сравнения и проверок можно запустить игру с -Ddespitechernobyl.fuzzModel=off: тогда модель не берётся и рисуются пряди запасного вида
+            instance = "off".equalsIgnoreCase(System.getProperty("despitechernobyl.fuzzModel")) ? null : load();
         }
         return instance;
     }
