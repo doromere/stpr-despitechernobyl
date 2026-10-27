@@ -10,13 +10,13 @@ import org.lwjgl.opengl.GL11;
 
 /**
  * Общие мелочи рисования для аномалий: оси камеры в этом кадре (чтобы поворачивать свечения лицом к игроку), мягкое круглое свечение
- * и плоское пятно света на земле. Профиль яркости гладкий (14 колец), поэтому нет видимых «ступенек». Состояние OpenGL (смешивание, глубина)
+ * и плоское пятно света на земле. Профиль яркости гладкий (28 колец), поэтому нет видимых «ступенек». Состояние OpenGL (смешивание, глубина)
  * задаёт вызывающий.
  */
 @SideOnly(Side.CLIENT)
 final class AnomalyGlow {
 
-    private static final int RINGS = 14;
+    private static final int RINGS = 28;
     private static final double[] RING_R = new double[RINGS + 1];
     private static final double[] RING_A = new double[RINGS + 1];
 
