@@ -47,6 +47,8 @@ public final class ModSounds {
     public static final SoundEvent ANOMALY_VORTEX_IDLE = create("anomaly_vortex_idle");
     public static final SoundEvent ANOMALY_VORTEX_CHARGE = create("anomaly_vortex_charge");
     public static final SoundEvent ANOMALY_VORTEX_DISCHARGE = create("anomaly_vortex_discharge");
+    public static final SoundEvent ANOMALY_FRY_AMBIENT = create("anomaly_fry_ambient");
+    public static final SoundEvent ANOMALY_FRY_BURN = create("anomaly_fry_burn");
     public static final SoundEvent ANOMALY_WHIRL_IDLE = create("anomaly_whirl_idle");
     public static final SoundEvent ANOMALY_WHIRL_ACTION = create("anomaly_whirl_action");
     public static final SoundEvent ANOMALY_ELECTRA_IDLE = create("anomaly_electra_idle");
@@ -58,7 +60,7 @@ public final class ModSounds {
             WORKBENCH_OPEN, WORKBENCH_CRAFT_START, WORKBENCH_CRAFT_DONE, WORKBENCH_LEARN, WORKBENCH_REPAIR, WORKBENCH_UPGRADE, WORKBENCH_UPGRADE_FAIL,
             ANOMALY_SPRINGBOARD_AMBIENT, ANOMALY_SPRINGBOARD_LAUNCH, ANOMALY_SPRINGBOARD_WHOOSH, ANOMALY_VORTEX_IDLE, ANOMALY_VORTEX_CHARGE, ANOMALY_VORTEX_DISCHARGE,
             ANOMALY_ELECTRA_IDLE, ANOMALY_ELECTRA_CHARGE, ANOMALY_ELECTRA_DISCHARGE,
-            ANOMALY_WHIRL_IDLE, ANOMALY_WHIRL_ACTION
+            ANOMALY_WHIRL_IDLE, ANOMALY_WHIRL_ACTION, ANOMALY_FRY_AMBIENT, ANOMALY_FRY_BURN
     };
 
     private ModSounds() {

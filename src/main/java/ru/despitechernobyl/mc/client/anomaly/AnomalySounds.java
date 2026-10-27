@@ -49,6 +49,9 @@ public final class AnomalySounds {
     /** Звук срабатывания карусели записан на 10.4 секунды: затягивание плюс кручение (9.5 с по умолчанию) как раз укладываются, затухание идёт на броске. */
     private static final double WHIRL_ACTION_SECONDS = 10.0;
 
+    /** Звук выброса жарки и пара записан на 6.8 секунды: 4 секунды ровно и спад; темп подстраивается под настоящую длительность выброса (в пределах 0.8..1.25). */
+    private static final double FRY_BURN_SOUND_SECONDS = 6.77;
+
     private AnomalySounds() {
     }
 
@@ -141,6 +144,16 @@ public final class AnomalySounds {
         return 0.0;
     }
 
+    /**
+     * Жарка (или пар) выбросила пламя (струю): рёв на всё время выброса. {@code flameTicks} и {@code fadeTicks} это горение в полную силу и угасание
+     * (0 значит «по умолчанию»); {@code pitchBase} чуть повышает тон у пара, чтобы он шипел, а не гудел как огонь.
+     */
+    static void fryBurn(BlockPos pos, int flameTicks, int fadeTicks, int defaultFlameTicks, int defaultFadeTicks, float pitchBase) {
+        double seconds = Math.max(1.0, ((flameTicks > 0 ? flameTicks : defaultFlameTicks) + (fadeTicks > 0 ? fadeTicks : defaultFadeTicks)) / 20.0);
+        float pitch = pitchBase * (float) Math.max(0.8, Math.min(1.25, FRY_BURN_SOUND_SECONDS / seconds));
+        play(ModSounds.ANOMALY_FRY_BURN, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 1.4F, pitch, 0.0F);
+    }
+
     /** Раз в тик: рядом с трамплином в покое иногда звучит низкий гул (у каждого свой случайный ритм). */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -175,7 +188,15 @@ public final class AnomalySounds {
                 ensureElectraLoop(mc, a);
                 continue;
             }
-            if (a.getKind() != TileEntityAnomaly.Kind.SPRINGBOARD) {
+            SoundEvent ambient;
+            float ambientVolume;
+            if (a.getKind() == TileEntityAnomaly.Kind.SPRINGBOARD) {
+                ambient = ModSounds.ANOMALY_SPRINGBOARD_AMBIENT;
+                ambientVolume = 0.9F;
+            } else if (a.getKind() == TileEntityAnomaly.Kind.FRY || a.getKind() == TileEntityAnomaly.Kind.STEAM) {
+                ambient = ModSounds.ANOMALY_FRY_AMBIENT;
+                ambientVolume = 1.5F; // запись очень тихая
+            } else {
                 continue;
             }
             BlockPos pos = a.getPos();
@@ -187,7 +208,7 @@ public final class AnomalySounds {
             if (next == null) {
                 NEXT_AMBIENT.put(pos.toImmutable(), now + 20L + RANDOM.nextInt(100)); // первый раз через 1..6 секунд
             } else if (now >= next) {
-                play(ModSounds.ANOMALY_SPRINGBOARD_AMBIENT, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 0.9F, 1.0F, 0.05F);
+                play(ambient, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, ambientVolume, a.getKind() == TileEntityAnomaly.Kind.STEAM ? 1.15F : 1.0F, 0.05F);
                 NEXT_AMBIENT.put(pos.toImmutable(), now + 160L + RANDOM.nextInt(120)); // дальше раз в 8..14 секунд
             }
         }

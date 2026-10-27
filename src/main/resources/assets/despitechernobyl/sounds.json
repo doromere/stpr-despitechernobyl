@@ -209,6 +209,18 @@
       "despitechernobyl:anomaly_whirl_action"
     ]
   },
+  "anomaly_fry_ambient": {
+    "category": "ambient",
+    "sounds": [
+      "despitechernobyl:anomaly_fry_ambient"
+    ]
+  },
+  "anomaly_fry_burn": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_fry_burn"
+    ]
+  },
   "anomaly_vortex_discharge": {
     "category": "block",
     "sounds": [

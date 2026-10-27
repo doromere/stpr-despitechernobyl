@@ -90,6 +90,7 @@ public final class AnomalyEffects {
                     break;
                 case PacketAnomalyTrigger.FRY_ERUPT:
                     CHARGING.remove(pos);
+                    AnomalySounds.fryBurn(pos, a, b, VortexRules.ticks(GameplayConfig.anomaly.fryFlameSeconds), VortexRules.ticks(GameplayConfig.anomaly.fryFadeSeconds), 1.0F);
                     FryFlames.erupt(pos, a > 0 ? a / 20.0 : FryLook.DEFAULT_FLAME_SECONDS, b > 0 ? b / 20.0 : FryLook.DEFAULT_FADE_SECONDS); // само пламя, искры и угольки рисует FryFlames
                     break;
                 case PacketAnomalyTrigger.WHIRL_PULL:
@@ -118,6 +119,7 @@ public final class AnomalyEffects {
                     SteamPlume.charge(pos);
                     break;
                 case PacketAnomalyTrigger.STEAM_ERUPT:
+                    AnomalySounds.fryBurn(pos, a, b, VortexRules.ticks(GameplayConfig.anomaly.steamBurstSeconds), VortexRules.ticks(GameplayConfig.anomaly.steamFadeSeconds), 1.12F);
                     SteamPlume.erupt(pos, a > 0 ? a / 20.0 : 3.5, b > 0 ? b / 20.0 : 2.5);
                     break;
                 case PacketAnomalyTrigger.PENDULUM_HIT:
