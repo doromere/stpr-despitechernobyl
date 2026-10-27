@@ -22,7 +22,7 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 /**
  * Звуки аномалий на клиенте. Звук привязан к месту в мире (затухает с расстоянием, файлы моно), играется на клиенте по тем же сообщениям сервера, что и вид
  * ({@link AnomalyEffects}), поэтому слышен там же, где видно. Общая громкость: настройка {@code ui.soundVolume}. Событие без файла молчит (в журнал
- * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул), электра (ровный гул, треск при заряде, удар при разряде), карусель (редкий гул, звук крутки), плазма (гул и разряд при ударе), маятник (длинная волна звука) и воронка (ровный гул вокруг, при срабатывании
+ * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул), электра (ровный гул, треск при заряде, удар при разряде), карусель (редкий гул, звук крутки), плазма (гул и разряд при ударе), маятник (длинная волна звука), кисель (бульканье и удар) и жгучий пух (удар) и воронка (ровный гул вокруг, при срабатывании
  * нарастающий звук при заряде и отдельный хлопок строго в момент разряда).
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
@@ -50,6 +50,10 @@ public final class AnomalySounds {
     /** Звук маятника: после обрезки тишины в начале пик громкости на 5.5 секунде записи, при периоде волны 8 секунд это середина второго прохода (волна там быстрее всего). */
     private static final double PENDULUM_SOUND_PEAK_SECONDS = 5.5;
     private static final double PENDULUM_DEFAULT_PERIOD = 8.0;
+
+    /** Удары киселя и пуха приходят каждые полсекунды, а звук длится почти две: чаще раза в секунду на одну аномалию его не запускаем. */
+    private static final long HIT_GAP_NANOS = 1_000_000_000L;
+    private static final Map<BlockPos, Long> LAST_HIT = new HashMap<>();
 
     private AnomalySounds() {
     }
@@ -117,6 +121,26 @@ public final class AnomalySounds {
         play(ModSounds.ANOMALY_FRY_BURN, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 1.4F, pitch, 0.0F);
     }
 
+    /** Кисель (жёлтый и бирюзовый одинаково) разъел кого-то или растворил болт: короткий удар (не чаще раза в секунду), звук как записан, без смены тона. */
+    static void kisselHit(BlockPos pos) {
+        hit(ModSounds.ANOMALY_KISSEL_HIT, pos, 1.1F);
+    }
+
+    /** Жгучий пух обжёг: короткий удар (не чаще раза в секунду). */
+    static void fuzzTouch(BlockPos pos) {
+        hit(ModSounds.ANOMALY_FUZZ_TOUCH, pos, 1.1F);
+    }
+
+    private static void hit(SoundEvent sound, BlockPos pos, float volume) {
+        long now = System.nanoTime();
+        Long last = LAST_HIT.get(pos);
+        if (last != null && now - last < HIT_GAP_NANOS) {
+            return;
+        }
+        LAST_HIT.put(pos.toImmutable(), now);
+        play(sound, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, volume, 1.0F, 0.0F);
+    }
+
     /** Плазма ударила (по существу или болту): короткий разряд, каждый раз чуть другой высоты. */
     static void plasmaZap(BlockPos pos) {
         play(ModSounds.ANOMALY_PLASMA_ZAP, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1.2F, 1.0F, 0.08F);
@@ -132,6 +156,7 @@ public final class AnomalySounds {
         if (mc.world == null || mc.player == null) {
             NEXT_AMBIENT.clear(); // вышли из мира: забываем расписание и зацикленные звуки (сами завершатся)
             LOOPS.clear();
+            LAST_HIT.clear();
             return;
         }
         if (mc.isGamePaused()) {
@@ -152,6 +177,10 @@ public final class AnomalySounds {
             }
             if (a.getKind() == TileEntityAnomaly.Kind.PLASMA) {
                 ensurePlasmaLoop(mc, a);
+                continue;
+            }
+            if (a.getKind() == TileEntityAnomaly.Kind.KISSEL) {
+                ensureKisselLoop(mc, a);
                 continue;
             }
             if (a.getKind() == TileEntityAnomaly.Kind.PENDULUM) {
@@ -226,6 +255,24 @@ public final class AnomalySounds {
         if (phase < 5L) { // ровно одно срабатывание за цикл: этот метод вызывается раз в 5 тиков
             play(ModSounds.ANOMALY_PENDULUM_WAVE, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 1.3F, pitch, 0.0F);
         }
+    }
+
+    /** Включает ровное бульканье киселя, если игрок рядом (а звука ещё нет). */
+    private static void ensureKisselLoop(Minecraft mc, TileEntityAnomaly a) {
+        BlockPos pos = a.getPos();
+        if (pos.distanceSq(mc.player.getPosition()) > AMBIENT_RANGE * AMBIENT_RANGE) {
+            return;
+        }
+        AnomalyLoopSound existing = LOOPS.get(pos);
+        if (existing != null && !existing.isDonePlaying()) {
+            return;
+        }
+        if (mc.getSoundHandler().getAccessor(ModSounds.ANOMALY_KISSEL_IDLE.getSoundName()) == null) {
+            return; // нет файла: тишина
+        }
+        AnomalyLoopSound sound = new AnomalyLoopSound(ModSounds.ANOMALY_KISSEL_IDLE, pos, 0.3, a.getClass(), () -> 0.6, AMBIENT_RANGE);
+        LOOPS.put(pos.toImmutable(), sound);
+        mc.getSoundHandler().playSound(sound);
     }
 
     /** Включает ровный гул плазмы, если игрок рядом (а звука ещё нет). */

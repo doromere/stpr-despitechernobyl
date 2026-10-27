@@ -107,9 +107,11 @@ public final class AnomalyEffects {
                     spawnWhirlThrow(Minecraft.getMinecraft().world, pos, radius);
                     break;
                 case PacketAnomalyTrigger.KISSEL_STIR:
+                    AnomalySounds.kisselHit(pos);
                     KisselRenderer.stir(pos);
                     break;
                 case PacketAnomalyTrigger.FUZZ_TOUCH:
+                    AnomalySounds.fuzzTouch(pos);
                     FuzzRenderer.touch(pos);
                     break;
                 case PacketAnomalyTrigger.PLASMA_ZAP:

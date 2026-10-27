@@ -50,11 +50,14 @@ EVENTS = {
     "anomaly_plasma_idle": ("ambient", True),    # плазма: ровный электрический гул, зацикливается (7.4 с)
     "anomaly_plasma_zap": ("block", True),       # плазма ударила кого-то или сожгла болт: короткий разряд (0.8 с), с каждым ударом
     "anomaly_pendulum_wave": ("ambient", True),  # маятник: длинное нарастание и спад (17 с, первые 1.7 с тишина, пик около 5.5 с после обрезки); играет раз в три периода волны
+    "anomaly_kissel_idle": ("ambient", True),    # кисель: ровное бульканье, зацикливается (5.4 с)
+    "anomaly_kissel_hit": ("block", True),       # кисель разъедает кого-то (удар химии, не чаще раза в секунду на аномалию): короткий удар со спадом (1.9 с)
+    "anomaly_fuzz_touch": ("block", True),       # жгучий пух обжёг (тот же файл, что у киселя, пока нет отдельного)
     "anomaly_vortex_discharge": ("block", True),  # воронка схлопнулась: хлопок и спад (играет строго в момент разряда, вместе с анимацией)
 }
 
 # события, которые игра проигрывает по кругу: из них делаются бесшовные петли (обрезается затухание в конце, конец сводится с началом)
-LOOPS = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "bio_level_1", "bio_level_2", "bio_level_3_death", "psi_level_1", "psi_level_2", "psi_level_3_death", "anomaly_vortex_idle", "anomaly_electra_idle", "anomaly_plasma_idle"}
+LOOPS = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "bio_level_1", "bio_level_2", "bio_level_3_death", "psi_level_1", "psi_level_2", "psi_level_3_death", "anomaly_vortex_idle", "anomaly_electra_idle", "anomaly_plasma_idle", "anomaly_kissel_idle"}
 
 # усиление при конвертации, децибелы (по умолчанию 0). Нужно, если запись заметно тише остальных звуков.
 # Исходный файл в art/audio не меняется. Чтобы отключить, поставьте 0 или удалите строку и запустите prepare_sound.py ещё раз.

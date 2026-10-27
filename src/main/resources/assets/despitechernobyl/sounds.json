@@ -239,6 +239,24 @@
       "despitechernobyl:anomaly_pendulum_wave"
     ]
   },
+  "anomaly_kissel_idle": {
+    "category": "ambient",
+    "sounds": [
+      "despitechernobyl:anomaly_kissel_idle"
+    ]
+  },
+  "anomaly_kissel_hit": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_kissel_hit"
+    ]
+  },
+  "anomaly_fuzz_touch": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_fuzz_touch"
+    ]
+  },
   "anomaly_vortex_discharge": {
     "category": "block",
     "sounds": [
