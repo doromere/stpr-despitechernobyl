@@ -222,9 +222,9 @@ public final class FuzzRenderer {
                 md.fade = distFade;
                 md.phase = col.phase;
                 md.seed = seed;
-                md.r = (float) (TINT[0] * md.bright);
-                md.g = (float) (TINT[1] * md.bright);
-                md.b = (float) (TINT[2] * md.bright);
+                md.r = (float) md.bright; // модель серая без оттенка (тёплый оттенок касания только у прядей запасного вида)
+                md.g = (float) md.bright;
+                md.b = (float) md.bright;
                 modelDraws.add(md);
                 continue;
             }
