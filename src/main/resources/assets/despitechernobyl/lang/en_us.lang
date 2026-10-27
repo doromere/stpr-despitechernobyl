@@ -224,6 +224,7 @@ ui.despitechernobyl.workbench.tab_mods=Modifications
 ui.despitechernobyl.workbench.upgrade_button=Upgrade
 ui.despitechernobyl.workbench.mods_button=Install
 ui.despitechernobyl.workbench.upgrading=Upgrading: %s
+ui.despitechernobyl.workbench.on_bench=The item is on the bench and returns to your pack when the work is done
 ui.despitechernobyl.workbench.installing=Installing modification: %s
 ui.despitechernobyl.workbench.upgrade_empty=No armor to upgrade
 ui.despitechernobyl.workbench.upgrade_status_ready=Can be upgraded

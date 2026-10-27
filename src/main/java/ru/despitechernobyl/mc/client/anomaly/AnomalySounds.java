@@ -189,10 +189,6 @@ public final class AnomalySounds {
                 ensurePlasmaLoop(mc, a);
                 continue;
             }
-            if (a.getKind() == TileEntityAnomaly.Kind.KISSEL) {
-                ensureKisselLoop(mc, a);
-                continue;
-            }
             if (a.getKind() == TileEntityAnomaly.Kind.PENDULUM) {
                 pendulumWave(mc, a, now);
                 continue;
@@ -205,8 +201,10 @@ public final class AnomalySounds {
             } else if (a.getKind() == TileEntityAnomaly.Kind.BUBBLE) {
                 ambient = ModSounds.ANOMALY_BUBBLE_IDLE;
                 ambientVolume = 1.0F;
+            } else if (a.getKind() == TileEntityAnomaly.Kind.KISSEL) {
+                ambient = ModSounds.ANOMALY_KISSEL_IDLE;
+                ambientVolume = 0.9F;
             } else if (a.getKind() == TileEntityAnomaly.Kind.WHIRL) {
-                ambient = ModSounds.ANOMALY_WHIRL_IDLE;
                 ambientVolume = 1.0F;
             } else if (a.getKind() == TileEntityAnomaly.Kind.FRY || a.getKind() == TileEntityAnomaly.Kind.STEAM) {
                 ambient = ModSounds.ANOMALY_FRY_AMBIENT;
@@ -223,9 +221,13 @@ public final class AnomalySounds {
             if (next == null) {
                 NEXT_AMBIENT.put(pos.toImmutable(), now + 20L + RANDOM.nextInt(100)); // первый раз через 1..6 секунд
             } else if (now >= next) {
-                play(ambient, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, ambientVolume, a.getKind() == TileEntityAnomaly.Kind.STEAM ? 1.15F : 1.0F, 0.05F);
-                // дальше раз в 8..14 секунд, у карусели и пузыря реже (раз в 20..35 секунд): их гул длинный
-                NEXT_AMBIENT.put(pos.toImmutable(), now + (a.getKind() == TileEntityAnomaly.Kind.WHIRL || a.getKind() == TileEntityAnomaly.Kind.BUBBLE ? 400L + RANDOM.nextInt(300) : 160L + RANDOM.nextInt(120)));
+                play(ambient, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, ambientVolume, a.getKind() == TileEntityAnomaly.Kind.STEAM ? 1.15F : 1.0F,
+                        a.getKind() == TileEntityAnomaly.Kind.KISSEL ? 0.0F : 0.05F); // у киселя звук без разброса тона
+                // дальше раз в 8..14 секунд; у карусели и пузыря реже (раз в 20..35 секунд), у киселя ещё реже (раз в 25..45 секунд): их гул длинный
+                TileEntityAnomaly.Kind kind = a.getKind();
+                long gap = kind == TileEntityAnomaly.Kind.KISSEL ? 500L + RANDOM.nextInt(400)
+                        : kind == TileEntityAnomaly.Kind.WHIRL || kind == TileEntityAnomaly.Kind.BUBBLE ? 400L + RANDOM.nextInt(300) : 160L + RANDOM.nextInt(120);
+                NEXT_AMBIENT.put(pos.toImmutable(), now + gap);
             }
         }
     }
@@ -268,24 +270,6 @@ public final class AnomalySounds {
         if (phase < 5L) { // ровно одно срабатывание за цикл: этот метод вызывается раз в 5 тиков
             play(ModSounds.ANOMALY_PENDULUM_WAVE, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 1.3F, pitch, 0.0F);
         }
-    }
-
-    /** Включает ровное бульканье киселя, если игрок рядом (а звука ещё нет). */
-    private static void ensureKisselLoop(Minecraft mc, TileEntityAnomaly a) {
-        BlockPos pos = a.getPos();
-        if (pos.distanceSq(mc.player.getPosition()) > AMBIENT_RANGE * AMBIENT_RANGE) {
-            return;
-        }
-        AnomalyLoopSound existing = LOOPS.get(pos);
-        if (existing != null && !existing.isDonePlaying()) {
-            return;
-        }
-        if (mc.getSoundHandler().getAccessor(ModSounds.ANOMALY_KISSEL_IDLE.getSoundName()) == null) {
-            return; // нет файла: тишина
-        }
-        AnomalyLoopSound sound = new AnomalyLoopSound(ModSounds.ANOMALY_KISSEL_IDLE, pos, 0.3, a.getClass(), () -> 0.6, AMBIENT_RANGE);
-        LOOPS.put(pos.toImmutable(), sound);
-        mc.getSoundHandler().playSound(sound);
     }
 
     /** Включает ровный гул плазмы, если игрок рядом (а звука ещё нет). */

@@ -328,7 +328,18 @@ public abstract class GuiCanvasScreen extends GuiScreen {
      * {@code rotated}: картинка поворачивается на 90 градусов по часовой вокруг центра области, число стопки остаётся прямым.
      */
     protected void drawItem(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, int maxPx, boolean rotated) {
-        float px = Math.max(28.0F, Math.min(maxPx, 0.62F * Math.min(w, h)));
+        drawItemSized(spec, count, x, y, w, h, dim, Math.max(28.0F, Math.min(maxPx, 0.62F * Math.min(w, h))), rotated);
+    }
+
+    /**
+     * Иконка крупно: занимает почти всю область (отступ {@code margin} с каждой стороны), в отличие от {@link #drawItem}, где она около 60% клетки.
+     * Для окон, где иконку надо хорошо разглядеть (верстак).
+     */
+    protected void drawItemFill(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, int margin) {
+        drawItemSized(spec, count, x, y, w, h, dim, Math.max(16.0F, Math.min(w, h) - 2.0F * margin), false);
+    }
+
+    private void drawItemSized(ItemSpec spec, int count, int x, int y, int w, int h, boolean dim, float px, boolean rotated) {
         if (rotated) {
             GlStateManager.pushMatrix();
             GlStateManager.translate(x + w / 2.0F, y + h / 2.0F, 0.0F);

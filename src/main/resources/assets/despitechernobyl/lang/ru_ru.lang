@@ -223,6 +223,7 @@ ui.despitechernobyl.workbench.tab_mods=Модификации
 ui.despitechernobyl.workbench.upgrade_button=Улучшить
 ui.despitechernobyl.workbench.mods_button=Установить
 ui.despitechernobyl.workbench.upgrading=Улучшение: %s
+ui.despitechernobyl.workbench.on_bench=Предмет лежит на верстаке и вернётся в рюкзак, когда работа закончится
 ui.despitechernobyl.workbench.installing=Установка модификации: %s
 ui.despitechernobyl.workbench.upgrade_empty=Нет брони, которую можно улучшать
 ui.despitechernobyl.workbench.upgrade_status_ready=Можно улучшать

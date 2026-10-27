@@ -376,6 +376,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
                 drawRepairDetails(chosen, dmx, dmy, tooltip);
             } else {
                 textCentered(I18n.format("ui.despitechernobyl.workbench.repair_empty"), (float) (DETAIL_X + 295), 540, 16, C_LABEL, 0.0F, false, 560);
+                drawJobWhenListEmpty();
             }
         } else if (tab >= 2) {
             drawUpgradeList(upgrades);
@@ -388,6 +389,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
                 }
             } else {
                 textCentered(I18n.format("ui.despitechernobyl.workbench.upgrade_empty"), (float) (DETAIL_X + 295), 540, 16, C_LABEL, 0.0F, false, 560);
+                drawJobWhenListEmpty();
             }
         } else if (recipe != null) {
             drawList(list, dmx, dmy);
@@ -401,6 +403,13 @@ public class GuiWorkbench extends GuiCanvasScreen {
             drawTooltipLines(tooltip, dmx, dmy);
         }
         GlStateManager.popMatrix();
+    }
+
+    /** Если в списке не осталось предметов (единственный ушёл на верстак), полоска работы и «Отмена» всё равно видны. */
+    private void drawJobWhenListEmpty() {
+        if (drawJobStatus()) {
+            drawActionButton(BTN_CANCEL, up("ui.despitechernobyl.workbench.cancel"), true, hoverCancel);
+        }
     }
 
     private void drawTabs() {
@@ -434,7 +443,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
             box(LIST_X, y, LIST_X + ROW_W, y + ROW_H - 8, isSel ? 0xFF2A2A2A : C_CARD, isSel ? 0xFF8A8A8A : hover ? 0xFF555555 : C_CARD_EDGE);
             ItemSpec resultSpec = spec(r.getResult().getItemId());
             drawItemCell(resultSpec, LIST_X + 8, y + 8, 60, 60);
-            drawItem(resultSpec, 1, LIST_X + 8, y + 8, 60, 60, !known, 44);
+            drawItemFill(resultSpec, 1, LIST_X + 8, y + 8, 60, 60, !known, 4);
             int color = !known ? 0xFFC9A646 : can ? C_TEXT : C_DIM;
             textMiddleLeft(nameOf(r.getResult().getItemId()) + (r.getResult().getCount() > 1 ? " x" + r.getResult().getCount() : ""), LIST_X + 84, y + 26, 17, color, 0.0F, true, ROW_W - 100);
             String status = !known ? I18n.format("ui.despitechernobyl.workbench.blueprint_ready") : can ? I18n.format("ui.despitechernobyl.workbench.can") : I18n.format("ui.despitechernobyl.workbench.missing");
@@ -456,7 +465,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         ItemSpec resultSpec = spec(recipe.getResult().getItemId());
         // что получится
         drawItemCell(resultSpec, DETAIL_X, 296, 130, 130);
-        drawItem(resultSpec, recipe.getResult().getCount(), DETAIL_X, 296, 130, 130, false, 90);
+        drawItemFill(resultSpec, recipe.getResult().getCount(), DETAIL_X, 296, 130, 130, false, 6);
         text(nameOf(recipe.getResult().getItemId()), DETAIL_X + 154, 304, 24, C_TEXT, 0.0F, true, 440);
         text(I18n.format("ui.despitechernobyl.workbench.result", recipe.getResult().getCount()), DETAIL_X + 154, 348, 14, C_LABEL, 0.0F, false, 440);
         text(I18n.format("ui.despitechernobyl.workbench.time", String.format(Locale.ROOT, "%.1f", recipe.getSeconds())), DETAIL_X + 154, 376, 14, C_LABEL, 0.0F, false, 440);
@@ -473,7 +482,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
             int have = pack().totalCount(in.getItemId());
             boolean enough = have >= in.getCount();
             drawItemCell(s, DETAIL_X, y, 56, 56);
-            drawItem(s, 1, DETAIL_X, y, 56, 56, false, 40);
+            drawItemFill(s, 1, DETAIL_X, y, 56, 56, false, 4);
             textMiddleLeft(nameOf(in.getItemId()), DETAIL_X + 72, y + 28, 16, C_TEXT, 0.0F, false, 380);
             String amount = have + " / " + in.getCount();
             textMiddleRight(amount, DETAIL_X + 590, y + 28, 18, enough ? 0xFF7FB77E : C_RED, 0.0F, true, 0.0F);
@@ -608,7 +617,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
             boolean hover = hoverRow >= 0 && (int) Math.round(scroll.target()) + hoverRow == i;
             box(LIST_X, y, LIST_X + ROW_W, y + ROW_H - 8, isSel ? 0xFF2A2A2A : C_CARD, isSel ? 0xFF8A8A8A : hover ? 0xFF555555 : C_CARD_EDGE);
             drawItemCell(s, LIST_X + 8, y + 8, 60, 60);
-            drawItem(s, 1, LIST_X + 8, y + 8, 60, 60, false, 44);
+            drawItemFill(s, 1, LIST_X + 8, y + 8, 60, 60, false, 4);
             textMiddleLeft(nameOf(s.getId()), LIST_X + 84, y + 26, 17, C_TEXT, 0.0F, true, ROW_W - 190);
             String where = I18n.format(c.getTarget().isEquipped() ? "ui.despitechernobyl.workbench.repair_equipped" : "ui.despitechernobyl.workbench.repair_pack");
             String status = tab == 2 ? gradeStatus(c) : I18n.format("ui.despitechernobyl.workbench.mods_slots", c.getState().getMods().size(), slotsOf(s));
@@ -648,7 +657,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
     private void drawUpgradeHeader(Repair.Candidate c, double dmx, double dmy, List<String> tooltip) {
         ItemSpec s = c.getSpec();
         drawItemCell(s, DETAIL_X, 296, 130, 130);
-        drawItem(s, 1, DETAIL_X, 296, 130, 130, false, 90);
+        drawItemFill(s, 1, DETAIL_X, 296, 130, 130, false, 6);
         drawItemState(s, c.getState(), DETAIL_X, 296, 130);
         text(nameOf(s.getId()), DETAIL_X + 154, 304, 24, C_TEXT, 0.0F, true, 440);
         if (dmx >= DETAIL_X && dmx < DETAIL_X + 130 && dmy >= 296 && dmy < 426) {
@@ -684,7 +693,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
                 int have = inv.getGrid().totalCount(in.getItemId());
                 boolean enough = have >= in.getCount();
                 drawItemCell(is, DETAIL_X, y, 56, 56);
-                drawItem(is, 1, DETAIL_X, y, 56, 56, false, 40);
+                drawItemFill(is, 1, DETAIL_X, y, 56, 56, false, 4);
                 text(nameOf(in.getItemId()), DETAIL_X + 72, y + 8, 16, C_TEXT, 0.0F, false, 380);
                 textRight(have + " / " + in.getCount(), DETAIL_X + 590, y + 8, 18, enough ? 0xFF7FB77E : C_RED, 0.0F, true);
                 if (dmx >= DETAIL_X && dmx < DETAIL_X + 590 && dmy >= y && dmy < y + 56 && tooltip.isEmpty()) {
@@ -765,7 +774,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
             boolean hover = dmx >= DETAIL_X && dmx < DETAIL_X + 590 && dmy >= ry && dmy < ry + MOD_ROW_H - 4;
             Upgrade.Failure problem = Upgrade.modProblem(inv, s, st, mod, rules);
             box(DETAIL_X, ry, DETAIL_X + 590, ry + MOD_ROW_H - 4, sel ? 0xFF2A2A2A : C_CARD, sel ? 0xFF8A8A8A : hover ? 0xFF555555 : C_CARD_EDGE);
-            drawItem(ms, 1, DETAIL_X + 4, ry + 2, 34, 34, false, 28);
+            drawItemFill(ms, 1, DETAIL_X + 4, ry + 2, 34, 34, false, 2);
             textMiddleLeft(nameOf(mod.getItemId()), DETAIL_X + 48, ry + (MOD_ROW_H - 4) / 2, 15, problem == null ? C_TEXT : C_DIM, 0.0F, false, 330);
             textMiddleRight(modStatus(problem), DETAIL_X + 580, ry + (MOD_ROW_H - 4) / 2, 13, problem == null ? 0xFF7FB77E : C_LABEL, 0.0F, false, 0.0F);
             if (hover && tooltip.isEmpty()) {
@@ -797,7 +806,17 @@ public class GuiWorkbench extends GuiCanvasScreen {
                 Recipe job = ModRecipeCatalog.get().get(working);
                 label = I18n.format("ui.despitechernobyl.workbench.crafting", job == null ? "" : nameOf(job.getResult().getItemId()));
             }
-            text(label, DETAIL_X, 764, 14, C_TEXT, 0.0F, false, 590);
+            boolean gearJob = kind == CraftingService.JOB_REPAIR || kind == CraftingService.JOB_UPGRADE || kind == CraftingService.JOB_MOD;
+            text(label, DETAIL_X, 764, 14, C_TEXT, 0.0F, false, gearJob ? 510 : 590);
+            if (gearJob) {
+                // предмет на время работы лежит на верстаке (из рюкзака он убран): показываем его здесь, чтобы он не «пропадал бесследно»
+                ItemSpec onBench = spec(working);
+                if (onBench != null) {
+                    drawItemCell(onBench, DETAIL_X + 530, 728, 60, 60);
+                    drawItemFill(onBench, 1, DETAIL_X + 530, 728, 60, 60, false, 4);
+                }
+                text(I18n.format("ui.despitechernobyl.workbench.on_bench"), DETAIL_X, 812, 13, C_LABEL, 0.0F, false, 590);
+            }
             drawRect(DETAIL_X, 790, DETAIL_X + 590, 804, 0xFF262626);
             int w = (int) (590 * ClientCraftingState.smoothProgress());
             drawRect(DETAIL_X, 790, DETAIL_X + w, 804, C_TEXT);
@@ -831,7 +850,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
             boolean hover = hoverRow >= 0 && (int) Math.round(scroll.target()) + hoverRow == i;
             box(LIST_X, y, LIST_X + ROW_W, y + ROW_H - 8, isSel ? 0xFF2A2A2A : C_CARD, isSel ? 0xFF8A8A8A : hover ? 0xFF555555 : C_CARD_EDGE);
             drawItemCell(s, LIST_X + 8, y + 8, 60, 60);
-            drawItem(s, 1, LIST_X + 8, y + 8, 60, 60, false, 44);
+            drawItemFill(s, 1, LIST_X + 8, y + 8, 60, 60, false, 4);
             textMiddleLeft(nameOf(s.getId()), LIST_X + 84, y + 26, 17, full ? C_DIM : C_TEXT, 0.0F, true, ROW_W - 190);
             String where = I18n.format(c.getTarget().isEquipped() ? "ui.despitechernobyl.workbench.repair_equipped" : "ui.despitechernobyl.workbench.repair_pack");
             String status = full ? I18n.format("ui.despitechernobyl.workbench.repair_full")
@@ -856,7 +875,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         boolean full = cond >= Condition.MAX;
         PlacedItem kit = Repair.findKit(ClientInventoryState.get(), s);
         drawItemCell(s, DETAIL_X, 296, 130, 130);
-        drawItem(s, 1, DETAIL_X, 296, 130, 130, false, 90);
+        drawItemFill(s, 1, DETAIL_X, 296, 130, 130, false, 6);
         drawItemState(s, c.getState(), DETAIL_X, 296, 130);
         text(nameOf(s.getId()), DETAIL_X + 154, 304, 24, C_TEXT, 0.0F, true, 440);
         String now = Math.round(cond) + "%";
@@ -885,7 +904,7 @@ public class GuiWorkbench extends GuiCanvasScreen {
         }
         if (kitSpec != null) {
             drawItemCell(kitSpec, DETAIL_X, 496, 56, 56);
-            drawItem(kitSpec, 1, DETAIL_X, 496, 56, 56, kit == null, 40);
+            drawItemFill(kitSpec, 1, DETAIL_X, 496, 56, 56, kit == null, 4);
             textMiddleLeft(nameOf(kitSpec.getId()), DETAIL_X + 72, 524, 16, kit != null ? C_TEXT : C_DIM, 0.0F, false, 380);
             String amount = kit != null ? Repair.usesLeft(kitSpec, kit.getCondition()) + " / " + kitSpec.getRepairUses() : "0";
             textMiddleRight(amount, DETAIL_X + 590, 524, 18, kit != null ? 0xFF7FB77E : C_RED, 0.0F, true, 0.0F);
