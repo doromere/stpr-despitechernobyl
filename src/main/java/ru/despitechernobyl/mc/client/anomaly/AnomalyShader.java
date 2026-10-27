@@ -40,6 +40,7 @@ final class AnomalyShader {
             + "uniform float uAmp;\n"
             + "uniform float uStrength;\n"
             + "uniform float uPulse;\n"
+            + "uniform float uRingGain;\n"
             + "uniform float uFront;\n"
             + "uniform float uSwirl;\n"
             + "uniform float uCore;\n"
@@ -82,7 +83,7 @@ final class AnomalyShader {
             + "    }\n"
             + "    off += n * uAmp * dome * 1.6;\n"
             + "    if (uPulse >= 0.0) {\n"
-            + "        float ring = exp(-pow((r - uPulse) * 7.0, 2.0)) * (1.0 - uPulse * 0.6);\n"
+            + "        float ring = exp(-pow((r - uPulse) * 7.0, 2.0)) * uRingGain;\n"
             + "        off += normalize(d + vec2(0.0001)) * uRadius * 0.35 * ring;\n"
             + "    }\n"
             + "    if (texture2D(uDepth, vUv).r < uFront) discard;\n"
@@ -126,6 +127,7 @@ final class AnomalyShader {
     static int uAmp;
     static int uStrength;
     static int uPulse;
+    static int uRingGain;
     static int uFront;
     static int uSwirl;
     static int uCore;
@@ -167,6 +169,7 @@ final class AnomalyShader {
             uAmp = GL20.glGetUniformLocation(p, "uAmp");
             uStrength = GL20.glGetUniformLocation(p, "uStrength");
             uPulse = GL20.glGetUniformLocation(p, "uPulse");
+            uRingGain = GL20.glGetUniformLocation(p, "uRingGain");
             uFront = GL20.glGetUniformLocation(p, "uFront");
             uSwirl = GL20.glGetUniformLocation(p, "uSwirl");
             uCore = GL20.glGetUniformLocation(p, "uCore");

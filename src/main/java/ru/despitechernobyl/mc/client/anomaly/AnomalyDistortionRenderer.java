@@ -191,15 +191,18 @@ public final class AnomalyDistortionRenderer {
         Tessellator tess = Tessellator.getInstance();
         for (Spot s : spots) {
             double pulse = AnomalyEffects.pulsePhase(s.tile.getPos());
+            double ringGain = AnomalyEffects.ringGain(s.tile.getPos());
+            double boost = AnomalyEffects.waveBoost(s.tile.getPos());
             GL20.glUniform2f(AnomalyShader.uCenter, (float) (s.sx / w), (float) (s.sy / h));
             GL20.glUniform2f(AnomalyShader.uRadius, (float) (s.rx / w), (float) (s.ry / h));
             // смещение в долях экрана: пропорционально размеру на экране, но на большой дистанции не меньше пары пикселей
             // у жарки марево тоньше: мелкая дрожь воздуха, растущая при разогреве и горении, а не волны
             double ampPixels = s.fry ? Math.max(s.ry * 0.010, 0.9) * s.heat
-                    : Math.max(s.ry * 0.045, 2.4) * (pulse >= 0.0 ? 1.8 : 1.0);
+                    : Math.max(s.ry * 0.045, 2.4) * (1.0 + 0.8 * boost);
             GL20.glUniform1f(AnomalyShader.uAmp, (float) (ampPixels / h));
             GL20.glUniform1f(AnomalyShader.uStrength, (float) s.strength);
             GL20.glUniform1f(AnomalyShader.uPulse, (float) pulse);
+            GL20.glUniform1f(AnomalyShader.uRingGain, (float) ringGain);
             GL20.glUniform1f(AnomalyShader.uFront, (float) s.front);
             GL20.glUniform1f(AnomalyShader.uSwirl, (float) s.swirl);
             GL20.glUniform1f(AnomalyShader.uCore, (float) s.core);

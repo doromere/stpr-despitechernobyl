@@ -17,6 +17,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.anomaly.FryLook;
+import ru.despitechernobyl.core.anomaly.GravityWave;
 import ru.despitechernobyl.core.anomaly.VortexRules;
 import ru.despitechernobyl.core.anomaly.WhirlRules;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
@@ -36,7 +37,7 @@ import ru.despitechernobyl.mc.network.PacketAnomalyTrigger;
 public final class AnomalyEffects {
 
     /** Сколько секунд длится кольцо ударной волны. */
-    public static final double PULSE_SECONDS = 1.1;
+    public static final double PULSE_SECONDS = GravityWave.RING_SECONDS;
     /** Сколько секунд нарастает закрутка воронки до максимума (как заряд в настройках, но для вида хватает общего числа). */
     private static final double SWIRL_RAMP_SECONDS = 2.5;
     /** Сколько секунд электра копит заряд до удара (для искр и коротких молний при зарядке). */
@@ -44,6 +45,8 @@ public final class AnomalyEffects {
 
     private static final Map<BlockPos, Long> TRIGGERS = new HashMap<>();
     private static final Map<BlockPos, Long> CHARGING = new HashMap<>();
+    /** Воронки, только что разрядившиеся: время разряда и закрутка в этот момент (закрутка утихает плавно, а не обрывается). */
+    private static final Map<BlockPos, double[]> DISCHARGED = new HashMap<>();
     private static final Random RANDOM = new Random();
     private static final double AMBIENT_DISTANCE = 48.0;
     /** Состояние блока для «сухой листвы»: тёмно-бурые еловые доски. */
@@ -103,6 +106,7 @@ public final class AnomalyEffects {
                     FuzzRenderer.touch(pos);
                     break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:
+                    DISCHARGED.put(pos.toImmutable(), new double[] {now / 1.0e9, chargeLevel(pos)});
                     CHARGING.remove(pos);
                     TRIGGERS.put(pos.toImmutable(), now);
                     spawnDischarge(Minecraft.getMinecraft().world, pos, radius);
@@ -115,26 +119,51 @@ public final class AnomalyEffects {
         });
     }
 
-    /** Фаза ударной волны 0..1 (расходится от центра к краю), или -1, если волны сейчас нет. */
-    public static double pulsePhase(BlockPos pos) {
+    /** Секунд с момента срабатывания (волна вместе с хвостом) или -1, если волны сейчас нет. */
+    private static double waveTime(BlockPos pos) {
         Long start = TRIGGERS.get(pos);
         if (start == null) {
             return -1.0;
         }
         double t = (AnomalyClock.nanoTime() - start) / 1.0e9;
-        if (t > PULSE_SECONDS) {
+        if (t > GravityWave.TOTAL_SECONDS) {
             TRIGGERS.remove(pos);
             return -1.0;
         }
-        return t / PULSE_SECONDS;
+        return t;
     }
 
-    /** Насколько воронка «разогналась» (0 в покое, растёт до 1 за зарядку). */
+    /** Фаза ударной волны 0..1 (расходится от центра к краю), или -1, если кольца сейчас нет. */
+    public static double pulsePhase(BlockPos pos) {
+        return GravityWave.ringPhase(waveTime(pos));
+    }
+
+    /** Сила кольца 0..1 (плавно появляется и гаснет, не доходя до края). */
+    public static double ringGain(BlockPos pos) {
+        return GravityWave.ringGain(pulsePhase(pos));
+    }
+
+    /** Насколько волна усиливает искажение 0..1: держится, пока идёт кольцо, потом плавно спадает до нуля. */
+    public static double waveBoost(BlockPos pos) {
+        return GravityWave.boost(waveTime(pos));
+    }
+
+    /** Насколько воронка «разогналась» (0 в покое, растёт до 1 за зарядку; после разряда плавно утихает). */
     public static double chargeLevel(BlockPos pos) {
         Long start = CHARGING.get(pos);
         if (start == null) {
-            return 0.0;
+            double[] d = DISCHARGED.get(pos);
+            if (d == null) {
+                return 0.0;
+            }
+            double t = AnomalyClock.nanoTime() / 1.0e9 - d[0];
+            if (t > GravityWave.SWIRL_FADE_SECONDS) {
+                DISCHARGED.remove(pos);
+                return 0.0;
+            }
+            return GravityWave.swirlAfterDischarge(d[1], t);
         }
+        DISCHARGED.remove(pos);
         double t = (AnomalyClock.nanoTime() - start) / 1.0e9;
         if (t > 30.0) {
             CHARGING.remove(pos); // сообщение о разряде потерялось: не держим закрутку вечно
@@ -196,19 +225,8 @@ public final class AnomalyEffects {
      * при разряде самый сильный. У каждой воронки своя фаза, чтобы соседние не мигали в такт.
      */
     public static double shock(BlockPos pos) {
-        double charge = chargeLevel(pos);
-        double now = AnomalyClock.nanoTime() / 1.0e9;
-        double period = charge > 0.0 ? 0.75 : 2.0;
-        double base = charge > 0.0 ? 0.8 + 0.2 * charge : 0.85;
-        double phase = (pos.getX() * 0.37 + pos.getZ() * 0.61) % period;
-        double u = ((now + phase) % period + period) % period;
-        double env = u < 0.06 ? u / 0.06 : Math.exp(-(u - 0.06) * (charge > 0.0 ? 7.0 : 5.0));
-        double value = base * env;
-        double pulse = pulsePhase(pos);
-        if (pulse >= 0.0) {
-            value = Math.max(value, 1.0 - pulse * 0.8); // разряд: дымка вспыхивает сразу и держится
-        }
-        return Math.max(0.0, Math.min(1.0, value));
+        double offset = (pos.getX() * 0.37 + pos.getZ() * 0.61) % 2.0;
+        return GravityWave.shock(chargeLevel(pos), AnomalyClock.nanoTime() / 1.0e9, offset, GravityWave.domeFlash(waveTime(pos)));
     }
 
     /** Карусель в покое и при кручении: пыль и листья кружат внутри купола (при кручении гуще, быстрее и поднимаются вверх). */
