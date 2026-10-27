@@ -16,10 +16,9 @@ public final class KisselLook {
     /** За сколько секунд «кипение» нарастает, когда в луже кто-то есть, и за сколько стихает после. */
     public static final double STIR_RISE_SECONDS = 0.5;
     public static final double STIR_FALL_SECONDS = 2.5;
-    /** Возраст, до которого пузырь вспухает; потом лопается (быстро) и расходится кольцо ряби. */
+    /** Доли цикла, между которыми длится вспышка лопания; после начала расходится кольцо ряби. */
     public static final double BURST_START = 0.70;
     public static final double BURST_END = 0.78;
-    public static final double RING_START = 0.72;
 
     private KisselLook() {
     }
@@ -76,27 +75,29 @@ public final class KisselLook {
         return 1.0 + 1.0 * smooth(stir);
     }
 
-    /** Пузырь: положение в долях радиуса лужи, размеры в блоках (вздутие 6..13 см). */
+    /** Лопание пузыря: положение в долях радиуса лужи, размеры в блоках. Вздутого пузыря нет (автор попросил убрать), видно только само лопание. */
     public static final class Bubble {
         public double x;
         public double z;
-        /** Радиус вздувшегося пузыря, блоков (после лопания 0). */
+        /** Радиус места лопания (вспышки), блоков: 6..13 см. */
         public double size;
-        /** Возраст 0..1 (0 рождение, 1 конец ряби). */
+        /** Возраст 0..1 (0 начало цикла, 1 конец ряби). */
         public double age;
-        /** Радиус кольца ряби после лопания, блоков (0, пока пузырь цел). */
+        /** Вспышка лопания 0..1: короткий всплеск света на плёнке (0 вне момента лопания). */
+        public double flash;
+        /** Радиус кольца ряби после лопания, блоков (0 до лопания). */
         public double ring;
         /** Заметность кольца 0..1. */
         public double ringAlpha;
     }
 
     /**
-     * Считает пузырь {@code i} в момент {@code phase} (часы пузырей: идут как время, но быстрее при кипении). У каждого пузыря своя «жизнь»
-     * (период 3..6.5 с), которая повторяется с новым случайным местом; больше чем в трети циклов пузыря нет (пауза), поэтому они редкие.
-     * Пузырь медленно вздувается (70% жизни), быстро раздувается и лопается (8%), после этого расходится слабое кольцо ряби. Размер в
-     * начале и в конце жизни нулевой, без скачков.
+     * Считает лопание {@code i} в момент {@code phase} (часы пузырей: идут как время, но быстрее при кипении). У каждого места своя «жизнь»
+     * (период 3..6.5 с), которая повторяется с новым случайным местом; больше чем в трети циклов лопания нет (пауза), поэтому они редкие.
+     * Большую часть цикла ничего не видно; в {@link #BURST_START}..{@link #BURST_END} долей цикла (около четверти секунды) на плёнке вспыхивает светлое
+     * пятнышко, и от него расходится слабое кольцо ряби. Вспышка и кольцо в начале и в конце нулевые, без скачков.
      *
-     * @return false, если пузыря сейчас нет
+     * @return false, если лопания в этом цикле нет
      */
     public static boolean bubble(Bubble out, long seed, int i, double phase) {
         double life = 3.0 + 3.5 * AnomalyNoise.rand(seed, i, 511);
@@ -111,20 +112,17 @@ public final class KisselLook {
         double rad = Math.sqrt(AnomalyNoise.rand(gs, i, 515)) * 0.80;
         out.x = Math.cos(ang) * rad;
         out.z = Math.sin(ang) * rad;
-        double max = 0.06 + 0.07 * AnomalyNoise.rand(gs, i, 516);
+        out.size = 0.06 + 0.07 * AnomalyNoise.rand(gs, i, 516);
         out.age = a;
-        if (a < BURST_START) {
-            out.size = max * smooth(a / BURST_START);
-        } else if (a < BURST_END) {
-            double p = (a - BURST_START) / (BURST_END - BURST_START);
-            out.size = max * (1.0 + 0.25 * p) * (1.0 - p * p);
+        if (a >= BURST_START && a < BURST_END) {
+            out.flash = Math.sin(Math.PI * (a - BURST_START) / (BURST_END - BURST_START));
         } else {
-            out.size = 0.0;
+            out.flash = 0.0;
         }
-        if (a >= RING_START) {
-            double p = (a - RING_START) / (1.0 - RING_START);
-            out.ring = max * 1.1 + p * (0.30 + max);
-            out.ringAlpha = smooth(p / 0.12) * Math.pow(1.0 - p, 1.5);
+        if (a >= BURST_START) {
+            double p = (a - BURST_START) / (1.0 - BURST_START);
+            out.ring = out.size * 0.6 + p * (0.35 + out.size);
+            out.ringAlpha = smooth(p / 0.10) * Math.pow(1.0 - p, 1.5);
         } else {
             out.ring = 0.0;
             out.ringAlpha = 0.0;

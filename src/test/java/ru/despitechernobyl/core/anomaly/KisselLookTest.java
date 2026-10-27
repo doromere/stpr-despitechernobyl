@@ -65,74 +65,66 @@ public class KisselLookTest {
     }
 
     @Test
-    public void bubblesSwellBurstAndNeverPopInOrOut() {
+    public void burstsFlashAndRippleSmoothlyWithoutAnyInflatedBubble() {
         KisselLook.Bubble b = new KisselLook.Bubble();
         int seen = 0;
-        int rings = 0;
+        int flashes = 0;
         for (int i = 0; i < KisselLook.BUBBLES; i++) {
             boolean had = false;
-            double ps = 0;
+            double px = 0;
+            double pf = 0;
             double pr = 0;
             double pa = 0;
-            double px = 0;
             for (double t = 0.0; t < 90.0; t += FRAME) {
                 boolean vis = KisselLook.bubble(b, SEED, i, t);
                 if (vis) {
                     seen++;
-                    assertTrue(b.size >= 0.0 && b.size < 0.18);
+                    assertTrue(b.size >= 0.06 - 1e-9 && b.size <= 0.13 + 1e-9);
                     assertTrue(b.age >= 0.0 && b.age <= 1.0);
+                    assertTrue(b.flash >= 0.0 && b.flash <= 1.0 + 1e-9);
                     assertTrue(b.ring >= 0.0 && b.ring < 0.60);
                     assertTrue(b.ringAlpha >= 0.0 && b.ringAlpha <= 1.0);
                     assertTrue(Math.hypot(b.x, b.z) <= 0.81);
-                    if (b.ringAlpha > 0.05) {
-                        rings++;
+                    assertTrue("nothing is visible before the burst", b.age >= KisselLook.BURST_START || (b.flash == 0.0 && b.ringAlpha == 0.0));
+                    if (b.flash > 0.5) {
+                        flashes++;
                     }
-                    if (!had) {
-                        if (t > 0.0) { // в самый первый момент пузырь может уже жить
-                            assertTrue("appears with size " + b.size, b.size < 0.005);
-                        }
-                    } else if (Math.abs(b.x - px) < 0.2) { // не новый круг жизни
-                        assertTrue("size jump " + Math.abs(b.size - ps), Math.abs(b.size - ps) < 0.03);
-                        if (pr > 0.0 && b.ring > 0.0) { // кольцо появляется невидимым (прозрачность 0), его радиус при этом задаётся сразу
-                            assertTrue("ring jump " + Math.abs(b.ring - pr), Math.abs(b.ring - pr) < 0.03);
-                        } else {
-                            assertTrue("ring appears visible: " + b.ringAlpha, b.ringAlpha < 0.1 && pa < 0.1);
+                    if (had && Math.abs(b.x - px) < 0.2) { // не новый круг жизни
+                        assertTrue("flash jump " + Math.abs(b.flash - pf), Math.abs(b.flash - pf) < 0.4);
+                        if (pr > 0.0 && b.ring > 0.0) {
+                            assertTrue("ring jump", Math.abs(b.ring - pr) < 0.03);
                         }
                         assertTrue("ring alpha jump " + Math.abs(b.ringAlpha - pa), Math.abs(b.ringAlpha - pa) < 0.35);
                     }
-                    ps = b.size;
+                    px = b.x;
+                    pf = b.flash;
                     pr = b.ring;
                     pa = b.ringAlpha;
-                    px = b.x;
                 } else if (had) {
-                    assertTrue("vanishes with size " + ps, ps < 0.005);
-                    assertTrue("vanishes with ring alpha " + pa, pa < 0.1);
+                    assertTrue("vanishes while flashing", pf < 0.05 && pa < 0.1);
                 }
                 had = vis;
             }
         }
-        assertTrue("there must be bubbles: " + seen, seen > 1000);
-        assertTrue("and ripples after bursting: " + rings, rings > 100);
+        assertTrue("there must be bursts: " + seen, seen > 1000);
+        assertTrue("and flashes: " + flashes, flashes > 50);
     }
 
     @Test
-    public void bubblesAreRareAndSmall() {
+    public void burstsAreRareAndSmall() {
         KisselLook.Bubble b = new KisselLook.Bubble();
-        int visible = 0;
+        int active = 0;
         int total = 0;
-        double maxSize = 0.0;
         for (double t = 0.0; t < 120.0; t += 0.5) {
             for (int i = 0; i < KisselLook.BUBBLES; i++) {
                 total++;
-                if (KisselLook.bubble(b, SEED, i, t)) {
-                    visible++;
-                    maxSize = Math.max(maxSize, b.size);
+                if (KisselLook.bubble(b, SEED, i, t) && b.age >= KisselLook.BURST_START) {
+                    active++;
                 }
             }
         }
-        double share = visible / (double) total;
-        assertTrue("share " + share, share > 0.3 && share < 0.7);
-        assertTrue("blisters are centimetres, not decimetres: " + maxSize, maxSize < 0.18);
+        double share = active / (double) total;
+        assertTrue("share of bursting cycles " + share, share > 0.05 && share < 0.35);
     }
 
     @Test

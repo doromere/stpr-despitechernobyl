@@ -170,7 +170,7 @@ public final class KisselRenderer {
             for (int i = 0; i < KisselLook.BUBBLES; i++) {
                 if (KisselLook.bubble(BUBBLE, seed, i, p.phase)) {
                     BUBBLES_A.put((float) BUBBLE.x).put((float) BUBBLE.z).put((float) (BUBBLE.size / radius)).put((float) (BUBBLE.ring / radius));
-                    BUBBLES_B.put((float) BUBBLE.ringAlpha).put(0f).put(0f).put(0f);
+                    BUBBLES_B.put((float) BUBBLE.ringAlpha).put((float) BUBBLE.flash).put(0f).put(0f);
                 } else {
                     BUBBLES_A.put(0f).put(0f).put(0f).put(0f);
                     BUBBLES_B.put(0f).put(0f).put(0f).put(0f);
