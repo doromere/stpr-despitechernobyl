@@ -278,3 +278,5 @@ tile.despitechernobyl.anomaly_kissel_cyan.name=Аномалия: Кисель (�
 death.attack.anomaly_kissel=%1$s был растворён киселём
 tile.despitechernobyl.anomaly_fuzz.name=Аномалия: Жгучий пух
 death.attack.anomaly_fuzz=%1$s был обожжён жгучим пухом
+tile.despitechernobyl.anomaly_plasma.name=Аномалия: Плазма
+death.attack.anomaly_plasma=%1$s был испепелён плазмой

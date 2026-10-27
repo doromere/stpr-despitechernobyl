@@ -9,10 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -56,9 +53,6 @@ public final class ElectraArcs {
     private static final double DRAW_DISTANCE = 72.0;
     /** Высота ядра над землёй (у больших зон чуть выше). */
     private static final double CORE_HEIGHT = 1.0;
-
-    /** Толщина нити в пикселях (полуширина) при высоте экрана 1080; на другом экране масштабируется. */
-    private static final double HALF_PX = 1.6;
 
     private static final class Burst {
         final BlockPos pos;
@@ -121,9 +115,6 @@ public final class ElectraArcs {
     private static double camX;
     private static double camY;
     private static double camZ;
-    /** Размер пикселя в блоках на единицу расстояния: 2 / (pr[5] × высота экрана). */
-    private static double pixelScale;
-    private static double halfPx;
 
     private ElectraArcs() {
     }
@@ -203,8 +194,7 @@ public final class ElectraArcs {
         float[] pr = new float[16];
         MODELVIEW.get(mv);
         PROJECTION.get(pr);
-        pixelScale = 2.0 / (Math.max(0.1, pr[5]) * h);
-        halfPx = HALF_PX * h / 1080.0;
+        BoltDraw.setCamera(camX, camY, camZ, pr[5], h);
 
         AnomalyGlow.setCamera(view, pt); // оси камеры для свечений лицом к игроку
 
@@ -514,79 +504,8 @@ public final class ElectraArcs {
 
     // ---------- примитивы
 
-    /** Рисует нити тремя проходами: широкое слабое сияние, среднее, тонкая яркая сердцевина. Толщина постоянна на экране (около 2.5 пикселей). */
+    /** Рисует нити голубыми лентами ({@link BoltDraw}). */
     private static void drawBolts(List<ElectraBolts.Bolt> bolts, double alpha) {
-        if (alpha < 0.01) {
-            return;
-        }
-        for (ElectraBolts.Bolt b : bolts) {
-            double a = alpha * b.power;
-            if (a < 0.02) {
-                continue;
-            }
-            double taper = b.depth == 0 ? 1.0 : b.depth == 1 ? 0.78 : 0.6;
-            if (b.depth < 2) {
-                ribbon(b.pts, halfPx * taper * 7.0, 0.25F, 0.42F, 1.0F, (float) (a * 0.10));
-            }
-            ribbon(b.pts, halfPx * taper * 3.0, 0.45F, 0.62F, 1.0F, (float) (a * 0.36));
-            ribbon(b.pts, halfPx * taper, 0.95F, 0.97F, 1.0F, (float) Math.min(1.0, a * 1.1));
-        }
-    }
-
-    /**
-     * Лента вдоль ломаной: повёрнута лицом к камере, полуширина в каждой точке {@code halfPixels} пикселей экрана (дальше шире в блоках, ближе уже,
-     * но не тоньше 4 мм). Поперёк ленты яркость идёт градиентом (яркая середина, прозрачные края), к концу нить сужается и тускнеет.
-     */
-    private static void ribbon(double[][] pts, double halfPixels, float r, float g, float b, float a) {
-        int n = pts.length;
-        if (n < 2) {
-            return;
-        }
-        double[][] side = new double[n][3];
-        for (int i = 0; i < n; i++) {
-            double[] p0 = pts[Math.max(0, i - 1)];
-            double[] p1 = pts[Math.min(n - 1, i + 1)];
-            double dx = p1[0] - p0[0];
-            double dy = p1[1] - p0[1];
-            double dz = p1[2] - p0[2];
-            double vx = camX - pts[i][0];
-            double vy = camY - pts[i][1];
-            double vz = camZ - pts[i][2];
-            double sx = dy * vz - dz * vy;
-            double sy = dz * vx - dx * vz;
-            double sz = dx * vy - dy * vx;
-            double len = Math.sqrt(sx * sx + sy * sy + sz * sz);
-            if (len < 1.0e-12) {
-                sx = 1.0;
-                sy = 0.0;
-                sz = 0.0;
-                len = 1.0;
-            }
-            double dist = Math.sqrt(vx * vx + vy * vy + vz * vz);
-            double half = Math.max(halfPixels * pixelScale * dist, 0.004) * (1.0 - 0.55 * i / (double) (n - 1));
-            side[i][0] = sx / len * half;
-            side[i][1] = sy / len * half;
-            side[i][2] = sz / len * half;
-        }
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-        for (int i = 0; i < n - 1; i++) {
-            float a0 = a * (1.0F - 0.65F * i / (float) (n - 1));
-            float a1 = a * (1.0F - 0.65F * (i + 1) / (float) (n - 1));
-            double[] c0 = pts[i];
-            double[] c1 = pts[i + 1];
-            double[] s0 = side[i];
-            double[] s1 = side[i + 1];
-            buf.pos(c0[0] - s0[0], c0[1] - s0[1], c0[2] - s0[2]).color(r, g, b, 0.0F).endVertex();
-            buf.pos(c0[0], c0[1], c0[2]).color(r, g, b, a0).endVertex();
-            buf.pos(c1[0], c1[1], c1[2]).color(r, g, b, a1).endVertex();
-            buf.pos(c1[0] - s1[0], c1[1] - s1[1], c1[2] - s1[2]).color(r, g, b, 0.0F).endVertex();
-            buf.pos(c0[0], c0[1], c0[2]).color(r, g, b, a0).endVertex();
-            buf.pos(c0[0] + s0[0], c0[1] + s0[1], c0[2] + s0[2]).color(r, g, b, 0.0F).endVertex();
-            buf.pos(c1[0] + s1[0], c1[1] + s1[1], c1[2] + s1[2]).color(r, g, b, 0.0F).endVertex();
-            buf.pos(c1[0], c1[1], c1[2]).color(r, g, b, a1).endVertex();
-        }
-        tess.draw();
+        BoltDraw.bolts(bolts, alpha, BoltDraw.BLUE);
     }
 }

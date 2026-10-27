@@ -105,6 +105,9 @@ public final class AnomalyDistortionRenderer {
             if (tile.getKind() == TileEntityAnomaly.Kind.KISSEL) {
                 continue; // кисель это лужа на земле, воздух над ним не дрожит: рисует KisselRenderer
             }
+            if (tile.getKind() == TileEntityAnomaly.Kind.PLASMA) {
+                continue; // плазма это стеклянный шар с молниями, воздух не искажает: рисует PlasmaGlobe
+            }
             if (tile.getKind() == TileEntityAnomaly.Kind.FUZZ) {
                 continue; // жгучий пух это свисающий занавес, воздух не искажает: рисует FuzzRenderer
             }

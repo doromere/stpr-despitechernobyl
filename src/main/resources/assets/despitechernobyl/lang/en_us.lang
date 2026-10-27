@@ -279,3 +279,5 @@ tile.despitechernobyl.anomaly_kissel_cyan.name=Anomaly: Jelly (cyan)
 death.attack.anomaly_kissel=%1$s was dissolved by the jelly
 tile.despitechernobyl.anomaly_fuzz.name=Anomaly: Burnt Fuzz
 death.attack.anomaly_fuzz=%1$s was burned by the burnt fuzz
+tile.despitechernobyl.anomaly_plasma.name=Anomaly: Plasma
+death.attack.anomaly_plasma=%1$s was fried by the plasma

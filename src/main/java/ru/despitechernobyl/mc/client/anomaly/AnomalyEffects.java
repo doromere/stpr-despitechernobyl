@@ -105,6 +105,9 @@ public final class AnomalyEffects {
                 case PacketAnomalyTrigger.FUZZ_TOUCH:
                     FuzzRenderer.touch(pos);
                     break;
+                case PacketAnomalyTrigger.PLASMA_ZAP:
+                    PlasmaGlobe.zap(pos);
+                    break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:
                     DISCHARGED.put(pos.toImmutable(), new double[] {now / 1.0e9, chargeLevel(pos)});
                     CHARGING.remove(pos);

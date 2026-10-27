@@ -51,12 +51,14 @@ public final class AnomalyMarkerRenderer {
         Item kisselMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_KISSEL);
         Item kisselCyanMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_KISSEL_CYAN);
         Item fuzzMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_FUZZ);
+        Item plasmaMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_PLASMA);
         Item held = player.getHeldItemMainhand().getItem();
         Item heldOff = player.getHeldItemOffhand().getItem();
         boolean show = player.isCreative() || held == marker || heldOff == marker || held == vortexMarker || heldOff == vortexMarker
                 || held == electraMarker || heldOff == electraMarker || held == fryMarker || heldOff == fryMarker
                 || held == whirlMarker || heldOff == whirlMarker || held == kisselMarker || heldOff == kisselMarker
-                || held == kisselCyanMarker || heldOff == kisselCyanMarker || held == fuzzMarker || heldOff == fuzzMarker;
+                || held == kisselCyanMarker || heldOff == kisselCyanMarker || held == fuzzMarker || heldOff == fuzzMarker
+                || held == plasmaMarker || heldOff == plasmaMarker;
         if (!show) {
             return;
         }
@@ -81,6 +83,9 @@ public final class AnomalyMarkerRenderer {
             double cz = a.getPos().getZ() + 0.5;
             double y0 = a.getPos().getY() - SpringboardRules.ZONE_DEPTH;
             double y1 = a.getPos().getY() + zoneHeight(a.getKind()); // у жарки и карусели зона выше
+            if (a.getKind() == TileEntityAnomaly.Kind.PLASMA) { // шар парит над землёй: зона выше
+                y1 = a.getPos().getY() + ru.despitechernobyl.core.anomaly.PlasmaRules.zoneHeight(a.getRadius());
+            }
             if (a instanceof TileEntityFuzz) { // пух свисает с потолка вниз: зона от нижнего конца до верхней грани маркера
                 y0 = ((TileEntityFuzz) a).bottom();
                 y1 = ((TileEntityFuzz) a).top();

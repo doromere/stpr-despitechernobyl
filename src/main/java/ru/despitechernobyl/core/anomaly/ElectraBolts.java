@@ -85,6 +85,11 @@ public final class ElectraBolts {
         return pts;
     }
 
+    /** Одна ломаная молния от {@code a} к {@code b} смещением середины (для «Плазмы»): те же излом и зерно, что у остальных нитей. */
+    public static Bolt arc(long seed, double[] a, double[] b, int levels, double amp, double power) {
+        return new Bolt(jag(new Random(seed), a, b, levels, amp), 0, power);
+    }
+
     /** Длина луча из {@code start} по {@code dir}, обрезанная по земле (плоскость {@code groundY}): молния не уходит под землю, а упирается в неё. */
     static double clipToGround(double[] start, double[] dir, double length, double groundY) {
         if (dir[1] >= -1.0e-6) {

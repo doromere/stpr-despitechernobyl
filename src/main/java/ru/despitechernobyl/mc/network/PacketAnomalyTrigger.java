@@ -30,6 +30,8 @@ public class PacketAnomalyTrigger implements IMessage {
     public static final int KISSEL_STIR = 10;
     /** Кто-то касается жгучего пуха (раз в 5 тиков, пока касается): пух дрожит и чуть теплеет. */
     public static final int FUZZ_TOUCH = 11;
+    /** Плазма ударила молнией по тому, кто в зоне (раз в полсекунды, пока кто-то есть): из шара вылетает яркая молния. */
+    public static final int PLASMA_ZAP = 12;
 
     private long pos;
     private int radius;
