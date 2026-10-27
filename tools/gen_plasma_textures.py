@@ -1,4 +1,4 @@
-"""Значок-маркер аномалии «Плазма» (32×32): тёмный стеклянный шар с лиловыми нитями из центра. Запуск из корня репозитория:
+"""Значок-маркер аномалии «Плазма» (32×32): тёмный стеклянный шар с синими нитями из центра. Запуск из корня репозитория:
 python tools/gen_plasma_textures.py  (нужны Pillow и numpy). Сам вид в игре рисует PlasmaGlobe, текстур у него нет."""
 import os
 import numpy as np
@@ -16,7 +16,7 @@ def make_marker(name):
     d = np.hypot(xs - c, ys - c) / (size / 2.0 - 0.5)
     out = np.zeros((size, size, 4))
     # шар: тёмный фиолетовый градиент, светлее к краю (стекло)
-    glass = np.stack([18 + 26 * d ** 3, 10 + 14 * d ** 3, 34 + 52 * d ** 3], axis=-1)
+    glass = np.stack([8 + 14 * d ** 3, 16 + 40 * d ** 3, 44 + 90 * d ** 3], axis=-1)
     out[..., :3] = glass
     # нити из центра
     angles = rng.rand(9) * np.pi * 2
@@ -32,8 +32,8 @@ def make_marker(name):
                 glow[yi, xi] = max(glow[yi, xi], 1.0 - 0.55 * s)
     core = np.clip(1.0 - d / 0.22, 0, 1)
     glow = np.maximum(glow, core)
-    tint = np.array([200, 130, 255], dtype=float)
-    white = np.array([255, 240, 255], dtype=float)
+    tint = np.array([90, 160, 255], dtype=float)
+    white = np.array([225, 245, 255], dtype=float)
     for k in range(3):
         out[..., k] = out[..., k] * (1 - glow) + (tint[k] * (1 - core) + white[k] * core) * glow
     out[..., 3] = np.where(d <= 1.0, 255, 0)

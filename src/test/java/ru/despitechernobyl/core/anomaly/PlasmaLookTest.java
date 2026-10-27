@@ -95,4 +95,46 @@ public class PlasmaLookTest {
             prev = v;
         }
     }
+
+    @Test
+    public void filamentFlowsSmoothlyAndStaysInsideTheBall() {
+        double[] from = {0.0, 0.0, 0.0};
+        double radius = 1.15;
+        for (int i = 0; i < 16; i++) {
+            double[] dir = new double[3];
+            PlasmaLook.filamentDirection(dir, 11L, i, 5.0);
+            double[] end = {dir[0] * radius * 0.97, dir[1] * radius * 0.97, dir[2] * radius * 0.97};
+            double[][] prev = new double[PlasmaLook.FILAMENT_POINTS][3];
+            double[][] cur = new double[PlasmaLook.FILAMENT_POINTS][3];
+            PlasmaLook.filamentPath(prev, from, end, 11L, i, 5.0);
+            for (int f = 1; f < 60 * 20; f++) {
+                PlasmaLook.filamentPath(cur, from, end, 11L, i, 5.0 + f * STEP);
+                for (int k = 0; k < cur.length; k++) {
+                    double dx = cur[k][0] - prev[k][0];
+                    double dy = cur[k][1] - prev[k][1];
+                    double dz = cur[k][2] - prev[k][2];
+                    assertTrue("point jumps " + Math.sqrt(dx * dx + dy * dy + dz * dz), Math.sqrt(dx * dx + dy * dy + dz * dz) < 0.012);
+                    double d = Math.sqrt(cur[k][0] * cur[k][0] + cur[k][1] * cur[k][1] + cur[k][2] * cur[k][2]);
+                    assertTrue("point outside the ball: " + d, d <= radius);
+                    prev[k][0] = cur[k][0];
+                    prev[k][1] = cur[k][1];
+                    prev[k][2] = cur[k][2];
+                }
+            }
+            assertEquals(0.0, cur[0][0], 1e-12);
+            assertEquals(end[0], cur[cur.length - 1][0], 1e-12);
+            assertEquals(end[2], cur[cur.length - 1][2], 1e-12);
+        }
+    }
+
+    @Test
+    public void filamentGlowIsGentle() {
+        double prev = PlasmaLook.filamentGlow(4L, 2, 0.0);
+        for (double t = STEP; t < 20.0; t += STEP) {
+            double v = PlasmaLook.filamentGlow(4L, 2, t);
+            assertTrue(v > 0.74 && v <= 1.0);
+            assertTrue(Math.abs(v - prev) < 0.02);
+            prev = v;
+        }
+    }
 }

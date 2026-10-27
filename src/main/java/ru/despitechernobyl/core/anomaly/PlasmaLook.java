@@ -9,9 +9,12 @@ public final class PlasmaLook {
 
     /** Сколько секунд длится вспышка молнии после удара. */
     public static final double ZAP_SECONDS = 0.24;
-    /** Как быстро нити тянутся к цели (доля в секунду) и как быстро возвращаются. */
+    /** Как быстро нити тянутся к цели (доля в секунду) и как медленно и плавно возвращаются назад, когда цель ушла. */
     public static final double LEAN_RISE = 3.0;
-    public static final double LEAN_FALL = 1.6;
+    public static final double LEAN_FALL = 0.9;
+
+    /** Из скольких точек состоит нить внутри шара. */
+    public static final int FILAMENT_POINTS = 20;
 
     private PlasmaLook() {
     }
@@ -66,7 +69,7 @@ public final class PlasmaLook {
      * единичный. Нити с чётным номером тянутся сильнее (остальные лишь слегка), поэтому у цели собирается пучок, а не весь шар.
      */
     public static void lean(double[] out, double[] base, double[] target, double lean, long seed, int i) {
-        double amount = clamp01(lean) * ((i & 1) == 0 ? 1.0 : 0.45);
+        double amount = smooth(lean) * ((i & 1) == 0 ? 1.0 : 0.45); // плавное начало и конец: нить не дёргается при появлении и уходе цели
         double ox = (AnomalyNoise.rand(seed, i, 311) - 0.5) * 0.7;
         double oy = (AnomalyNoise.rand(seed, i, 312) - 0.5) * 0.7;
         double oz = (AnomalyNoise.rand(seed, i, 313) - 0.5) * 0.7;
@@ -81,6 +84,63 @@ public final class PlasmaLook {
         out[1] = base[1] * (1.0 - amount) + ty / tl * amount;
         out[2] = base[2] * (1.0 - amount) + tz / tl * amount;
         norm(out);
+    }
+
+    /**
+     * Нить внутри шара: плавная волнистая линия от {@code from} (центр) к {@code end} (стенка), {@link #FILAMENT_POINTS} точек в {@code out}
+     * (массив {@code [FILAMENT_POINTS][3]}). Изгиб складывается из нескольких медленных волн, которые бегут вдоль нити со временем, поэтому
+     * нить течёт, как настоящая плазма, а не перебрасывается новой формой каждый кадр; концы закреплены, посередине изгиб наибольший.
+     */
+    public static void filamentPath(double[][] out, double[] from, double[] end, long seed, int i, double time) {
+        double ax = end[0] - from[0];
+        double ay = end[1] - from[1];
+        double az = end[2] - from[2];
+        double len = Math.sqrt(ax * ax + ay * ay + az * az);
+        double nx = len < 1.0e-9 ? 0.0 : ax / len;
+        double ny = len < 1.0e-9 ? 1.0 : ay / len;
+        double nz = len < 1.0e-9 ? 0.0 : az / len;
+        // две оси поперёк нити
+        double hx = Math.abs(ny) < 0.9 ? 0.0 : 1.0;
+        double hy = Math.abs(ny) < 0.9 ? 1.0 : 0.0;
+        double ux = ny * 0.0 - nz * hy;
+        double uy = nz * hx - nx * 0.0;
+        double uz = nx * hy - ny * hx;
+        double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
+        ux /= ul;
+        uy /= ul;
+        uz /= ul;
+        double vx = ny * uz - nz * uy;
+        double vy = nz * ux - nx * uz;
+        double vz = nx * uy - ny * ux;
+        int n = out.length;
+        for (int k = 0; k < n; k++) {
+            double s = k / (double) (n - 1);
+            double env = Math.pow(4.0 * s * (1.0 - s), 0.7);
+            double offU = 0.0;
+            double offV = 0.0;
+            for (int m = 1; m <= 4; m++) {
+                double amp = (m < 4 ? 0.13 : 0.022) * len / Math.pow(m, 0.8);
+                double spatial = m < 4 ? 2.2 * m + 0.8 : 17.0;
+                double w = m < 4 ? 0.6 + 0.9 * AnomalyNoise.rand(seed, i, 400 + m) : 3.2 + AnomalyNoise.rand(seed, i, 404);
+                double sign = AnomalyNoise.rand(seed, i, 410 + m) < 0.5 ? -1.0 : 1.0;
+                double p0 = AnomalyNoise.rand(seed, i, 420 + m) * 6.2832;
+                double p1 = AnomalyNoise.rand(seed, i, 430 + m) * 6.2832;
+                offU += amp * Math.sin(spatial * s + sign * w * time + p0);
+                offV += amp * Math.cos(spatial * s * 0.8 - sign * w * 0.8 * time + p1);
+            }
+            offU *= env;
+            offV *= env;
+            double[] p = out[k];
+            p[0] = from[0] + ax * s + ux * offU + vx * offV;
+            p[1] = from[1] + ay * s + uy * offU + vy * offV;
+            p[2] = from[2] + az * s + uz * offU + vz * offV;
+        }
+    }
+
+    /** Мягкое мерцание яркости одной нити 0.75..1 (гладкое по времени, у каждой нити своё). */
+    public static double filamentGlow(long seed, int i, double time) {
+        double ph = AnomalyNoise.rand(seed, i, 440) * 6.2832;
+        return 0.875 + 0.09 * Math.sin(time * (1.3 + AnomalyNoise.rand(seed, i, 441)) + ph) + 0.035 * Math.sin(time * 4.1 + ph * 2.0);
     }
 
     /** Яркость вспышки молни 0..1 через {@code t} секунд после удара: быстро вспыхивает, держится и гаснет к {@link #ZAP_SECONDS} в нуль. */

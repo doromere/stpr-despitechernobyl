@@ -43,16 +43,24 @@ import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
 public final class PlasmaGlobe {
 
     private static final double DRAW_DISTANCE = 80.0;
-    /** Тёмно-лиловая палитра для обычного смешивания: днём светящаяся (добавлением) нить на светлом небе белеет, а эта держит цвет. */
-    private static final float[][] DARK_VIOLET = {{0.20F, 0.06F, 0.50F}, {0.34F, 0.14F, 0.75F}, {0.62F, 0.35F, 1.0F}};
-    private static final int LAT = 14;
-    private static final int LON = 28;
+    /** Тёмно-синяя палитра для обычного смешивания: днём светящаяся (добавлением) нить на светлом небе белеет, а эта держит цвет. */
+    private static final float[][] DARK_BLUE = {{0.03F, 0.10F, 0.45F}, {0.08F, 0.26F, 0.80F}, {0.30F, 0.58F, 1.0F}};
+    /** Цвет самого шара (синий). Чтобы вернуть лиловый, поменяйте эти числа и палитры {@link BoltDraw#PLASMA}, {@link #DARK_BLUE}. */
+    private static final float[] GLASS = {0.06F, 0.24F, 0.78F};
+    private static final float[] GLOW = {0.28F, 0.55F, 1.0F};
+    private static final float[] GLOW_HOT = {0.55F, 0.78F, 1.0F};
+    /** Густота сетки сферы: гладкий силуэт и плавный блик. */
+    private static final int LAT = 40;
+    private static final int LON = 80;
     private static final double LIGHT_X = -0.42;
     private static final double LIGHT_Y = 0.82;
     private static final double LIGHT_Z = 0.38;
 
     private static final class State {
         double lean;
+        /** Куда тянутся нити (сглаженное направление на цель): после ухода цели остаётся прежним, пока нити плавно расслабляются. */
+        final double[] tdir = {0.0, 1.0, 0.0};
+        boolean hasDir;
         long lastFrame = Long.MIN_VALUE;
         long zapStart = Long.MIN_VALUE;
     }
@@ -191,9 +199,11 @@ public final class PlasmaGlobe {
         double flick = PlasmaLook.flicker(time, seed);
 
         List<double[]> targets = targets(mc, a, cx, cy, cz);
-        double[] tdir = {0.0, 1.0, 0.0};
         if (targets.isEmpty()) {
-            st.lean = Math.max(0.0, st.lean - PlasmaLook.LEAN_FALL * dt);
+            st.lean = Math.max(0.0, st.lean - PlasmaLook.LEAN_FALL * dt); // направление не трогаем: нити плавно возвращаются на свои места
+            if (st.lean <= 0.0) {
+                st.hasDir = false;
+            }
         } else {
             double[] t0 = targets.get(0);
             double dx = t0[0] - cx;
@@ -201,51 +211,70 @@ public final class PlasmaGlobe {
             double dz = t0[2] - cz;
             double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (l > 1.0e-6) {
-                tdir[0] = dx / l;
-                tdir[1] = dy / l;
-                tdir[2] = dz / l;
+                dx /= l;
+                dy /= l;
+                dz /= l;
+                if (!st.hasDir) {
+                    st.tdir[0] = dx;
+                    st.tdir[1] = dy;
+                    st.tdir[2] = dz;
+                    st.hasDir = true;
+                } else { // направление догоняет цель плавно (цель движется, ближайшая может смениться)
+                    double k = 1.0 - Math.exp(-6.0 * dt);
+                    st.tdir[0] += (dx - st.tdir[0]) * k;
+                    st.tdir[1] += (dy - st.tdir[1]) * k;
+                    st.tdir[2] += (dz - st.tdir[2]) * k;
+                    double tl = Math.sqrt(st.tdir[0] * st.tdir[0] + st.tdir[1] * st.tdir[1] + st.tdir[2] * st.tdir[2]);
+                    if (tl > 1.0e-9) {
+                        st.tdir[0] /= tl;
+                        st.tdir[1] /= tl;
+                        st.tdir[2] /= tl;
+                    }
+                }
             }
             st.lean = Math.min(1.0, st.lean + PlasmaLook.LEAN_RISE * dt);
         }
+        double[] tdir = st.tdir;
 
         // --- земля и общее сияние (свечение добавлением; ничего не затемняет)
         double zoneR = Math.max(1.5, radius);
-        AnomalyGlow.ground(cx, groundY + 0.04, cz, zoneR * 0.9, fade * (0.05 + 0.03 * flick + 0.22 * zap), 0.55F, 0.28F, 1.0F);
-        AnomalyGlow.glow(cx, cy, cz, ballR * 2.0, fade * 0.16 * flick, 0.5F, 0.3F, 1.0F);
-        AnomalyGlow.glow(cx, cy, cz, ballR * 0.95, fade * Math.min(1.0, (0.30 + 0.35 * zap) * flick), 0.72F, 0.5F, 1.0F);
+        AnomalyGlow.ground(cx, groundY + 0.04, cz, zoneR * 0.9, fade * (0.05 + 0.03 * flick + 0.22 * zap), GLOW[0], GLOW[1], GLOW[2]);
+        AnomalyGlow.glow(cx, cy, cz, ballR * 2.0, fade * 0.16 * flick, GLOW[0], GLOW[1], GLOW[2]);
+        AnomalyGlow.glow(cx, cy, cz, ballR * 0.95, fade * Math.min(1.0, (0.30 + 0.35 * zap) * flick), GLOW_HOT[0], GLOW_HOT[1], GLOW_HOT[2]);
 
-        // --- нити внутри шара: от центра к стенке, форма меняется 20 раз в секунду (как живая плазма), концы плавно блуждают
-        long slot = (long) Math.floor(time * 20.0);
+        // --- нити внутри шара: плавные волнистые линии от центра к стенке (форма течёт по времени, без перебросов кадр от кадра)
+        long slot = (long) Math.floor(time * 20.0); // кадры нужны только для вспышек молний ниже
         int n = PlasmaLook.filaments(radius);
         double[] base = new double[3];
         double[] dir = new double[3];
         double[] from = {cx, cy, cz};
         List<double[]> ends = new ArrayList<>(n);
         List<List<ElectraBolts.Bolt>> filaments = new ArrayList<>(n);
-        double[] jit = new double[n];
+        double[] glow = new double[n];
         for (int i = 0; i < n; i++) {
             PlasmaLook.filamentDirection(base, seed, i, time);
             PlasmaLook.lean(dir, base, tdir, st.lean, seed, i);
             double[] end = {cx + dir[0] * ballR * 0.97, cy + dir[1] * ballR * 0.97, cz + dir[2] * ballR * 0.97};
-            double jitter = 0.7 + 0.3 * AnomalyNoise.rand(seed, i, slot * 7L + 331L);
+            double[][] pts = new double[PlasmaLook.FILAMENT_POINTS][3];
+            PlasmaLook.filamentPath(pts, from, end, seed, i, time);
             List<ElectraBolts.Bolt> one = new ArrayList<>(1);
-            one.add(ElectraBolts.arc(seed * 31L + i * 1013L + slot * 7919L, from, end, 4, 0.10, 1.0));
+            one.add(new ElectraBolts.Bolt(pts, 0, 1.0));
             filaments.add(one);
-            jit[i] = jitter;
+            glow[i] = PlasmaLook.filamentGlow(seed, i, time);
             ends.add(end);
         }
-        // сначала обычным смешиванием тёмным лиловым (держит цвет на светлом небе), потом светящимся добавлением
+        // сначала обычным смешиванием тёмным синим (держит цвет на светлом небе), потом светящимся добавлением
         normal();
         for (int i = 0; i < n; i++) {
-            BoltDraw.bolts(filaments.get(i), fade * jit[i] * 0.9, DARK_VIOLET, 1.6);
+            BoltDraw.bolts(filaments.get(i), fade * glow[i] * 0.9, DARK_BLUE, 1.6);
         }
         additive();
         for (int i = 0; i < n; i++) {
-            BoltDraw.bolts(filaments.get(i), fade * jit[i] * flick * (1.0 + 0.8 * zap), BoltDraw.VIOLET, 1.35);
+            BoltDraw.bolts(filaments.get(i), fade * glow[i] * flick * (1.0 + 0.8 * zap), BoltDraw.PLASMA, 1.35);
             double[] end = ends.get(i);
-            AnomalyGlow.glow(end[0], end[1], end[2], ballR * 0.10, fade * 0.55 * jit[i], 0.85F, 0.7F, 1.0F);
+            AnomalyGlow.glow(end[0], end[1], end[2], ballR * 0.10, fade * 0.55 * glow[i], GLOW_HOT[0], GLOW_HOT[1], GLOW_HOT[2]);
         }
-        AnomalyGlow.glow(cx, cy, cz, ballR * 0.30, fade * Math.min(1.0, 0.9 * flick), 1.0F, 0.92F, 1.0F);
+        AnomalyGlow.glow(cx, cy, cz, ballR * 0.30, fade * Math.min(1.0, 0.9 * flick), 0.92F, 0.97F, 1.0F);
 
         // --- стеклянная стенка поверх нитей (яркая у края, с бликом)
         normal();
@@ -296,14 +325,14 @@ public final class PlasmaGlobe {
         double facing = vl < 1.0e-9 ? 1.0 : Math.abs((n[0] * vx + n[1] * vy + n[2] * vz) / vl);
         double alpha = PlasmaLook.shellAlpha(facing);
         if (tint) { // тёмно-лиловое стекло обычным смешиванием: держит цвет и днём
-            buf.pos(x, y, z).color(0.30F, 0.12F, 0.70F, (float) Math.min(1.0, (0.10 + 1.1 * alpha) * gain)).endVertex();
+            buf.pos(x, y, z).color(GLASS[0], GLASS[1], GLASS[2], (float) Math.min(1.0, (0.10 + 1.1 * alpha) * gain)).endVertex();
             return;
         }
         double hl = PlasmaLook.highlight(n[0] * LIGHT_X + n[1] * LIGHT_Y + n[2] * LIGHT_Z);
         float white = (float) Math.min(1.0, hl * 1.4);
-        float cr = 0.42F + (1.0F - 0.42F) * white;
-        float cg = 0.28F + (1.0F - 0.28F) * white;
-        float cb = 1.0F;
+        float cr = GLOW[0] + (1.0F - GLOW[0]) * white;
+        float cg = GLOW[1] + (1.0F - GLOW[1]) * white;
+        float cb = GLOW[2] + (1.0F - GLOW[2]) * white;
         float a = (float) Math.min(1.0, (alpha + 0.55 * hl) * gain);
         buf.pos(x, y, z).color(cr, cg, cb, a).endVertex();
     }
@@ -337,9 +366,9 @@ public final class PlasmaGlobe {
                 list.add(new ElectraBolts.Bolt(ElectraBolts.arc(seed + slot * 13L + k * 7L + f, p, fe, 3, 0.2, 0.7).pts, 1, 0.7));
             }
             if (!targets.isEmpty()) {
-                AnomalyGlow.glow(to[0], to[1], to[2], 0.5, Math.min(1.0, 0.55 * alpha), 0.8F, 0.65F, 1.0F); // вспышка там, куда ударило
+                AnomalyGlow.glow(to[0], to[1], to[2], 0.5, Math.min(1.0, 0.55 * alpha), GLOW_HOT[0], GLOW_HOT[1], GLOW_HOT[2]); // вспышка там, куда ударило
             }
         }
-        BoltDraw.bolts(list, Math.min(1.0, alpha), BoltDraw.VIOLET, 2.0);
+        BoltDraw.bolts(list, Math.min(1.0, alpha), BoltDraw.PLASMA, 2.0);
     }
 }
