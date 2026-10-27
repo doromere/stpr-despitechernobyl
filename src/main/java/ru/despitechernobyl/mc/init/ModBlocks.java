@@ -48,6 +48,7 @@ public final class ModBlocks {
     public static final Block ANOMALY_PSI_WALL = new ru.despitechernobyl.mc.block.BlockAnomalyPsiWall();
     public static final Block ANOMALY_BUBBLE = new ru.despitechernobyl.mc.block.BlockAnomalySpaceBubble();
     public static final Block BUBBLE_EXIT = new ru.despitechernobyl.mc.block.BlockBubbleExit();
+    public static final Block ANOMALY_PENDULUM = new ru.despitechernobyl.mc.block.BlockAnomalyPendulum();
     public static final Block ANOMALY_KISSEL = new ru.despitechernobyl.mc.block.BlockAnomalyKissel(false);
     public static final Block ANOMALY_KISSEL_CYAN = new ru.despitechernobyl.mc.block.BlockAnomalyKissel(true);
 
@@ -74,6 +75,7 @@ public final class ModBlocks {
         all.add(ANOMALY_PSI_WALL);
         all.add(ANOMALY_BUBBLE);
         all.add(BUBBLE_EXIT);
+        all.add(ANOMALY_PENDULUM);
         all.add(ANOMALY_KISSEL_CYAN);
         all.add(WORKBENCH);
         all.add(WORKBENCH_PART);

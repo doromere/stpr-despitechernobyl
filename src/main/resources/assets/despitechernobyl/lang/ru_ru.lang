@@ -293,3 +293,6 @@ msg.despitechernobyl.bubble.cleared=Выбор сброшен
 msg.despitechernobyl.bubble.info=Пузырь: радиус %1$s, выход: %2$s
 msg.despitechernobyl.bubble.none=не задан (пузырь спит)
 msg.despitechernobyl.bubble.exit_info=Выход: направление %1$s градусов (правый клик ставит направление, как вы смотрите)
+tile.despitechernobyl.anomaly_pendulum.name=Аномалия: Маятник
+death.attack.anomaly_pendulum=%1$s был сбит волной маятника
+msg.despitechernobyl.anomaly.pendulum=Маятник: ось %1$s, длина %2$s, ширина %3$s блоков

@@ -37,6 +37,8 @@ public class PacketAnomalyTrigger implements IMessage {
     /** Пузырь унёс вошедшего (вспышка шара); в точке выхода в тот же момент идёт {@link #BUBBLE_ARRIVE}. */
     public static final int BUBBLE_DEPART = 14;
     public static final int BUBBLE_ARRIVE = 15;
+    /** Волна маятника ударила по кому-то: волна на мгновение ярче. */
+    public static final int PENDULUM_HIT = 16;
 
     private long pos;
     private int radius;

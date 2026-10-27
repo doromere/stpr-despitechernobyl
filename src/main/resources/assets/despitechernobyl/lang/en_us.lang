@@ -294,3 +294,6 @@ msg.despitechernobyl.bubble.cleared=Selection cleared
 msg.despitechernobyl.bubble.info=Bubble: radius %1$s, exit: %2$s
 msg.despitechernobyl.bubble.none=not set (the bubble sleeps)
 msg.despitechernobyl.bubble.exit_info=Exit: facing %1$s degrees (right-click sets the direction you look)
+tile.despitechernobyl.anomaly_pendulum.name=Anomaly: Pendulum
+death.attack.anomaly_pendulum=%1$s was knocked down by the pendulum wave
+msg.despitechernobyl.anomaly.pendulum=Pendulum: axis %1$s, length %2$s, width %3$s blocks

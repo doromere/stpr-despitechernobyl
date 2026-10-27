@@ -23,6 +23,7 @@ import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
 import ru.despitechernobyl.mc.anomaly.TileEntityFuzz;
 import ru.despitechernobyl.mc.anomaly.TileEntityBubbleExit;
+import ru.despitechernobyl.mc.anomaly.TileEntityPendulum;
 import ru.despitechernobyl.mc.anomaly.TileEntityPsiWall;
 import ru.despitechernobyl.mc.anomaly.TileEntitySpaceBubble;
 import ru.despitechernobyl.mc.init.ModBlocks;
@@ -57,6 +58,7 @@ public final class AnomalyMarkerRenderer {
         Item plasmaMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_PLASMA);
         Item psiWallMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_PSI_WALL);
         Item bubbleMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_BUBBLE);
+        Item pendulumMarker = Item.getItemFromBlock(ModBlocks.ANOMALY_PENDULUM);
         Item bubbleExitMarker = Item.getItemFromBlock(ModBlocks.BUBBLE_EXIT);
         Item held = player.getHeldItemMainhand().getItem();
         Item heldOff = player.getHeldItemOffhand().getItem();
@@ -65,7 +67,7 @@ public final class AnomalyMarkerRenderer {
                 || held == whirlMarker || heldOff == whirlMarker || held == kisselMarker || heldOff == kisselMarker
                 || held == kisselCyanMarker || heldOff == kisselCyanMarker || held == fuzzMarker || heldOff == fuzzMarker
                 || held == plasmaMarker || heldOff == plasmaMarker || held == psiWallMarker || heldOff == psiWallMarker
-                || held == bubbleMarker || heldOff == bubbleMarker || held == bubbleExitMarker || heldOff == bubbleExitMarker
+                || held == pendulumMarker || heldOff == pendulumMarker || held == bubbleMarker || heldOff == bubbleMarker || held == bubbleExitMarker || heldOff == bubbleExitMarker
                 || held == ru.despitechernobyl.mc.init.ModItems.BUBBLE_LINKER || heldOff == ru.despitechernobyl.mc.init.ModItems.BUBBLE_LINKER;
         if (!show) {
             return;
@@ -89,6 +91,15 @@ public final class AnomalyMarkerRenderer {
         for (TileEntityAnomaly a : list) {
             double cx = a.getPos().getX() + 0.5;
             double cz = a.getPos().getZ() + 0.5;
+            if (a instanceof TileEntityPendulum) { // маятник: прямоугольник полосы и стрелка вдоль неё
+                TileEntityPendulum pend = (TileEntityPendulum) a;
+                double[] f = ru.despitechernobyl.core.anomaly.PendulumRules.footprint(pend.getAxis(), cx, cz, a.getRadius(), pend.getWidth());
+                wallBox(f, a.getPos().getY() - ru.despitechernobyl.core.anomaly.PendulumRules.ZONE_DEPTH, a.getPos().getY() + ru.despitechernobyl.core.anomaly.PendulumRules.ZONE_HEIGHT, 1.0F, 0.75F, 0.3F);
+                double dx = pend.getAxis() == 0 ? 1.0 : 0.0;
+                double dz = pend.getAxis() == 0 ? 0.0 : 1.0;
+                arrow(cx - dx * 0.5, a.getPos().getY() + 0.3, cz - dz * 0.5, dx, dz, 1.0F, 0.75F, 0.3F);
+                continue;
+            }
             if (a instanceof TileEntityBubbleExit) { // выход пузыря: небольшое кольцо и стрелка, куда будет смотреть вышедший
                 float yaw = ((TileEntityBubbleExit) a).getYaw();
                 double ax = -Math.sin(Math.toRadians(yaw));

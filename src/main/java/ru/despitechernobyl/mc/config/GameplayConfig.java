@@ -208,6 +208,18 @@ public class GameplayConfig {
         @Config.Comment("«Пространственный пузырь»: переносит ли он мобов (по умолчанию только игроков).")
         public boolean bubbleAffectMobs = false;
 
+        @Config.Comment("«Маятник»: урон одного удара волны тому, кто под неё попал, без защиты, единиц здоровья (20 это всё здоровье игрока). Обычная броня не спасает, защиты от такого урона нет.")
+        @Config.RangeDouble(min = 0.0, max = 100.0)
+        public double pendulumDamage = 6.0;
+
+        @Config.Comment("«Маятник»: период качания волны туда-обратно, секунд. Чем он больше, тем медленнее волна и тем легче проходить (по умолчанию 8: на полосе 12 блоков волна в самом быстром месте медленнее бегущего игрока).")
+        @Config.RangeDouble(min = 1.0, max = 60.0)
+        public double pendulumPeriodSeconds = 8.0;
+
+        @Config.Comment("«Маятник»: сила отбрасывания вдоль движения волны (блоков в тик скорости). 0 отключает отбрасывание.")
+        @Config.RangeDouble(min = 0.0, max = 5.0)
+        public double pendulumKnock = 1.2;
+
         @Config.Comment("Скорость, с которой игрок бросает болт (клавиша B), и сколько живёт болт на земле после падения (секунд): за это время аномалия успевает его заметить.")
         @Config.RangeDouble(min = 0.5, max = 5.0)
         public double boltThrowSpeed = 1.6;
