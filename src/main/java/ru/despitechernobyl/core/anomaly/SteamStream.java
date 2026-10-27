@@ -126,4 +126,13 @@ public final class SteamStream {
         out.flip = AnomalyNoise.rand(seed, k, 628) < 0.5;
         return true;
     }
+
+    /**
+     * Яркость клуба при освещённости {@code light} (0..15, с учётом времени суток): по кривой света Minecraft, как у обычных предметов, но с минимумом 0.18.
+     * Самосвечения нет. (Раньше жила в облаках кислоты киселя, которые убрали по просьбе автора; пар берёт ту же кривую.)
+     */
+    public static double brightness(int light) {
+        double f = 1.0 - Math.max(0.0, Math.min(1.0, light / 15.0));
+        return Math.max(0.18, (1.0 - f) / (f * 3.0 + 1.0));
+    }
 }

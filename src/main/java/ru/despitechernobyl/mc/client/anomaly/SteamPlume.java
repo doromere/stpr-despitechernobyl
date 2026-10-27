@@ -18,7 +18,6 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import ru.despitechernobyl.Reference;
-import ru.despitechernobyl.core.anomaly.KisselCloud;
 import ru.despitechernobyl.core.anomaly.SteamStream;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
@@ -159,7 +158,7 @@ public final class SteamPlume {
         // свет мира в точке над маркером (пар не светится: ночью серый)
         int packed = mc.world.getCombinedLight(pos.up(), 0);
         int light = Math.max((packed >> 4) & 15, ((packed >> 20) & 15) - mc.world.calculateSkylightSubtracted(1.0F));
-        float bright = (float) Math.max(0.30, KisselCloud.brightness(light)); // горячий пар заметен и ночью
+        float bright = (float) Math.max(0.30, SteamStream.brightness(light)); // горячий пар заметен и ночью
         double height = 3.4 + 0.1 * radius;
         double halfW = 0.6 + 0.42 * radius;
         double cx = pos.getX() + 0.5;

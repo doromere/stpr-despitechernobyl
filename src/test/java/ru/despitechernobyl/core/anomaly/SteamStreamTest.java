@@ -92,4 +92,15 @@ public class SteamStreamTest {
             }
         }
     }
+
+    @Test
+    public void brightnessFollowsMinecraftLightCurve() {
+        assertEquals(1.0, SteamStream.brightness(15), 1e-9);
+        assertEquals(0.18, SteamStream.brightness(0), 1e-9);
+        double prev = 0.0;
+        for (int l = 0; l <= 15; l++) {
+            assertTrue(SteamStream.brightness(l) >= prev);
+            prev = SteamStream.brightness(l);
+        }
+    }
 }
