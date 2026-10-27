@@ -76,10 +76,12 @@ public final class AnomalyEffects {
                     break;
                 case PacketAnomalyTrigger.ELECTRA_CHARGE:
                     CHARGING.put(pos.toImmutable(), now);
+                    AnomalySounds.electraCharge(pos);
                     break;
                 case PacketAnomalyTrigger.ELECTRA_DISCHARGE:
                     CHARGING.remove(pos);
                     TRIGGERS.put(pos.toImmutable(), now);
+                    AnomalySounds.electraDischarge(pos);
                     ElectraArcs.discharge(pos, radius);
                     spawnElectraDischarge(Minecraft.getMinecraft().world, pos, radius);
                     break;

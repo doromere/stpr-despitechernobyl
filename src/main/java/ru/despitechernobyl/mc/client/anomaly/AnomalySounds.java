@@ -22,7 +22,7 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 /**
  * Звуки аномалий на клиенте. Звук привязан к месту в мире (затухает с расстоянием, файлы моно), играется на клиенте по тем же сообщениям сервера, что и вид
  * ({@link AnomalyEffects}), поэтому слышен там же, где видно. Общая громкость: настройка {@code ui.soundVolume}. Событие без файла молчит (в журнал
- * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул) и воронка (ровный гул вокруг, при срабатывании
+ * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул), электра (ровный гул, треск при заряде, удар при разряде) и воронка (ровный гул вокруг, при срабатывании
  * нарастающий звук при заряде и отдельный хлопок строго в момент разряда).
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
@@ -77,6 +77,16 @@ public final class AnomalySounds {
         play(ModSounds.ANOMALY_VORTEX_DISCHARGE, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1.4F, 1.0F, 0.0F);
     }
 
+    /** Электра начала заряд: короткий треск искр. */
+    static void electraCharge(BlockPos pos) {
+        play(ModSounds.ANOMALY_ELECTRA_CHARGE, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1.0F, 1.0F, 0.04F);
+    }
+
+    /** Электра ударила: резкий разряд и затухающий треск (играет строго по событию разряда). */
+    static void electraDischarge(BlockPos pos) {
+        play(ModSounds.ANOMALY_ELECTRA_DISCHARGE, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1.4F, 1.0F, 0.0F);
+    }
+
     /** Раз в тик: рядом с трамплином в покое иногда звучит низкий гул (у каждого свой случайный ритм). */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -101,6 +111,10 @@ public final class AnomalySounds {
                 ensureVortexLoop(mc, a);
                 continue;
             }
+            if (a.getKind() == TileEntityAnomaly.Kind.ELECTRA) {
+                ensureElectraLoop(mc, a);
+                continue;
+            }
             if (a.getKind() != TileEntityAnomaly.Kind.SPRINGBOARD) {
                 continue;
             }
@@ -117,6 +131,25 @@ public final class AnomalySounds {
                 NEXT_AMBIENT.put(pos.toImmutable(), now + 160L + RANDOM.nextInt(120)); // дальше раз в 8..14 секунд
             }
         }
+    }
+
+    /** Включает ровный гул электры, если игрок рядом (а звука ещё нет); при зарядке гул немного приглушается, чтобы был слышен треск. */
+    private static void ensureElectraLoop(Minecraft mc, TileEntityAnomaly a) {
+        BlockPos pos = a.getPos();
+        if (pos.distanceSq(mc.player.getPosition()) > LOOP_RANGE * LOOP_RANGE) {
+            return;
+        }
+        AnomalyLoopSound existing = LOOPS.get(pos);
+        if (existing != null && !existing.isDonePlaying()) {
+            return;
+        }
+        if (mc.getSoundHandler().getAccessor(ModSounds.ANOMALY_ELECTRA_IDLE.getSoundName()) == null) {
+            return; // нет файла: тишина
+        }
+        AnomalyLoopSound sound = new AnomalyLoopSound(ModSounds.ANOMALY_ELECTRA_IDLE, pos, 0.9, a.getClass(),
+                () -> 0.7 * (1.0 - 0.5 * AnomalyEffects.electraCharge(pos)), LOOP_RANGE);
+        LOOPS.put(pos.toImmutable(), sound);
+        mc.getSoundHandler().playSound(sound);
     }
 
     /** Включает ровный гул воронки, если игрок рядом (а звука ещё нет); при зарядке гул приглушается, чтобы не мешал звуку срабатывания. */

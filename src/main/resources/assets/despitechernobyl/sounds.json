@@ -179,6 +179,24 @@
       "despitechernobyl:anomaly_vortex_charge"
     ]
   },
+  "anomaly_electra_idle": {
+    "category": "ambient",
+    "sounds": [
+      "despitechernobyl:anomaly_electra_idle"
+    ]
+  },
+  "anomaly_electra_charge": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_electra_charge"
+    ]
+  },
+  "anomaly_electra_discharge": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_electra_discharge"
+    ]
+  },
   "anomaly_vortex_discharge": {
     "category": "block",
     "sounds": [
