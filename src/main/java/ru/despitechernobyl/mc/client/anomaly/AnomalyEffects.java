@@ -135,6 +135,9 @@ public final class AnomalyEffects {
                 default:
                     TRIGGERS.put(pos.toImmutable(), now);
                     spawnParticles(Minecraft.getMinecraft().world, pos, radius);
+                    if (event == PacketAnomalyTrigger.SPRINGBOARD_LAUNCH) {
+                        AnomalySounds.springboardLaunch(pos);
+                    }
                     break;
             }
         });

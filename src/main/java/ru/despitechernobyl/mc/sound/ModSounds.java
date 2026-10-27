@@ -41,10 +41,14 @@ public final class ModSounds {
     public static final SoundEvent WORKBENCH_REPAIR = create("workbench_repair");
     public static final SoundEvent WORKBENCH_UPGRADE = create("workbench_upgrade");
     public static final SoundEvent WORKBENCH_UPGRADE_FAIL = create("workbench_upgrade_fail");
+    public static final SoundEvent ANOMALY_SPRINGBOARD_AMBIENT = create("anomaly_springboard_ambient");
+    public static final SoundEvent ANOMALY_SPRINGBOARD_LAUNCH = create("anomaly_springboard_launch");
+    public static final SoundEvent ANOMALY_SPRINGBOARD_WHOOSH = create("anomaly_springboard_whoosh");
 
     private static final SoundEvent[] ALL = {
             RADIATION_LEVEL_1, RADIATION_LEVEL_2, RADIATION_LEVEL_3_DEATH, BIO_LEVEL_1, BIO_LEVEL_2, BIO_LEVEL_3_DEATH, PSI_LEVEL_1, PSI_LEVEL_2, PSI_LEVEL_3_DEATH, RADIATION_PULSE, RAD_LEVEL_UP, RAD_ZONE_ENTER, UI_OPEN, UI_CLOSE, ITEM_PICKUP, ITEM_MOVE, ITEM_EQUIP, ITEM_UNEQUIP, ITEM_DROP,
-            WORKBENCH_OPEN, WORKBENCH_CRAFT_START, WORKBENCH_CRAFT_DONE, WORKBENCH_LEARN, WORKBENCH_REPAIR, WORKBENCH_UPGRADE, WORKBENCH_UPGRADE_FAIL
+            WORKBENCH_OPEN, WORKBENCH_CRAFT_START, WORKBENCH_CRAFT_DONE, WORKBENCH_LEARN, WORKBENCH_REPAIR, WORKBENCH_UPGRADE, WORKBENCH_UPGRADE_FAIL,
+            ANOMALY_SPRINGBOARD_AMBIENT, ANOMALY_SPRINGBOARD_LAUNCH, ANOMALY_SPRINGBOARD_WHOOSH
     };
 
     private ModSounds() {

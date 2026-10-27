@@ -148,5 +148,23 @@
     "sounds": [
       "despitechernobyl:workbench_upgrade_fail__ph1"
     ]
+  },
+  "anomaly_springboard_ambient": {
+    "category": "ambient",
+    "sounds": [
+      "despitechernobyl:anomaly_springboard_ambient"
+    ]
+  },
+  "anomaly_springboard_launch": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_springboard_launch"
+    ]
+  },
+  "anomaly_springboard_whoosh": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_springboard_whoosh"
+    ]
   }
 }
