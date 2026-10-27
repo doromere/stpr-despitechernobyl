@@ -144,6 +144,61 @@ public final class ElectraLook {
         return smooth((lightBase - 0.12) / 0.25);
     }
 
+    // ---------- молнии на земле (ElectraFloor)
+
+    /** Яркость молний на земле {@code t} секунд после разряда: быстро появляются, держатся и гаснут к концу хвоста вместе с длинными молниями. */
+    public static double floorGain(double t) {
+        if (t < 0.0 || t >= TOTAL_SECONDS) {
+            return 0.0;
+        }
+        if (t < 0.04) {
+            return smooth(t / 0.04);
+        }
+        if (t < 0.4) {
+            return 1.0;
+        }
+        if (t < BALL_SECONDS) {
+            return lerp(1.0, 0.45, (t - 0.4) / (BALL_SECONDS - 0.4));
+        }
+        return lerp(0.45, 0.0, (t - BALL_SECONDS) / TAIL_SECONDS);
+    }
+
+    /** Какая доля каждой дуги по земле уже видна: за 0.2 с после разряда дуги разбегаются от мест удара до полной длины. */
+    public static double floorReveal(double t) {
+        return smooth(t / 0.2);
+    }
+
+    /** Сколько основных дуг по земле в момент {@code t} (больше зона, больше дуг; к концу клубка вдвое меньше, в хвосте несколько). */
+    public static int floorArcs(double t, int radius) {
+        double base = 7.0 + 2.0 * Math.max(1, Math.min(8, radius));
+        if (t >= BALL_SECONDS) {
+            return Math.max(3, (int) Math.round(base * 0.3));
+        }
+        return Math.max(3, (int) Math.round(base * lerp(1.0, 0.5, t / BALL_SECONDS)));
+    }
+
+    /** Сколько молний бьёт с высоты ядра в землю: в первый момент 2..4 (зависит от зоны), потом одна-две изредка. */
+    public static int floorStrikes(double t, int radius, long seed, long slot) {
+        if (t < 0.0 || t >= BALL_SECONDS) {
+            return 0;
+        }
+        int first = 2 + Math.min(2, Math.max(0, radius - 1) / 3);
+        if (t < 0.3) {
+            return first;
+        }
+        return rand(seed, slot, 21) < 0.45 ? 1 : 0;
+    }
+
+    /** Сколько коротких дуг по земле при зарядке (растёт от одной до шести) и их длина в долях радиуса. */
+    public static int floorChargeArcs(double charge) {
+        double c = clamp01(charge);
+        return 1 + (int) Math.floor(5.0 * c * c);
+    }
+
+    public static double floorChargeReach(double charge) {
+        return 0.3 + 0.5 * clamp01(charge);
+    }
+
     /** Доля ядра (сгусток света) при зарядке 0..1: разгорается и в конце уже почти полная. */
     public static double coreGlow(double charge) {
         double c = clamp01(charge);

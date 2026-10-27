@@ -29,6 +29,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.anomaly.ElectraBolts;
+import ru.despitechernobyl.core.anomaly.ElectraFloor;
 import ru.despitechernobyl.core.anomaly.ElectraIdle;
 import ru.despitechernobyl.core.anomaly.ElectraLook;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
@@ -105,6 +106,8 @@ public final class ElectraArcs {
         /** Ползущие дуги покоя: по одной на дорожку, номер дуги и её форма (форма не меняется, движение считается по времени). */
         final long[] crawlCycle = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
         final ElectraBolts.Bolt[] crawl = new ElectraBolts.Bolt[ElectraIdle.LANES];
+        long floorSlot = Long.MIN_VALUE;
+        ElectraFloor.Floor floor = new ElectraFloor.Floor();
         long targetSlot = Long.MIN_VALUE;
         double[][] targets = new double[0][];
     }
@@ -364,6 +367,16 @@ public final class ElectraArcs {
                 }
                 drawBolts(cache.longs, boltEnv * Math.min(1.0, 0.7 + 0.4 * f.flick));
             }
+            double floorEnv = ElectraLook.floorGain(f.blastT);
+            if (floorEnv > 0.01) {
+                // молнии на земле: удары с высоты ядра в землю и дуги, что разбегаются по земле от мест удара
+                if (cache.floorSlot != f.slot) {
+                    cache.floorSlot = f.slot;
+                    cache.floor = ElectraFloor.build(slotSeed + 29L, f.cx, f.cy, f.cz, f.coreY, Math.max(1.5, radius), ElectraLook.floorArcs(f.blastT, radius),
+                            ElectraLook.floorStrikes(f.blastT, radius, f.seed, f.slot));
+                }
+                drawFloor(f, cache.floor, floorEnv * Math.min(1.0, 0.65 + 0.5 * f.flick), ElectraLook.floorReveal(f.blastT));
+            }
         } else if (f.charge > 0.0) {
             refreshTargets(world, f, cache, true);
             if (cache.ballSlot != f.slot) {
@@ -372,6 +385,12 @@ public final class ElectraArcs {
                 cache.ball = ElectraBolts.ball(slotSeed, f.cx, f.coreY, f.cz, f.reach * (0.3 + 0.5 * c), 2 + (int) (10.0 * c * c), cache.targets, f.cy);
             }
             drawBolts(cache.ball, (0.3 + 0.55 * f.charge) * Math.min(1.0, 0.55 + 0.6 * f.flick));
+            if (cache.floorSlot != f.slot) {
+                cache.floorSlot = f.slot;
+                cache.floor = ElectraFloor.build(slotSeed + 31L, f.cx, f.cy, f.cz, f.coreY, Math.max(1.5, radius) * ElectraLook.floorChargeReach(f.charge),
+                        ElectraLook.floorChargeArcs(f.charge), 0);
+            }
+            drawFloor(f, cache.floor, (0.25 + 0.5 * f.charge) * Math.min(1.0, 0.55 + 0.6 * f.flick), 1.0);
         }
         drawIdle(f, cache);
 
@@ -381,6 +400,23 @@ public final class ElectraArcs {
             AnomalyGlow.glow(f.cx, f.coreY, f.cz, r * 2.2, 0.16 * a, 0.28F, 0.46F, 1.0F);
             AnomalyGlow.glow(f.cx, f.coreY, f.cz, r * 0.85, 0.50 * a, 0.5F, 0.68F, 1.0F);
             AnomalyGlow.glow(f.cx, f.coreY, f.cz, 0.10 + 0.12 * a, Math.min(1.0, 1.3 * a), 0.97F, 0.99F, 1.0F);
+        }
+    }
+
+    /**
+     * Молнии на земле: удары в землю рисуем целиком, дуги по земле растут от мест удара (доля {@code reveal}). В местах удара на земле вспыхивает
+     * голубое пятно света.
+     */
+    private static void drawFloor(Fx f, ElectraFloor.Floor floor, double alpha, double reveal) {
+        drawBolts(floor.strikes, alpha);
+        List<ElectraBolts.Bolt> arcs = new ArrayList<>(floor.arcs.size());
+        for (ElectraBolts.Bolt b : floor.arcs) {
+            arcs.add(ElectraFloor.partial(b, reveal));
+        }
+        drawBolts(arcs, alpha * 0.85);
+        for (double[] hit : floor.impacts) {
+            AnomalyGlow.ground(hit[0], f.cy + 0.05, hit[1], 0.55 + 0.1 * f.tile.getRadius(), Math.min(1.0, 0.5 * alpha), 0.40F, 0.62F, 1.0F);
+            AnomalyGlow.glow(hit[0], f.cy + 0.12, hit[1], 0.35, Math.min(1.0, 0.45 * alpha), 0.75F, 0.88F, 1.0F);
         }
     }
 
