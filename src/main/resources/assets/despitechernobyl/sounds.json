@@ -197,6 +197,18 @@
       "despitechernobyl:anomaly_electra_discharge"
     ]
   },
+  "anomaly_whirl_idle": {
+    "category": "ambient",
+    "sounds": [
+      "despitechernobyl:anomaly_whirl_idle"
+    ]
+  },
+  "anomaly_whirl_action": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_whirl_action"
+    ]
+  },
   "anomaly_vortex_discharge": {
     "category": "block",
     "sounds": [

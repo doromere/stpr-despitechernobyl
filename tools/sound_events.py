@@ -43,11 +43,13 @@ EVENTS = {
     "anomaly_electra_idle": ("ambient", True),    # электра в покое: ровный низкий гул, зацикливается
     "anomaly_electra_charge": ("block", True),    # электра начала заряд: короткий треск (искры)
     "anomaly_electra_discharge": ("block", True), # электра ударила разрядом: резкий удар и затухающий треск
+    "anomaly_whirl_idle": ("ambient", True),     # карусель в покое: ровный гул (кусок авторской записи, зацикленный)
+    "anomaly_whirl_action": ("block", True),     # карусель схватила: нарастание, кручение и спад (10.4 с; играет от начала затягивания до броска)
     "anomaly_vortex_discharge": ("block", True),  # воронка схлопнулась: хлопок и спад (играет строго в момент разряда, вместе с анимацией)
 }
 
 # события, которые игра проигрывает по кругу: из них делаются бесшовные петли (обрезается затухание в конце, конец сводится с началом)
-LOOPS = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "bio_level_1", "bio_level_2", "bio_level_3_death", "psi_level_1", "psi_level_2", "psi_level_3_death", "anomaly_vortex_idle", "anomaly_electra_idle"}
+LOOPS = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "bio_level_1", "bio_level_2", "bio_level_3_death", "psi_level_1", "psi_level_2", "psi_level_3_death", "anomaly_vortex_idle", "anomaly_electra_idle", "anomaly_whirl_idle"}
 
 # усиление при конвертации, децибелы (по умолчанию 0). Нужно, если запись заметно тише остальных звуков.
 # Исходный файл в art/audio не меняется. Чтобы отключить, поставьте 0 или удалите строку и запустите prepare_sound.py ещё раз.

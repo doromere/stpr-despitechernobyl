@@ -16,6 +16,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
 import ru.despitechernobyl.mc.anomaly.TileEntityAnomaly;
+import ru.despitechernobyl.mc.anomaly.TileEntityWhirl;
 import ru.despitechernobyl.mc.config.ModConfig;
 import ru.despitechernobyl.mc.sound.ModSounds;
 
@@ -40,6 +41,13 @@ public final class AnomalySounds {
     private static final Map<BlockPos, AnomalyLoopSound> LOOPS = new HashMap<>();
     /** Звук заряда воронки рассчитан на 2.5 секунды до разряда: при другой зарядке в настройках слегка меняем темп. */
     private static final double VORTEX_CHARGE_SOUND_SECONDS = 2.5;
+
+    /** Карусель в {@code pos}: когда (наносекунды часов аномалий) закончилось срабатывание и гул покоя можно возвращать; пока записи нет, гул покоя звучит. */
+    private static final Map<BlockPos, Long> WHIRL_QUIET = new HashMap<>();
+    /** Звук срабатывания каждой карусели (чтобы плавно приглушить, если игрок убежал и карусель успокоилась). */
+    private static final Map<BlockPos, Long> WHIRL_HUSH = new HashMap<>();
+    /** Звук срабатывания карусели записан на 10.4 секунды: затягивание плюс кручение (9.5 с по умолчанию) как раз укладываются, затухание идёт на броске. */
+    private static final double WHIRL_ACTION_SECONDS = 10.0;
 
     private AnomalySounds() {
     }
@@ -87,6 +95,52 @@ public final class AnomalySounds {
         play(ModSounds.ANOMALY_ELECTRA_DISCHARGE, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1.4F, 1.0F, 0.0F);
     }
 
+    /**
+     * Карусель начала затягивать: играет звук срабатывания (нарастание, кручение, спад). Темп подстраивается под длительность затягивания и кручения
+     * из настроек (не сильнее чем на четверть), чтобы спад приходился на бросок. Гул покоя на это время затихает.
+     */
+    static void whirlPull(BlockPos pos, int pullTicks, int spinTicks) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.world == null || mc.player == null || pos.distanceSq(mc.player.getPosition()) > LOOP_RANGE * LOOP_RANGE
+                || mc.getSoundHandler().getAccessor(ModSounds.ANOMALY_WHIRL_ACTION.getSoundName()) == null) {
+            return;
+        }
+        double seconds = Math.max(2.0, (pullTicks + spinTicks) / 20.0);
+        float pitch = (float) Math.max(0.8, Math.min(1.25, WHIRL_ACTION_SECONDS / seconds));
+        BlockPos key = pos.toImmutable();
+        WHIRL_HUSH.remove(key);
+        WHIRL_QUIET.put(key, System.nanoTime() + (long) (seconds * 1.0e9) + 1_500_000_000L);
+        AnomalyLoopSound sound = new AnomalyLoopSound(ModSounds.ANOMALY_WHIRL_ACTION, key, 1.0, TileEntityWhirl.class,
+                () -> WHIRL_HUSH.containsKey(key) ? 0.0 : 1.3, LOOP_RANGE, false, pitch);
+        mc.getSoundHandler().playSound(sound);
+    }
+
+    /** Карусель успокоилась, никого не схватив (игрок убежал): звук срабатывания плавно стихает, гул покоя возвращается. */
+    static void whirlRest(BlockPos pos) {
+        BlockPos key = pos.toImmutable();
+        WHIRL_HUSH.put(key, System.nanoTime());
+        WHIRL_QUIET.put(key, System.nanoTime() + 600_000_000L);
+    }
+
+    /** Карусель бросила: звук срабатывания доигрывает свой спад, гул покоя возвращается через пару секунд. */
+    static void whirlThrow(BlockPos pos) {
+        WHIRL_QUIET.put(pos.toImmutable(), System.nanoTime() + 2_000_000_000L);
+    }
+
+    /** Насколько слышен гул покоя карусели: 1 в покое, 0 пока идёт срабатывание. */
+    private static double whirlIdleLevel(BlockPos pos) {
+        Long until = WHIRL_QUIET.get(pos);
+        if (until == null) {
+            return 1.0;
+        }
+        if (System.nanoTime() >= until) {
+            WHIRL_QUIET.remove(pos);
+            WHIRL_HUSH.remove(pos);
+            return 1.0;
+        }
+        return 0.0;
+    }
+
     /** Раз в тик: рядом с трамплином в покое иногда звучит низкий гул (у каждого свой случайный ритм). */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -97,6 +151,8 @@ public final class AnomalySounds {
         if (mc.world == null || mc.player == null) {
             NEXT_AMBIENT.clear(); // вышли из мира: забываем расписание и зацикленные звуки (сами завершатся)
             LOOPS.clear();
+            WHIRL_QUIET.clear();
+            WHIRL_HUSH.clear();
             return;
         }
         if (mc.isGamePaused()) {
@@ -109,6 +165,10 @@ public final class AnomalySounds {
         for (TileEntityAnomaly a : AnomalyRegistry.anomaliesIn(mc.world)) {
             if (a.getKind() == TileEntityAnomaly.Kind.VORTEX) {
                 ensureVortexLoop(mc, a);
+                continue;
+            }
+            if (a.getKind() == TileEntityAnomaly.Kind.WHIRL) {
+                ensureWhirlLoop(mc, a);
                 continue;
             }
             if (a.getKind() == TileEntityAnomaly.Kind.ELECTRA) {
@@ -131,6 +191,24 @@ public final class AnomalySounds {
                 NEXT_AMBIENT.put(pos.toImmutable(), now + 160L + RANDOM.nextInt(120)); // дальше раз в 8..14 секунд
             }
         }
+    }
+
+    /** Включает ровный гул карусели, если игрок рядом (а звука ещё нет); на время срабатывания гул плавно стихает. */
+    private static void ensureWhirlLoop(Minecraft mc, TileEntityAnomaly a) {
+        BlockPos pos = a.getPos();
+        if (pos.distanceSq(mc.player.getPosition()) > LOOP_RANGE * LOOP_RANGE) {
+            return;
+        }
+        AnomalyLoopSound existing = LOOPS.get(pos);
+        if (existing != null && !existing.isDonePlaying()) {
+            return;
+        }
+        if (mc.getSoundHandler().getAccessor(ModSounds.ANOMALY_WHIRL_IDLE.getSoundName()) == null) {
+            return; // нет файла: тишина
+        }
+        AnomalyLoopSound sound = new AnomalyLoopSound(ModSounds.ANOMALY_WHIRL_IDLE, pos, 1.0, a.getClass(), () -> 0.8 * whirlIdleLevel(pos), LOOP_RANGE);
+        LOOPS.put(pos.toImmutable(), sound);
+        mc.getSoundHandler().playSound(sound);
     }
 
     /** Включает ровный гул электры, если игрок рядом (а звука ещё нет); при зарядке гул немного приглушается, чтобы был слышен треск. */

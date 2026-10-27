@@ -28,12 +28,19 @@ final class AnomalyLoopSound extends MovingSound {
     private double current;
 
     AnomalyLoopSound(SoundEvent event, BlockPos pos, double height, Class<? extends TileEntityAnomaly> tileClass, DoubleSupplier level, double range) {
+        this(event, pos, height, tileClass, level, range, true, 1.0F);
+    }
+
+    /** То же, но можно играть один раз ({@code repeat = false}, звук срабатывания, который можно плавно приглушить через {@code level}) и менять темп. */
+    AnomalyLoopSound(SoundEvent event, BlockPos pos, double height, Class<? extends TileEntityAnomaly> tileClass, DoubleSupplier level, double range,
+                     boolean repeat, float pitch) {
         super(event, SoundCategory.AMBIENT);
         this.pos = pos.toImmutable();
         this.tileClass = tileClass;
         this.level = level;
         this.range = range;
-        this.repeat = true;
+        this.repeat = repeat;
+        this.pitch = pitch;
         this.repeatDelay = 0;
         this.attenuationType = ISound.AttenuationType.LINEAR;
         this.xPosF = pos.getX() + 0.5F;
