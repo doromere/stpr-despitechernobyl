@@ -16,7 +16,7 @@ public final class KisselCloud {
     /** Наибольшая задержка начала облака внутри отрезка, секунд. */
     public static final double MAX_DELAY = 10.0;
     /** Сколько клубов в облаке. */
-    public static final int PUFFS = 16;
+    public static final int PUFFS = 28;
     /** Сколько форм клуба в атласе {@code kissel_cloud.png} (2×2). */
     public static final int FRAMES = 4;
 
@@ -113,16 +113,16 @@ public final class KisselCloud {
             return false;
         }
         double scale = 0.7 + 0.25 * Math.max(1, radius);
-        double ox = (AnomalyNoise.rand(seed, i, 913) - 0.5) * 1.6 * scale;
-        double oz = (AnomalyNoise.rand(seed, i, 914) - 0.5) * 1.6 * scale;
+        double ox = (AnomalyNoise.rand(seed, i, 913) - 0.5) * 1.8 * scale;
+        double oz = (AnomalyNoise.rand(seed, i, 914) - 0.5) * 1.8 * scale;
         double lift = 1.0 - Math.pow(1.0 - a, 1.6);
         double top = 0.9 + 0.9 * AnomalyNoise.rand(seed, i, 915);
         out.y = 0.25 + lift * top * scale;
         double drift = c.age;
         out.x = c.x * radius + ox * (0.6 + 0.8 * a) + c.windX * drift;
         out.z = c.z * radius + oz * (0.6 + 0.8 * a) + c.windZ * drift;
-        out.half = scale * (0.35 + 0.85 * Math.pow(a, 0.55)) * (0.75 + 0.5 * AnomalyNoise.rand(seed, i, 916));
-        double peak = 0.20 + 0.12 * AnomalyNoise.rand(seed, i, 917);
+        out.half = scale * (0.25 + 0.60 * Math.pow(a, 0.55)) * (0.75 + 0.5 * AnomalyNoise.rand(seed, i, 916));
+        double peak = 0.12 + 0.09 * AnomalyNoise.rand(seed, i, 917);
         out.alpha = peak * smooth(a / 0.18) * (1.0 - smooth((a - 0.45) / 0.55));
         out.frame = (int) (AnomalyNoise.rand(seed, i, 918) * FRAMES) % FRAMES;
         out.flip = AnomalyNoise.rand(seed, i, 919) < 0.5;

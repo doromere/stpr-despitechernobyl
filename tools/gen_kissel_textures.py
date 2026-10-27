@@ -113,8 +113,8 @@ def make_cloud(path):
         lo, hi = np.percentile(n, 8), np.percentile(n, 92)
         nn = np.clip((n - lo) / (hi - lo), 0, 1)
         dens = smooth(1.15 * window + 0.55 * (nn - 0.5) - 0.28, 0.0, 0.80)  # выпуклый клуб с неровным краем, без дыр
-        dens = np.asarray(Image.fromarray((np.clip(dens, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6))).astype(float) / 255.0
-        a = np.clip(dens * (1.0 - smooth(d, 0.85, 1.0)), 0, 1) ** 1.0 * 0.85
+        dens = np.asarray(Image.fromarray((np.clip(dens, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4.5))).astype(float) / 255.0
+        a = np.clip(dens * (1.0 - smooth(d, 0.80, 1.0)), 0, 1) ** 1.35 * 0.9
         # затенение: свет сверху-слева (плотность размытая вверх минус сама плотность) и общее потемнение к низу
         soft = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14))).astype(float) / 255.0
         up = np.roll(soft, -9, axis=0)
