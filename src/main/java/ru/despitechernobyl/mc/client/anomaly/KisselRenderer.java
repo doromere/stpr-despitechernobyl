@@ -22,6 +22,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL20;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.anomaly.KisselCloud;
 import ru.despitechernobyl.core.anomaly.KisselLook;
 import ru.despitechernobyl.core.anomaly.KisselVapour;
 import ru.despitechernobyl.mc.anomaly.AnomalyRegistry;
@@ -43,6 +44,9 @@ public final class KisselRenderer {
     private static final double DRAW_DISTANCE = 80.0;
     private static final int MAX_WISP_QUADS = 192;
     private static final ResourceLocation TEX_MIST = new ResourceLocation(Reference.MOD_ID, "textures/fx/kissel_mist.png");
+    private static final int MAX_CLOUD_QUADS = 160;
+    private static final ResourceLocation TEX_CLOUD = new ResourceLocation(Reference.MOD_ID, "textures/fx/kissel_cloud.png");
+    private static final double CLOUD_INSET = 0.5 / 512.0;
     private static final int MIST_COLS = 2;
     private static final int MIST_ROWS = 2;
     private static final double MIST_INSET = 0.5 / 256.0;
@@ -78,10 +82,17 @@ public final class KisselRenderer {
     private static final KisselVapour.Wisp WISP = new KisselVapour.Wisp();
     private static final Quad[] QUADS = new Quad[MAX_WISP_QUADS];
     private static int quadCount;
+    private static final Quad[] CLOUD_QUADS = new Quad[MAX_CLOUD_QUADS];
+    private static int cloudCount;
+    private static final KisselCloud.Cloud CLOUD = new KisselCloud.Cloud();
+    private static final KisselCloud.Puff CLOUD_PUFF = new KisselCloud.Puff();
 
     static {
         for (int i = 0; i < QUADS.length; i++) {
             QUADS[i] = new Quad();
+        }
+        for (int i = 0; i < CLOUD_QUADS.length; i++) {
+            CLOUD_QUADS[i] = new Quad();
         }
     }
 
@@ -138,6 +149,7 @@ public final class KisselRenderer {
         double time = (now / 1.0e9) % 10000.0;
 
         quadCount = 0;
+        cloudCount = 0;
         boolean started = false;
         for (TileEntityAnomaly a : AnomalyRegistry.anomaliesIn(mc.world)) {
             if (a.getKind() != TileEntityAnomaly.Kind.KISSEL || !(a instanceof TileEntityKissel)) {
@@ -219,12 +231,14 @@ public final class KisselRenderer {
             tess.draw();
 
             collectWisps(a, p, seed, cyan, fade * (0.75 + 0.5 * stir), px, pz);
+            collectClouds(mc, a, seed, cyan, fade, now / 1.0e9, px, pz);
         }
         if (started) {
             GL20.glUseProgram(0);
             GlStateManager.doPolygonOffset(0.0F, 0.0F);
             GlStateManager.disablePolygonOffset();
             drawWisps(px, pz);
+            drawClouds(view);
             GlStateManager.depthMask(true);
             GlStateManager.enableCull();
             GlStateManager.disableBlend();
@@ -278,6 +292,99 @@ public final class KisselRenderer {
             double ddz = q.z - camZ;
             q.dist2 = ddx * ddx + ddz * ddz;
         }
+    }
+
+    /**
+     * Облако кислоты над лужей (если сейчас есть, {@link KisselCloud}): клубы-спрайты. Яркость по свету мира (без свечения), цвет по виду лужи.
+     */
+    private static void collectClouds(Minecraft mc, TileEntityAnomaly a, long seed, boolean cyan, double fade, double time, double camX, double camZ) {
+        if (fade < 0.01 || !KisselCloud.cloud(CLOUD, seed, time)) {
+            return;
+        }
+        BlockPos pos = a.getPos();
+        int radius = a.getRadius();
+        int packed = mc.world.getCombinedLight(pos.up(), 0);
+        int light = Math.max((packed >> 4) & 15, ((packed >> 20) & 15) - mc.world.calculateSkylightSubtracted(1.0F));
+        double bright = KisselCloud.brightness(light);
+        float tr = (float) ((cyan ? 0.25 : 0.85) * bright);
+        float tg = (float) ((cyan ? 0.85 : 0.78) * bright);
+        float tb = (float) ((cyan ? 0.85 : 0.18) * bright);
+        double cx = pos.getX() + 0.5;
+        double cz = pos.getZ() + 0.5;
+        for (int i = 0; i < KisselCloud.PUFFS && cloudCount < MAX_CLOUD_QUADS; i++) {
+            if (!KisselCloud.puff(CLOUD_PUFF, CLOUD, i, radius)) {
+                continue;
+            }
+            Quad q = CLOUD_QUADS[cloudCount++];
+            q.x = cx + CLOUD_PUFF.x;
+            q.z = cz + CLOUD_PUFF.z;
+            q.y = pos.getY() + 0.02 + CLOUD_PUFF.y;
+            q.half = CLOUD_PUFF.half;
+            q.alpha = CLOUD_PUFF.alpha * fade;
+            q.frame = CLOUD_PUFF.frame;
+            q.flip = CLOUD_PUFF.flip;
+            float sh = (float) CLOUD_PUFF.shade;
+            q.r = tr * sh;
+            q.g = tg * sh;
+            q.b = tb * sh;
+            double ddx = q.x - camX;
+            double ddz = q.z - camZ;
+            q.dist2 = ddx * ddx + ddz * ddz;
+        }
+    }
+
+    /** Рисует клубы облаков от дальних к ближним, лицом к камере. */
+    private static void drawClouds(Entity view) {
+        if (cloudCount == 0) {
+            return;
+        }
+        for (int i = 1; i < cloudCount; i++) {
+            Quad key = CLOUD_QUADS[i];
+            int j = i - 1;
+            while (j >= 0 && CLOUD_QUADS[j].dist2 < key.dist2) {
+                CLOUD_QUADS[j + 1] = CLOUD_QUADS[j];
+                j--;
+            }
+            CLOUD_QUADS[j + 1] = key;
+        }
+        Minecraft.getMinecraft().getTextureManager().bindTexture(TEX_CLOUD);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        double yaw = Math.toRadians(view.rotationYaw);
+        double pitch = Math.toRadians(view.rotationPitch);
+        double rx = -Math.cos(yaw);
+        double rz = -Math.sin(yaw);
+        double fx = -Math.sin(yaw) * Math.cos(pitch);
+        double fy = -Math.sin(pitch);
+        double fz = Math.cos(yaw) * Math.cos(pitch);
+        // «вверх» экрана = right × forward
+        double ux = 0.0 * fz - rz * fy;
+        double uy = rz * fx - rx * fz;
+        double uz = rx * fy - 0.0 * fx;
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+        for (int n = 0; n < cloudCount; n++) {
+            Quad q = CLOUD_QUADS[n];
+            double ua = (double) (q.frame % 2) / 2 + CLOUD_INSET;
+            double ub = (double) (q.frame % 2 + 1) / 2 - CLOUD_INSET;
+            double va = (double) (q.frame / 2) / 2 + CLOUD_INSET;
+            double vb = (double) (q.frame / 2 + 1) / 2 - CLOUD_INSET;
+            double uL = q.flip ? ub : ua;
+            double uR = q.flip ? ua : ub;
+            float w = (float) Math.min(1.0, q.alpha);
+            float cr = w * q.r;
+            float cg = w * q.g;
+            float cb = w * q.b;
+            double h = q.half;
+            buf.pos(q.x - rx * h - ux * h, q.y - uy * h, q.z - rz * h - uz * h).tex(uL, vb).color(cr, cg, cb, w).endVertex();
+            buf.pos(q.x + rx * h - ux * h, q.y - uy * h, q.z + rz * h - uz * h).tex(uR, vb).color(cr, cg, cb, w).endVertex();
+            buf.pos(q.x + rx * h + ux * h, q.y + uy * h, q.z + rz * h + uz * h).tex(uR, va).color(cr, cg, cb, w).endVertex();
+            buf.pos(q.x - rx * h + ux * h, q.y + uy * h, q.z - rz * h + uz * h).tex(uL, va).color(cr, cg, cb, w).endVertex();
+        }
+        tess.draw();
     }
 
     private static void drawWisps(double camX, double camZ) {
