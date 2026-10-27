@@ -32,6 +32,11 @@ public class PacketAnomalyTrigger implements IMessage {
     public static final int FUZZ_TOUCH = 11;
     /** Плазма ударила молнией по тому, кто в зоне (раз в полсекунды, пока кто-то есть): из шара вылетает яркая молния. */
     public static final int PLASMA_ZAP = 12;
+    /** Кто-то заряжается в пространственном пузыре (число {@code a}: заряд в процентах 0..100, раз в 2 тика): пузырь белеет и сжимается. */
+    public static final int BUBBLE_CHARGE = 13;
+    /** Пузырь унёс вошедшего (вспышка шара); в точке выхода в тот же момент идёт {@link #BUBBLE_ARRIVE}. */
+    public static final int BUBBLE_DEPART = 14;
+    public static final int BUBBLE_ARRIVE = 15;
 
     private long pos;
     private int radius;

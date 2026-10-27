@@ -49,6 +49,8 @@ public final class ModItems {
     public static final Item PSI_BLOCKER = new ItemBase("psi_blocker", Rarity.RARE);
     /** Инструмент операторов и строителей: размер и поворот моделей (ящиков) в мире. */
     public static final Item MODEL_EDITOR = new ru.despitechernobyl.mc.item.ItemModelEditor();
+    /** Инструмент строителей: связывает пространственный пузырь с точкой выхода. */
+    public static final Item BUBBLE_LINKER = new ru.despitechernobyl.mc.item.ItemBubbleLinker();
     public static final Item CLOTH = new ItemBase("cloth", Rarity.COMMON);
     public static final Item REAGENT = new ItemBase("reagent", Rarity.UNCOMMON);
     public static final Item ELECTRONICS = new ItemBase("electronics", Rarity.UNCOMMON);
@@ -97,6 +99,7 @@ public final class ModItems {
             ANTIDOTE,
             PSI_BLOCKER,
             MODEL_EDITOR,
+            BUBBLE_LINKER,
             CLOTH,
             REAGENT,
             ELECTRONICS,

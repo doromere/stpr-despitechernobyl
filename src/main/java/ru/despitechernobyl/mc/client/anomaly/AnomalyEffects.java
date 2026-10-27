@@ -108,6 +108,15 @@ public final class AnomalyEffects {
                 case PacketAnomalyTrigger.PLASMA_ZAP:
                     PlasmaGlobe.zap(pos);
                     break;
+                case PacketAnomalyTrigger.BUBBLE_CHARGE:
+                    SpaceBubbleRenderer.charge(pos, a / 100.0);
+                    break;
+                case PacketAnomalyTrigger.BUBBLE_DEPART:
+                    SpaceBubbleRenderer.depart(pos, radius);
+                    break;
+                case PacketAnomalyTrigger.BUBBLE_ARRIVE:
+                    SpaceBubbleRenderer.arrive(pos);
+                    break;
                 case PacketAnomalyTrigger.VORTEX_DISCHARGE:
                     DISCHARGED.put(pos.toImmutable(), new double[] {now / 1.0e9, chargeLevel(pos)});
                     CHARGING.remove(pos);

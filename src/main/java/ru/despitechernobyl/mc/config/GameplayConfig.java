@@ -201,6 +201,13 @@ public class GameplayConfig {
         @Config.RangeInt(min = 1, max = 5)
         public int plasmaLevel = 4;
 
+        @Config.Comment("«Пространственный пузырь»: сколько секунд заряжается вошедший (шар белеет и сжимается), прежде чем его перенесёт на выход. Можно успеть выйти из шара и отменить перенос.")
+        @Config.RangeDouble(min = 0.1, max = 10.0)
+        public double bubbleDelaySeconds = 1.2;
+
+        @Config.Comment("«Пространственный пузырь»: переносит ли он мобов (по умолчанию только игроков).")
+        public boolean bubbleAffectMobs = false;
+
         @Config.Comment("Скорость, с которой игрок бросает болт (клавиша B), и сколько живёт болт на земле после падения (секунд): за это время аномалия успевает его заметить.")
         @Config.RangeDouble(min = 0.5, max = 5.0)
         public double boltThrowSpeed = 1.6;
