@@ -22,7 +22,7 @@ import ru.despitechernobyl.mc.sound.ModSounds;
 /**
  * Звуки аномалий на клиенте. Звук привязан к месту в мире (затухает с расстоянием, файлы моно), играется на клиенте по тем же сообщениям сервера, что и вид
  * ({@link AnomalyEffects}), поэтому слышен там же, где видно. Общая громкость: настройка {@code ui.soundVolume}. Событие без файла молчит (в журнал
- * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул), электра (ровный гул, треск при заряде, удар при разряде), карусель (редкий гул, звук крутки) и воронка (ровный гул вокруг, при срабатывании
+ * ничего не пишется). Озвучены: трамплин (удар и свист при подбросе, рядом в покое раз в 8..14 секунд низкий гул), электра (ровный гул, треск при заряде, удар при разряде), карусель (редкий гул, звук крутки), плазма (гул и разряд при ударе) и воронка (ровный гул вокруг, при срабатывании
  * нарастающий звук при заряде и отдельный хлопок строго в момент разряда).
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
@@ -113,6 +113,11 @@ public final class AnomalySounds {
         play(ModSounds.ANOMALY_FRY_BURN, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 1.4F, pitch, 0.0F);
     }
 
+    /** Плазма ударила (по существу или болту): короткий разряд, каждый раз чуть другой высоты. */
+    static void plasmaZap(BlockPos pos) {
+        play(ModSounds.ANOMALY_PLASMA_ZAP, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1.2F, 1.0F, 0.08F);
+    }
+
     /** Раз в тик: рядом с трамплином в покое иногда звучит низкий гул (у каждого свой случайный ритм). */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -139,6 +144,10 @@ public final class AnomalySounds {
             }
             if (a.getKind() == TileEntityAnomaly.Kind.ELECTRA) {
                 ensureElectraLoop(mc, a);
+                continue;
+            }
+            if (a.getKind() == TileEntityAnomaly.Kind.PLASMA) {
+                ensurePlasmaLoop(mc, a);
                 continue;
             }
             SoundEvent ambient;
@@ -186,6 +195,24 @@ public final class AnomalySounds {
         }
         AnomalyLoopSound sound = new AnomalyLoopSound(ModSounds.ANOMALY_ELECTRA_IDLE, pos, 0.9, a.getClass(),
                 () -> 0.7 * (1.0 - 0.5 * AnomalyEffects.electraCharge(pos)), LOOP_RANGE);
+        LOOPS.put(pos.toImmutable(), sound);
+        mc.getSoundHandler().playSound(sound);
+    }
+
+    /** Включает ровный гул плазмы, если игрок рядом (а звука ещё нет). */
+    private static void ensurePlasmaLoop(Minecraft mc, TileEntityAnomaly a) {
+        BlockPos pos = a.getPos();
+        if (pos.distanceSq(mc.player.getPosition()) > LOOP_RANGE * LOOP_RANGE) {
+            return;
+        }
+        AnomalyLoopSound existing = LOOPS.get(pos);
+        if (existing != null && !existing.isDonePlaying()) {
+            return;
+        }
+        if (mc.getSoundHandler().getAccessor(ModSounds.ANOMALY_PLASMA_IDLE.getSoundName()) == null) {
+            return; // нет файла: тишина
+        }
+        AnomalyLoopSound sound = new AnomalyLoopSound(ModSounds.ANOMALY_PLASMA_IDLE, pos, 0.9, a.getClass(), () -> 0.55, LOOP_RANGE);
         LOOPS.put(pos.toImmutable(), sound);
         mc.getSoundHandler().playSound(sound);
     }

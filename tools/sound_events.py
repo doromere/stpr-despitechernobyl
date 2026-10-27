@@ -47,11 +47,13 @@ EVENTS = {
     "anomaly_whirl_action": ("block", True),     # карусель начала крутить схваченных: нарастание, 5.5 с ровно и спад после броска (8.1 с; склейка авторской записи)
     "anomaly_fry_ambient": ("ambient", True),    # жарка и пар в покое: тихий нарастающий и спадающий гул, раз в 8..14 секунд, пока игрок рядом
     "anomaly_fry_burn": ("block", True),         # жарка выбросила пламя (и пар струю): рёв 6.8 с (4 с ровно, потом спад); играет по событию выброса
+    "anomaly_plasma_idle": ("ambient", True),    # плазма: ровный электрический гул, зацикливается (7.4 с)
+    "anomaly_plasma_zap": ("block", True),       # плазма ударила кого-то или сожгла болт: короткий разряд (0.8 с), с каждым ударом
     "anomaly_vortex_discharge": ("block", True),  # воронка схлопнулась: хлопок и спад (играет строго в момент разряда, вместе с анимацией)
 }
 
 # события, которые игра проигрывает по кругу: из них делаются бесшовные петли (обрезается затухание в конце, конец сводится с началом)
-LOOPS = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "bio_level_1", "bio_level_2", "bio_level_3_death", "psi_level_1", "psi_level_2", "psi_level_3_death", "anomaly_vortex_idle", "anomaly_electra_idle"}
+LOOPS = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "bio_level_1", "bio_level_2", "bio_level_3_death", "psi_level_1", "psi_level_2", "psi_level_3_death", "anomaly_vortex_idle", "anomaly_electra_idle", "anomaly_plasma_idle"}
 
 # усиление при конвертации, децибелы (по умолчанию 0). Нужно, если запись заметно тише остальных звуков.
 # Исходный файл в art/audio не меняется. Чтобы отключить, поставьте 0 или удалите строку и запустите prepare_sound.py ещё раз.

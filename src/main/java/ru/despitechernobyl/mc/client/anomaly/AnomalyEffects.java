@@ -113,6 +113,7 @@ public final class AnomalyEffects {
                     FuzzRenderer.touch(pos);
                     break;
                 case PacketAnomalyTrigger.PLASMA_ZAP:
+                    AnomalySounds.plasmaZap(pos);
                     PlasmaGlobe.zap(pos);
                     break;
                 case PacketAnomalyTrigger.STEAM_CHARGE:

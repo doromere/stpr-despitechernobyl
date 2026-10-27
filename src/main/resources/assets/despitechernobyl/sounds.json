@@ -221,6 +221,18 @@
       "despitechernobyl:anomaly_fry_burn"
     ]
   },
+  "anomaly_plasma_idle": {
+    "category": "ambient",
+    "sounds": [
+      "despitechernobyl:anomaly_plasma_idle"
+    ]
+  },
+  "anomaly_plasma_zap": {
+    "category": "block",
+    "sounds": [
+      "despitechernobyl:anomaly_plasma_zap"
+    ]
+  },
   "anomaly_vortex_discharge": {
     "category": "block",
     "sounds": [
