@@ -205,6 +205,7 @@ public final class AnomalySounds {
                 ambient = ModSounds.ANOMALY_KISSEL_IDLE;
                 ambientVolume = 0.9F;
             } else if (a.getKind() == TileEntityAnomaly.Kind.WHIRL) {
+                ambient = ModSounds.ANOMALY_WHIRL_IDLE;
                 ambientVolume = 1.0F;
             } else if (a.getKind() == TileEntityAnomaly.Kind.FRY || a.getKind() == TileEntityAnomaly.Kind.STEAM) {
                 ambient = ModSounds.ANOMALY_FRY_AMBIENT;
