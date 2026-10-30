@@ -25,3 +25,9 @@
 
 ## Как убрать
 Удалить: `src/main/java/ru/despitechernobyl/mc/client/weapontest/`, строки `CommandWeaponTest` в `mc/proxy/ClientProxy.java`, `tools/prepare_weapon_test.py`, этот документ, локальные папки `weapon_test` в `assets` и `textures`, строки про них в `.gitignore`. Небольшие обобщения в `PdaRenderer`, `PdaModelLoader`, `PdaModel`, `PdaPart` (свой цвет части, своя папка текстур, текстуры из других модов) можно оставить: ПДА от них не меняется.
+
+## Где лежат файлы (решение автора от 2026-10-30)
+Файлы из X-Ray теперь хранятся в репозитории: исходные модели `art/xray/models/hk417_bezd.glb` и `vssk_bezd.glb`, готовые для игры файлы теста оружия
+(`assets/despitechernobyl/weapon_test/`, `textures/weapon_test/`, раньше были в `.gitignore`), скайбоксы `art/sky/*.dds` и их грани `textures/sky/`
+(`python tools/prepare_skybox.py`). Запускать `prepare_weapon_test.py` вручную теперь нужно только при смене модели или параметров.
+
