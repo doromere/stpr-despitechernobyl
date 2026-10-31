@@ -55,7 +55,7 @@ public class CommandSky extends CommandBase {
     public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
         ModConfig.Sky s = ModConfig.sky;
         if (args.length == 0) {
-            say(sender, String.format("небо: %s (%s), днём %.2f, ночью %.2f, вращение %.2f, туман по небу: %s", s.name, s.enabled ? "вкл" : "выкл", s.brightness,
+            say(sender, String.format("небо: %s (%s), днём %.2f, ночью %.2f, вращение %.2f, туман по небу: %s", s.name, s.active ? "вкл" : "выкл", s.brightness,
                     s.nightBrightness, s.rotationSpeed, s.fogFromSky ? "да" : "нет"));
             return;
         }
@@ -63,8 +63,8 @@ public class CommandSky extends CommandBase {
         if (a.equals("list")) {
             say(sender, "небеса: " + String.join(", ", SKIES));
         } else if (a.equals("on") || a.equals("off")) {
-            s.enabled = a.equals("on");
-            say(sender, "своё небо " + (s.enabled ? "включено" : "выключено"));
+            s.active = a.equals("on");
+            say(sender, "своё небо " + (s.active ? "включено" : "выключено"));
         } else if (a.equals("bright") || a.equals("night") || a.equals("speed")) {
             if (args.length < 2) {
                 throw new WrongUsageException(getUsage(sender));
@@ -86,7 +86,7 @@ public class CommandSky extends CommandBase {
             say(sender, "туман по небу: " + (s.fogFromSky ? "да" : "нет"));
         } else if (SKIES.contains(a)) {
             s.name = a;
-            s.enabled = true;
+            s.active = true;
             say(sender, "небо: " + a);
         } else {
             throw new WrongUsageException(getUsage(sender));

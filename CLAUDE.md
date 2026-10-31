@@ -19,8 +19,8 @@ Despite Chernobyl: мод Minecraft 1.12.2 (Forge 14.23.5.2860, JDK 8) в дух
 `art/xray/models/` (`hk417_bezd.glb`, `vssk_bezd.glb`) и `art/sky/*.dds`, готовые для игры файлы в `assets/.../weapon_test/`, `textures/weapon_test/`
 и `textures/sky/` (раньше они были в `.gitignore`). Не уговаривать убрать их и не напоминать об этом в каждом ответе; один раз в серьёзный
 момент (публичный запуск, монетизация, раздача сборки) можно коротко напомнить, что общедоступность и открытый код движка не равны лицензии на
-игровые файлы. Скайбоксы: `tools/prepare_skybox.py` (кубические .dds: DXT1/3/5, 6 граней в одном файле → 6 PNG); своё небо уже работает (`core/sky/SkyLook`, `mc/client/sky/SkyHandler`/`SkySphere`/`CommandSky`, настройки `sky` в клиентском конфиге, команда `/dcsky`, `docs/26-sky.md`), дальше небо выброса.
-Подробности: `docs/19-weapon-test.md`.
+игровые файлы. Скайбоксы: `tools/prepare_skybox.py` (кубические .dds: DXT1/3/5, 6 граней в одном файле → 6 PNG); своё небо готово, но выключено по умолчанию по просьбе автора (включается `/dcsky on`) (`core/sky/SkyLook`, `mc/client/sky/SkyHandler`/`SkySphere`/`CommandSky`, настройки `sky` в клиентском конфиге, команда `/dcsky`, `docs/26-sky.md`), дальше небо выброса.
+Подробности: `docs/19-weapon-test.md`. Проверка моделей: `tools/check_glb.py` и шпаргалка по экспорту из Blender `docs/27-glb-check-and-blender-export.md`.
 
 ## Архитектура (правило границы)
 - `src/main/java/ru/despitechernobyl/core/` правила игры **без Minecraft** (тест `CoreIsolationTest` падает при импорте Minecraft/Forge/LWJGL).

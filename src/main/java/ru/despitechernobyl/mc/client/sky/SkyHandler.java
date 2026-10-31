@@ -48,7 +48,7 @@ public final class SkyHandler {
             return;
         }
         WorldProvider provider = world.provider;
-        boolean want = provider.getDimension() == 0 && ModConfig.sky.enabled && SkyState.get().update();
+        boolean want = provider.getDimension() == 0 && ModConfig.sky.active && SkyState.get().update();
         if (want) {
             if (!installedOn(provider)) {
                 provider.setSkyRenderer(SKY);
