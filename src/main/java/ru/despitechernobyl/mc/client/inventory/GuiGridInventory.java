@@ -436,7 +436,8 @@ public class GuiGridInventory extends GuiCanvasScreen {
 
     private void drawModulesPanel(PlayerInventory inv) {
         box(PANEL_MODULES[0], PANEL_MODULES[1], PANEL_MODULES[2], PANEL_MODULES[3], C_PANEL, C_PANEL_EDGE);
-        textMiddleLeft(up("ui.despitechernobyl.modules"), 358 + (104 - Math.min(104, textWidth(up("ui.despitechernobyl.modules"), 10.5F, 3.0F, false))) / 2.0F, 203, 10.5F, C_LABEL, 3.0F, false, 104.0F);
+        String modules = up("ui.despitechernobyl.modules");
+        textMiddleLeft(modules, 358 + (104 - Math.min(104, textWidth(modules, 12F, 1.2F, true))) / 2.0F, 203, 12F, C_LABEL, 1.2F, true, 104.0F);
         for (SlotView s : SLOTS) {
             if (s.kind == SlotKind.DEVICE) {
                 drawCircleSlot(inv, s);
@@ -460,7 +461,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
     /** Состояние надетого в карточке слота: ступень «+3» сразу после подписи слота, износ справа в углу (левее значка номера, если он есть). */
     private void drawCardState(ItemSpec spec, ItemState state, SlotView s) {
         String label = slotLabel(ClientInventoryState.get(), s.kind);
-        int labelEnd = s.x0 + 10 + Math.round(textWidth(label, 12, 1.0F, false));
+        int labelEnd = s.x0 + 12 + Math.round(textWidth(label, 12, 0.5F, true));
         drawItemGrade(spec, state, labelEnd + 10, s.y0 + 8, 12.0F);
         drawItemCondition(spec, state, s.badge != null ? s.x1 - 34 : s.x1 - 10, s.y0 + 8, 12.0F);
     }
@@ -469,8 +470,8 @@ public class GuiGridInventory extends GuiCanvasScreen {
 
     private void drawEquipPanel(PlayerInventory inv) {
         int[] p = PANEL_EQUIP;
-        box(p[0], p[1], p[2], p[3], C_PANEL, C_PANEL_EDGE);
-        heading(p, up("ui.despitechernobyl.equipment"), up("ui.despitechernobyl.protection") + " " + overallProtection(inv) + "%");
+        chamferBox(p[0], p[1], p[2], p[3], 22, true, C_PANEL, C_PANEL_EDGE, C_ACCENT, 2.0F);
+        headingV2(p, 29, "01", up("ui.despitechernobyl.equipment"), up("ui.despitechernobyl.protection") + " " + overallProtection(inv) + "%");
         for (SlotView s : SLOTS) {
             if (s.kind != SlotKind.DEVICE) {
                 drawCard(inv, s);
@@ -502,14 +503,12 @@ public class GuiGridInventory extends GuiCanvasScreen {
     }
 
     private void drawCard(PlayerInventory inv, SlotView s) {
-        box(s.x0, s.y0, s.x1, s.y1, C_CARD, C_CARD_EDGE);
-        brackets(s.x0, s.y0, s.x1, s.y1, 0xFF6A6A6A);
-        int innerW = s.x1 - s.x0 - 20 - (s.badge != null ? 26 : 0);
-        text(slotLabel(inv, s.kind), s.x0 + 10, s.y0 + 8, 12, C_LABEL, 1.0F, false, innerW);
+        chamferBox(s.x0, s.y0, s.x1, s.y1, 11, false, C_CARD, C_CARD_EDGE, 0xFF6A6A6A, 1.0F);
+        drawRect(s.x0, s.y0, s.x0 + 3, s.y0 + 17, 0xFF8A8A8A); // чёрточка слева от подписи слота (макет v2)
+        int innerW = s.x1 - s.x0 - 26 - (s.badge != null ? 26 : 0);
+        text(slotLabel(inv, s.kind), s.x0 + 12, s.y0 + 7, 12, C_LABEL, 0.5F, true, innerW);
         if (s.badge != null) {
-            drawRect(s.x1 - 28, s.y0 + 8, s.x1 - 10, s.y0 + 26, C_CARD_EDGE);
-            drawRect(s.x1 - 27, s.y0 + 9, s.x1 - 11, s.y0 + 25, C_CARD);
-            UiFont.bold().drawMiddle(s.badge, s.x1 - 19, s.y0 + 17, 13 * ts(), C_TEXT, 0.0F);
+            accentBadge(s.x1 - 28, s.y0 + 8, s.x1 - 10, s.y0 + 26, s.badge);
         }
         ItemSpec spec = inv.getLoadout().get(s.kind, s.index);
         if (spec == null) {
@@ -534,25 +533,25 @@ public class GuiGridInventory extends GuiCanvasScreen {
             for (int i = 0; i < keys.length; i++) {
                 int cx = left + (i % 2) * ((right - left) / 2);
                 int cy = s.y1 - 48 + (i / 2) * 20;
-                String label = I18n.format("ui.despitechernobyl.hazard." + keys[i]);
+                String label = titleCase(I18n.format("ui.despitechernobyl.hazard." + keys[i]));
                 String value = String.valueOf((int) inv.protectionRating(HazardType.valueOf(keys[i])));
                 float w = text(label, cx, cy, 12, C_LABEL, 0.0F, false, 0.0F);
                 text(value, cx + w + 8, cy, 13, C_TEXT, 0.0F, true, 0.0F);
             }
             // пулестойкость (ступень улучшения и модификации) отдельной строкой над опасностями
-            float bw = text(I18n.format("ui.despitechernobyl.hazard.BULLET"), left, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
+            float bw = text(titleCase(I18n.format("ui.despitechernobyl.hazard.BULLET")), left, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
             text(Math.round(inv.bulletResistance()) + "%", left + bw + 8, s.y1 - 68, 13, C_TEXT, 0.0F, true, 0.0F);
             // электрозащита справа от пулестойкости (пятая опасность, места в двух рядах по две больше нет)
             int ex = left + (right - left) / 2;
-            float ew = text(I18n.format("ui.despitechernobyl.hazard.ELECTRIC"), ex, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
+            float ew = text(titleCase(I18n.format("ui.despitechernobyl.hazard.ELECTRIC")), ex, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
             text(String.valueOf((int) inv.protectionRating(HazardType.ELECTRIC)), ex + ew + 8, s.y1 - 68, 13, C_TEXT, 0.0F, true, 0.0F);
         } else if (s.kind == SlotKind.BACKPACK && spec.getSlotKind() == SlotKind.BACKPACK) {
             text(I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()), left, row, 13, C_TEXT, 0.0F, false, right - left);
         } else if (s.kind == SlotKind.BACKPACK) {
-            text(up("ui.despitechernobyl.cells"), left, row, 12, C_LABEL, 1.0F, false, 0.0F);
+            text(up("ui.despitechernobyl.cells"), left, row, 12, C_LABEL, 0.5F, false, 0.0F);
             textRight("0 / -", right, row, 13, C_TEXT, 0.0F, true);
         } else {
-            text(stackFor(spec, 1).getDisplayName().toUpperCase(Locale.ROOT), left, row, 12, C_LABEL, 0.5F, false, right - left);
+            text(titleCase(stackFor(spec, 1).getDisplayName()), left, row, 12, C_LABEL, 0.5F, false, right - left);
         }
     }
 
@@ -563,8 +562,8 @@ public class GuiGridInventory extends GuiCanvasScreen {
         InventoryGrid grid = inv.getGrid();
         int total = grid.getWidth() * grid.getHeight();
         int used = total - grid.freeCells();
-        box(p[0], p[1], p[2], p[3], C_PANEL, C_PANEL_EDGE);
-        heading(p, up("ui.despitechernobyl.pack"), used + " / " + total);
+        chamferBox(p[0], p[1], p[2], p[3], 22, true, C_PANEL, C_PANEL_EDGE, C_ACCENT, 2.0F);
+        headingV2(p, 45, "02", up("ui.despitechernobyl.pack"), used + " / " + total);
         drawSmallButton(SORT_BUTTON, up("ui.despitechernobyl.sort"), hitType == HIT_BUTTON && !holding);
 
         int viewW = grid.getWidth() * STEP - (STEP - CELL);
@@ -592,7 +591,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
             drawItemState(item.getSpec(), item.getState(), x, y, w);
             boolean hovered = hitType == HIT_GRID && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
-                outline(x, y, x + w, y + h, C_TEXT);
+                selectBox(x, y, x + w, y + h);
             }
         }
         endScissor();
@@ -622,7 +621,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         // выносливость: запас тела и рюкзака (рюкзаки прибавляют к нему), текущее значение и полоска; показывается всегда
         double staminaCap = inv.carryProfile().getMaxStamina();
         double stamina = ClientStaminaState.isKnown() ? Math.min(staminaCap, ClientStaminaState.getValue()) : staminaCap;
-        text(up("ui.despitechernobyl.stamina"), x0, 846, 13, C_LABEL, 2.0F, false, 0.0F);
+        text(up("ui.despitechernobyl.stamina"), x0, 846, 13, C_LABEL, 0.8F, true, 0.0F);
         String st = String.format(Locale.ROOT, "%.0f / %.0f", stamina, staminaCap);
         textRight(st, x1, 845, 14, C_TEXT, 0.0F, false);
         drawRect(x0, 872, x1, 875, 0xFF2A2A2A);
