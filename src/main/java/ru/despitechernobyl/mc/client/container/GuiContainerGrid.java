@@ -387,7 +387,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         drawChestPanel();
         drawPackPanel();
         drawArrows();
-        drawKeyHints("ui.despitechernobyl.hint.container");
+        drawKeyHints("ui.despitechernobyl.hint.container", 912, 280);
         drawPreview();
         drawHeld(dmx, dmy);
         drawTooltip(dmx, dmy);
@@ -404,7 +404,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         InventoryGrid grid = chest();
         int total = grid.getWidth() * grid.getHeight();
         chamferBox(p[0], p[1], p[2], p[3], 22, true, C_PANEL, C_PANEL_EDGE, C_ACCENT, 2.0F);
-        panelHeading(p, "01", titleCase(I18n.format(ClientContainerState.getNameKey())), (total - grid.freeCells()) + " / " + total);
+        panelHeading(p, "01", I18n.format(ClientContainerState.getNameKey()), (total - grid.freeCells()) + " / " + total);
         drawGrid(grid, CHEST_X, scrollChest, chestVisibleRows(), HIT_CHEST, heldFromChest);
         drawScrollbar(grid, scrollChest, 904, chestVisibleRows());
 

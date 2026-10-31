@@ -424,7 +424,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
         drawModulesPanel(inv);
         drawEquipPanel(inv);
         drawPackPanel(inv);
-        drawKeyHints("ui.despitechernobyl.hint.inventory");
+        drawKeyHints("ui.despitechernobyl.hint.inventory", 940, 944);
         drawPreview(inv);
         drawHeld(dmx, dmy);
         drawTooltip(inv, dmx, dmy);
@@ -533,17 +533,17 @@ public class GuiGridInventory extends GuiCanvasScreen {
             for (int i = 0; i < keys.length; i++) {
                 int cx = left + (i % 2) * ((right - left) / 2);
                 int cy = s.y1 - 48 + (i / 2) * 20;
-                String label = titleCase(I18n.format("ui.despitechernobyl.hazard." + keys[i]));
+                String label = sentenceCase(I18n.format("ui.despitechernobyl.hazard." + keys[i]));
                 String value = String.valueOf((int) inv.protectionRating(HazardType.valueOf(keys[i])));
                 float w = text(label, cx, cy, 12, C_LABEL, 0.0F, false, 0.0F);
                 text(value, cx + w + 8, cy, 13, C_TEXT, 0.0F, true, 0.0F);
             }
             // пулестойкость (ступень улучшения и модификации) отдельной строкой над опасностями
-            float bw = text(titleCase(I18n.format("ui.despitechernobyl.hazard.BULLET")), left, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
+            float bw = text(sentenceCase(I18n.format("ui.despitechernobyl.hazard.BULLET")), left, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
             text(Math.round(inv.bulletResistance()) + "%", left + bw + 8, s.y1 - 68, 13, C_TEXT, 0.0F, true, 0.0F);
             // электрозащита справа от пулестойкости (пятая опасность, места в двух рядах по две больше нет)
             int ex = left + (right - left) / 2;
-            float ew = text(titleCase(I18n.format("ui.despitechernobyl.hazard.ELECTRIC")), ex, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
+            float ew = text(sentenceCase(I18n.format("ui.despitechernobyl.hazard.ELECTRIC")), ex, s.y1 - 68, 12, C_LABEL, 0.0F, false, 0.0F);
             text(String.valueOf((int) inv.protectionRating(HazardType.ELECTRIC)), ex + ew + 8, s.y1 - 68, 13, C_TEXT, 0.0F, true, 0.0F);
         } else if (s.kind == SlotKind.BACKPACK && spec.getSlotKind() == SlotKind.BACKPACK) {
             text(I18n.format("ui.despitechernobyl.pack.capacity", (int) spec.getCapacityBonus()), left, row, 13, C_TEXT, 0.0F, false, right - left);
@@ -551,7 +551,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
             text(up("ui.despitechernobyl.cells"), left, row, 12, C_LABEL, 0.5F, false, 0.0F);
             textRight("0 / -", right, row, 13, C_TEXT, 0.0F, true);
         } else {
-            text(titleCase(stackFor(spec, 1).getDisplayName()), left, row, 12, C_LABEL, 0.5F, false, right - left);
+            text(stackFor(spec, 1).getDisplayName(), left, row, 12, C_LABEL, 0.5F, false, right - left);
         }
     }
 
@@ -616,7 +616,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
     private void drawLoad(PlayerInventory inv) {
         int x0 = 1005;
         int x1 = 1575;
-        drawLoadMeter(inv, x0, x1, 756, 814);
+        drawLoadMeter(inv, x0, x1, 770, 816);
 
         // выносливость: запас тела и рюкзака (рюкзаки прибавляют к нему), текущее значение и полоска; показывается всегда
         double staminaCap = inv.carryProfile().getMaxStamina();
