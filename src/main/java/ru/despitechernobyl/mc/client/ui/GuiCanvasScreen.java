@@ -185,29 +185,34 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         return w;
     }
 
-    /** Подпись из перевода в стиле макета v2: каждое слово с заглавной буквы, остальные строчные (см. {@link #titleCase}). */
+    /** Подпись из перевода в стиле макета v2: только первое слово с заглавной, остальные строчные (см. {@link #sentenceCase}). */
     protected String up(String key) {
-        return titleCase(I18n.format(key));
+        return sentenceCase(I18n.format(key));
     }
 
-    /** Аббревиатуры, которые остаются заглавными (ПНВ, названия клавиш мыши). */
+    /** Аббревиатуры, которые остаются заглавными (ПНВ, названия кнопок мыши). */
     private static final java.util.Set<String> KEEP_UPPER = new java.util.HashSet<>(java.util.Arrays.asList("ПНВ", "ЛКМ", "ПКМ", "СКМ"));
 
     /**
-     * Каждое слово с заглавной буквы, остальные буквы строчные («СНАРЯЖЕНИЕ» -> «Снаряжение», «основное оружие» -> «Основное Оружие»).
-     * Не трогает аббревиатуры из {@link #KEEP_UPPER}, слова с цифрами и знаком «+» (Ctrl+Q, 5.45×39) и однобуквенные клавиши.
+     * Надпись как предложение: первая буква заглавная, остальные строчные («СНАРЯЖЕНИЕ» -> «Снаряжение», «ОСНОВНОЕ ОРУЖИЕ» -> «Основное оружие»).
+     * Не трогает аббревиатуры из {@link #KEEP_UPPER}, слова с цифрами и знаком «+» (Ctrl+Q, 5.45×39). Названия предметов и контейнеров так не обрабатываем:
+     * в них свои заглавные буквы.
      */
-    protected static String titleCase(String text) {
+    protected static String sentenceCase(String text) {
         StringBuilder out = new StringBuilder(text.length());
         StringBuilder word = new StringBuilder();
+        boolean first = true;
         for (int i = 0; i <= text.length(); i++) {
             char c = i < text.length() ? text.charAt(i) : ' ';
             if (i < text.length() && !Character.isWhitespace(c)) {
                 word.append(c);
                 continue;
             }
-            out.append(titleWord(word.toString()));
-            word.setLength(0);
+            if (word.length() > 0) {
+                out.append(caseWord(word.toString(), first));
+                first = false;
+                word.setLength(0);
+            }
             if (i < text.length()) {
                 out.append(c);
             }
@@ -215,12 +220,12 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         return out.toString();
     }
 
-    private static String titleWord(String word) {
-        if (word.isEmpty() || KEEP_UPPER.contains(word.toUpperCase(Locale.ROOT)) || word.matches(".*[0-9+×].*")) {
+    private static String caseWord(String word, boolean capitalize) {
+        if (KEEP_UPPER.contains(word.toUpperCase(Locale.ROOT)) || word.matches(".*[0-9+×].*")) {
             return word;
         }
         StringBuilder sb = new StringBuilder(word.length());
-        boolean first = true;
+        boolean first = capitalize;
         for (int i = 0; i < word.length(); i++) {
             char c = word.charAt(i);
             if (Character.isLetter(c)) {
@@ -327,14 +332,14 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     protected void headingV2(int[] panel, int pad, String number, String title, String right) {
         int x = panel[0] + pad;
         int rightX = panel[2] - pad + 1;
-        float baseline = 195.0F;
-        float nw = textOnBaseline(number, x, baseline, 11, C_ACCENT, 1.0F, true);
-        textOnBaseline(title, x + nw + 14, baseline, 26, C_TEXT, 0.0F, true);
-        drawRect(x, 205, x + 48, 208, C_ACCENT);
-        drawRect(x + 48, 207, rightX, 208, 0xFF2E2E2E);
+        float baseline = 193.0F;
+        float nw = textOnBaseline(number, x, baseline, 10, C_ACCENT, 1.0F, true);
+        textOnBaseline(title, x + nw + 10, baseline, 19, C_TEXT, 0.0F, true);
+        drawRect(x, 202, x + 36, 204, C_ACCENT);
+        drawRect(x + 36, 203, rightX, 204, 0xFF2E2E2E);
         if (right != null) {
-            float w = textWidth(right, 13, 0.5F, false);
-            textOnBaseline(right, rightX - w, baseline, 13, C_LABEL, 0.5F, false);
+            float w = textWidth(right, 12, 0.5F, false);
+            textOnBaseline(right, rightX - w, baseline, 12, C_LABEL, 0.5F, false);
         }
     }
 
@@ -428,35 +433,60 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     }
 
     /**
-     * Подсказки по клавишам макета v2: справа внизу ряд «клавиша в рамке, подпись»; строка берётся из перевода, части разделены « · »,
-     * клавиша и подпись « — ». Подписи с заглавных букв. Выключается настройкой ui.showKeyHints.
+     * Подсказки по клавишам макета v2: ряд «клавиша в рамке, подпись» прижат к правому краю 1618 на высоте {@code midY}; строка берётся из перевода,
+     * части разделены « · », клавиша и подпись « — ». Подпись с заглавной буквы только у первого слова. Если ряд не помещается между {@code minX} и
+     * правым краем, промежутки и шрифт слегка уменьшаются. Выключается настройкой ui.showKeyHints.
      */
-    protected void drawKeyHints(String langKey) {
+    protected void drawKeyHints(String langKey, int midY, int minX) {
         if (!ModConfig.ui.showKeyHints) {
             return;
         }
         String[] parts = I18n.format(langKey).trim().split("\\s*·\\s*");
-        float capPad = 7.0F;
-        float gap = 22.0F;
-        float total = 0.0F;
         String[][] items = new String[parts.length][];
         for (int i = 0; i < parts.length; i++) {
             String[] kv = parts[i].split("\\s+—\\s+", 2);
-            items[i] = kv.length == 2 ? new String[] {titleCase(kv[0]), titleCase(kv[1])} : new String[] {"", titleCase(parts[i])};
-            total += (items[i][0].isEmpty() ? 0.0F : Math.max(24.0F, textWidth(items[i][0], 10, 0.5F, true) + 2 * capPad) + 8.0F)
-                    + textWidth(items[i][1], 10.5F, 0.5F, false) + (i + 1 < parts.length ? gap : 0.0F);
+            items[i] = kv.length == 2 ? new String[] {kv[0].length() > 1 ? sentenceCase(kv[0]) : kv[0], sentenceCase(kv[1])} : new String[] {"", sentenceCase(parts[i])};
         }
-        float x = Math.max(20.0F, 1618.0F - total);
-        int midY = 1004;
+        float right = 1618.0F;
+        float avail = right - minX;
+        float scale = 1.0F;
+        float total;
+        do {
+            total = hintsWidth(items, scale);
+            if (total <= avail || scale <= 0.78F) {
+                break;
+            }
+            scale -= 0.04F;
+        } while (true);
+        float x = Math.max(minX, right - total);
+        float gap = 22.0F * scale;
         for (String[] item : items) {
             if (!item[0].isEmpty()) {
-                int capW = Math.round(Math.max(24.0F, textWidth(item[0], 10, 0.5F, true) + 2 * capPad));
+                int capW = Math.round(capWidth(item[0], scale));
                 box(Math.round(x), midY - 10, Math.round(x) + capW, midY + 10, 0xFF1E1E1E, 0xFF454545);
-                UiFont.bold().drawMiddle(item[0], x + capW / 2.0F, midY, 10 * ts(), C_TEXT, 0.5F);
-                x += capW + 8.0F;
+                UiFont.bold().drawMiddle(item[0], x + capW / 2.0F, midY, 10 * scale * ts(), C_TEXT, 0.5F);
+                x += capW + 8.0F * scale;
             }
-            x += textMiddleLeft(item[1], x, midY, 10.5F, 0xFF8A8A8A, 0.5F, false, 0.0F) + gap;
+            x += textMiddleLeft(item[1], x, midY, 10.5F * scale, 0xFF8A8A8A, 0.5F, false, 0.0F) + gap;
         }
+    }
+
+    /** Подсказки по клавишам внизу экрана (окна без своей раскладки, например верстак). */
+    protected void drawKeyHints(String langKey) {
+        drawKeyHints(langKey, 1004, 400);
+    }
+
+    private float capWidth(String key, float scale) {
+        return Math.max(24.0F, textWidth(key, 10 * scale, 0.5F, true) + 14.0F);
+    }
+
+    private float hintsWidth(String[][] items, float scale) {
+        float total = 0.0F;
+        for (int i = 0; i < items.length; i++) {
+            total += (items[i][0].isEmpty() ? 0.0F : capWidth(items[i][0], scale) + 8.0F * scale)
+                    + textWidth(items[i][1], 10.5F * scale, 0.5F, false) + (i + 1 < items.length ? 22.0F * scale : 0.0F);
+        }
+        return total;
     }
 
     /** Небольшая кнопка с подписью (как «Взять всё» в окне контейнера, но без значка клавиши). */
@@ -671,13 +701,13 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         // подпись, число и предел стоят на одной базовой линии (раньше большое число «съезжало» ниже подписи)
         float baseline = labelY + UiFont.regular().baselineOffset(13 * ts());
         textOnBaseline(up("ui.despitechernobyl.load"), x0, baseline, 13, C_LABEL, 0.8F, true);
-        String cap = " / " + String.format(Locale.ROOT, "%.1f", capacity) + " " + up("ui.despitechernobyl.kg");
-        float capW = textWidth(cap, 14, 0.0F, false);
-        textOnBaseline(cap, x1 - capW, baseline, 14, C_LABEL, 0.0F, false);
+        String cap = " / " + String.format(Locale.ROOT, "%.1f", capacity) + " " + I18n.format("ui.despitechernobyl.kg");
+        float capW = textWidth(cap, 13, 0.0F, false);
+        textOnBaseline(cap, x1 - capW, baseline, 13, C_LABEL, 0.0F, false);
         String value = String.format(Locale.ROOT, "%.1f", weight);
         int valueColor = state.getLevel() == Encumbrance.Level.NORMAL ? C_TEXT : C_RED;
-        float valueW = textWidth(value, 25, 0.0F, true);
-        textOnBaseline(value, x1 - capW - valueW - 4, baseline, 25, valueColor, 0.0F, true);
+        float valueW = textWidth(value, 19, 0.0F, true);
+        textOnBaseline(value, x1 - capW - valueW - 4, baseline, 19, valueColor, 0.0F, true);
 
         // шкала из делений по 4 кг (макет v2): заполненные белые, за вместимостью красные; пустые в зоне перегруза в красную штриховку
         int barY = 800;
