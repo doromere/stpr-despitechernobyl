@@ -62,6 +62,10 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     protected static final int C_TEXT = 0xFFE4E4E4;
     protected static final int C_DIM = 0xFF555555;
     protected static final int C_RED = 0xFFB04A44;
+    /** Акцент макета v2 (в макете автора он жёлтый, по просьбе автора все жёлтые элементы белые). */
+    protected static final int C_ACCENT = 0xFFFFFFFF;
+    /** Тёмный текст на акценте (цифры в значках). */
+    protected static final int C_ON_ACCENT = 0xFF111111;
     protected static final int C_GOOD = 0x6600FF00;
     protected static final int C_BAD = 0x66FF0000;
 
@@ -181,8 +185,52 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         return w;
     }
 
+    /** Подпись из перевода в стиле макета v2: каждое слово с заглавной буквы, остальные строчные (см. {@link #titleCase}). */
     protected String up(String key) {
-        return I18n.format(key).toUpperCase(Locale.ROOT);
+        return titleCase(I18n.format(key));
+    }
+
+    /** Аббревиатуры, которые остаются заглавными (ПНВ, названия клавиш мыши). */
+    private static final java.util.Set<String> KEEP_UPPER = new java.util.HashSet<>(java.util.Arrays.asList("ПНВ", "ЛКМ", "ПКМ", "СКМ"));
+
+    /**
+     * Каждое слово с заглавной буквы, остальные буквы строчные («СНАРЯЖЕНИЕ» -> «Снаряжение», «основное оружие» -> «Основное Оружие»).
+     * Не трогает аббревиатуры из {@link #KEEP_UPPER}, слова с цифрами и знаком «+» (Ctrl+Q, 5.45×39) и однобуквенные клавиши.
+     */
+    protected static String titleCase(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        StringBuilder word = new StringBuilder();
+        for (int i = 0; i <= text.length(); i++) {
+            char c = i < text.length() ? text.charAt(i) : ' ';
+            if (i < text.length() && !Character.isWhitespace(c)) {
+                word.append(c);
+                continue;
+            }
+            out.append(titleWord(word.toString()));
+            word.setLength(0);
+            if (i < text.length()) {
+                out.append(c);
+            }
+        }
+        return out.toString();
+    }
+
+    private static String titleWord(String word) {
+        if (word.isEmpty() || KEEP_UPPER.contains(word.toUpperCase(Locale.ROOT)) || word.matches(".*[0-9+×].*")) {
+            return word;
+        }
+        StringBuilder sb = new StringBuilder(word.length());
+        boolean first = true;
+        for (int i = 0; i < word.length(); i++) {
+            char c = word.charAt(i);
+            if (Character.isLetter(c)) {
+                sb.append(first ? Character.toUpperCase(c) : Character.toLowerCase(c));
+                first = false;
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     protected void heading(int[] panel, String title, String right) {
@@ -199,6 +247,101 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         drawRect(x0, y1 - 1, x1, y1, color);
         drawRect(x0, y0, x0 + 1, y1, color);
         drawRect(x1 - 1, y0, x1, y1, color);
+    }
+
+    // --- примитивы для макета v2 (скошенные углы, диагональные линии, выбранная клетка)
+
+    private void polygon(int color, float... xy) {
+        float a = (color >>> 24 & 255) / 255.0F;
+        float r = (color >> 16 & 255) / 255.0F;
+        float g = (color >> 8 & 255) / 255.0F;
+        float b = (color & 255) / 255.0F;
+        GlStateManager.disableTexture2D();
+        GlStateManager.disableCull(); // порядок обхода вершин у многоугольников произвольный
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_TRIANGLES, DefaultVertexFormats.POSITION_COLOR);
+        int n = xy.length / 2;
+        for (int i = 1; i + 1 < n; i++) { // веер треугольников от первой вершины
+            buf.pos(xy[0], xy[1], 0.0).color(r, g, b, a).endVertex();
+            buf.pos(xy[2 * i], xy[2 * i + 1], 0.0).color(r, g, b, a).endVertex();
+            buf.pos(xy[2 * i + 2], xy[2 * i + 3], 0.0).color(r, g, b, a).endVertex();
+        }
+        tess.draw();
+        GlStateManager.enableCull();
+        GlStateManager.enableTexture2D();
+        GlStateManager.disableBlend();
+    }
+
+    /** Треугольник заливкой (например, метка в углу выбранной клетки). */
+    protected void fillTriangle(float x0, float y0, float x1, float y1, float x2, float y2, int color) {
+        polygon(color, x0, y0, x1, y1, x2, y2);
+    }
+
+    /** Прямая линия заданной толщины (диагонали скошенных углов). */
+    protected void line(float x0, float y0, float x1, float y1, float thickness, int color) {
+        float dx = x1 - x0;
+        float dy = y1 - y0;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        float nx = -dy / len * thickness / 2.0F;
+        float ny = dx / len * thickness / 2.0F;
+        polygon(color, x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
+    }
+
+    /**
+     * Прямоугольник со срезанным правым углом (верхним или нижним): заливка, рамка 1 пиксель, на срезе линия цвета {@code cutColor} толщиной {@code cutThick}.
+     * Панели в макете v2 срезаны сверху справа (белая линия), карточки слотов снизу справа (серая).
+     */
+    protected void chamferBox(int x0, int y0, int x1, int y1, int cut, boolean top, int fill, int edge, int cutColor, float cutThick) {
+        chamferShape(x0, y0, x1, y1, cut, top, edge);
+        chamferShape(x0 + 1, y0 + 1, x1 - 1, y1 - 1, cut - 2, top, fill);
+        if (top) {
+            line(x1 - cut, y0, x1, y0 + cut, cutThick, cutColor);
+        } else {
+            line(x1 - cut, y1, x1, y1 - cut, cutThick, cutColor);
+        }
+    }
+
+    private void chamferShape(int x0, int y0, int x1, int y1, int cut, boolean top, int color) {
+        if (top) {
+            polygon(color, x0, y0, x1 - cut, y0, x1, y0 + cut, x1, y1, x0, y1);
+        } else {
+            polygon(color, x0, y0, x1, y0, x1, y1 - cut, x1 - cut, y1, x0, y1);
+        }
+    }
+
+    /** Рамка выбранной клетки или предмета: белая в два пикселя и белый уголок слева сверху (в макете v2 это жёлтая метка). */
+    protected void selectBox(int x0, int y0, int x1, int y1) {
+        outline(x0, y0, x1, y1, C_ACCENT);
+        outline(x0 + 1, y0 + 1, x1 - 1, y1 - 1, C_ACCENT);
+        fillTriangle(x0, y0, x0 + 10, y0, x0, y0 + 10, C_ACCENT);
+    }
+
+    /**
+     * Заголовок панели макета v2: маленький номер («01»), крупный заголовок, короткая белая черта под ними и тонкая линия до края панели;
+     * справа мелкая подпись (счётчик, защита). Базовая линия у номера, заголовка и подписи общая.
+     */
+    protected void headingV2(int[] panel, int pad, String number, String title, String right) {
+        int x = panel[0] + pad;
+        int rightX = panel[2] - pad + 1;
+        float baseline = 195.0F;
+        float nw = textOnBaseline(number, x, baseline, 11, C_ACCENT, 1.0F, true);
+        textOnBaseline(title, x + nw + 14, baseline, 26, C_TEXT, 0.0F, true);
+        drawRect(x, 205, x + 48, 208, C_ACCENT);
+        drawRect(x + 48, 207, rightX, 208, 0xFF2E2E2E);
+        if (right != null) {
+            float w = textWidth(right, 13, 0.5F, false);
+            textOnBaseline(right, rightX - w, baseline, 13, C_LABEL, 0.5F, false);
+        }
+    }
+
+    /** Значок-плашка с цифрой на акцентном фоне (номер слота оружия, уровень модуля): белый квадрат, тёмная цифра. */
+    protected void accentBadge(int x0, int y0, int x1, int y1, String text) {
+        drawRect(x0, y0, x1, y1, C_ACCENT);
+        UiFont.bold().drawMiddle(text, (x0 + x1) / 2.0F, (y0 + y1) / 2.0F, 12 * ts(), C_ON_ACCENT, 0.0F);
     }
 
 
@@ -284,19 +427,43 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         return (float) (1.0 / Math.max(0.2, cs * sf));
     }
 
-    /** Строка подсказок по клавишам по центру внизу холста (серым, мелко); выключается настройкой ui.showKeyHints. */
+    /**
+     * Подсказки по клавишам макета v2: справа внизу ряд «клавиша в рамке, подпись»; строка берётся из перевода, части разделены « · »,
+     * клавиша и подпись « — ». Подписи с заглавных букв. Выключается настройкой ui.showKeyHints.
+     */
     protected void drawKeyHints(String langKey) {
         if (!ModConfig.ui.showKeyHints) {
             return;
         }
-        textCentered(up(langKey), (float) (CANVAS_W / 2.0), 1012, 11, 0xFF707070, 2.0F, false, (float) (CANVAS_W - 200));
+        String[] parts = I18n.format(langKey).trim().split("\\s*·\\s*");
+        float capPad = 7.0F;
+        float gap = 22.0F;
+        float total = 0.0F;
+        String[][] items = new String[parts.length][];
+        for (int i = 0; i < parts.length; i++) {
+            String[] kv = parts[i].split("\\s+—\\s+", 2);
+            items[i] = kv.length == 2 ? new String[] {titleCase(kv[0]), titleCase(kv[1])} : new String[] {"", titleCase(parts[i])};
+            total += (items[i][0].isEmpty() ? 0.0F : Math.max(24.0F, textWidth(items[i][0], 10, 0.5F, true) + 2 * capPad) + 8.0F)
+                    + textWidth(items[i][1], 10.5F, 0.5F, false) + (i + 1 < parts.length ? gap : 0.0F);
+        }
+        float x = Math.max(20.0F, 1618.0F - total);
+        int midY = 1004;
+        for (String[] item : items) {
+            if (!item[0].isEmpty()) {
+                int capW = Math.round(Math.max(24.0F, textWidth(item[0], 10, 0.5F, true) + 2 * capPad));
+                box(Math.round(x), midY - 10, Math.round(x) + capW, midY + 10, 0xFF1E1E1E, 0xFF454545);
+                UiFont.bold().drawMiddle(item[0], x + capW / 2.0F, midY, 10 * ts(), C_TEXT, 0.5F);
+                x += capW + 8.0F;
+            }
+            x += textMiddleLeft(item[1], x, midY, 10.5F, 0xFF8A8A8A, 0.5F, false, 0.0F) + gap;
+        }
     }
 
     /** Небольшая кнопка с подписью (как «Взять всё» в окне контейнера, но без значка клавиши). */
     protected void drawSmallButton(int[] r, String label, boolean hover) {
         box(r[0], r[1], r[2], r[3], hover ? 0xFF262626 : 0xFF1E1E1E, hover ? 0xFF8A8A8A : 0xFF4A4A4A);
-        float labelWidth = Math.min(r[2] - r[0] - 24, textWidth(label, 10.5F, 2.5F, false));
-        textMiddleLeft(label, r[0] + (r[2] - r[0] - labelWidth) / 2.0F, (r[1] + r[3]) / 2, 10.5F, hover ? C_TEXT : 0xFFB8B8B8, 2.5F, false, r[2] - r[0] - 24);
+        float labelWidth = Math.min(r[2] - r[0] - 24, textWidth(label, 11.5F, 0.8F, true));
+        textMiddleLeft(label, r[0] + (r[2] - r[0] - labelWidth) / 2.0F, (r[1] + r[3]) / 2, 11.5F, hover ? C_TEXT : 0xFFB8B8B8, 0.8F, true, r[2] - r[0] - 24);
     }
 
     protected void drawItemCell(ItemSpec spec, int x, int y, int w, int h) {
@@ -503,26 +670,40 @@ public abstract class GuiCanvasScreen extends GuiScreen {
 
         // подпись, число и предел стоят на одной базовой линии (раньше большое число «съезжало» ниже подписи)
         float baseline = labelY + UiFont.regular().baselineOffset(13 * ts());
-        textOnBaseline(up("ui.despitechernobyl.load"), x0, baseline, 13, C_LABEL, 2.0F, false);
+        textOnBaseline(up("ui.despitechernobyl.load"), x0, baseline, 13, C_LABEL, 0.8F, true);
         String cap = " / " + String.format(Locale.ROOT, "%.1f", capacity) + " " + up("ui.despitechernobyl.kg");
         float capW = textWidth(cap, 14, 0.0F, false);
         textOnBaseline(cap, x1 - capW, baseline, 14, C_LABEL, 0.0F, false);
         String value = String.format(Locale.ROOT, "%.1f", weight);
         int valueColor = state.getLevel() == Encumbrance.Level.NORMAL ? C_TEXT : C_RED;
-        float valueW = textWidth(value, 19, 0.0F, true);
-        textOnBaseline(value, x1 - capW - valueW - 4, baseline, 19, valueColor, 0.0F, true);
+        float valueW = textWidth(value, 25, 0.0F, true);
+        textOnBaseline(value, x1 - capW - valueW - 4, baseline, 25, valueColor, 0.0F, true);
 
-        int barY = 803;
-        drawRect(x0, barY, x1, barY + 3, 0xFF2A2A2A);
+        // шкала из делений по 4 кг (макет v2): заполненные белые, за вместимостью красные; пустые в зоне перегруза в красную штриховку
+        int barY = 800;
+        int barH = 11;
+        int gap = 3;
+        double segKg = 4.0;
+        int segs = (int) Math.round(scaleMax / segKg);
+        float segW = (x1 - x0) / (float) segs;
         int capX = x0 + (int) Math.round(capacity * perKg);
-        drawRect(capX, barY, x1, barY + 3, 0xFF5A2A28); // красная зона перегруза
-        int fill = x0 + (int) Math.round(Math.min(weight, scaleMax) * perKg);
-        drawRect(x0, barY, Math.min(fill, capX), barY + 3, C_TEXT);
-        if (fill > capX) {
-            drawRect(capX, barY, fill, barY + 3, C_RED);
+        for (int i = 0; i < segs; i++) {
+            int a = x0 + Math.round(i * segW);
+            int b = x0 + Math.round((i + 1) * segW) - gap;
+            double start = i * segKg;
+            boolean over = start >= capacity - 0.001;
+            drawRect(a, barY, b, barY + barH, over ? 0xFF241817 : 0xFF222222);
+            if (over) {
+                for (int k = 0; k + barH <= b - a; k += 6) {
+                    line(a + k, barY + barH, a + k + barH, barY, 1.5F, 0xFF6A2E2B);
+                }
+            }
+            double frac = Math.max(0.0, Math.min(1.0, (weight - start) / segKg));
+            if (frac > 0.0) {
+                drawRect(a, barY, a + (int) Math.round((b - a) * frac), barY + barH, over ? C_RED : C_ACCENT);
+            }
         }
-        drawRect(fill - 1, barY - 7, fill + 1, barY + 10, C_TEXT);
-        drawRect(capX, barY - 4, capX + 1, barY + 7, C_RED);
+        drawRect(capX - 1, barY - 4, capX + 1, barY + barH + 1, C_RED);
         for (double kg = 0; kg <= scaleMax + 0.001; kg += 10.0) {
             String label = String.valueOf((int) kg);
             int lx = x0 + (int) Math.round(kg * perKg);

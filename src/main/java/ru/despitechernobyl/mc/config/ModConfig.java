@@ -31,8 +31,8 @@ public class ModConfig {
 
     public static class Sky {
 
-        @Config.Comment("Включить своё небо. Выключите, если мешает, у вас моды неба или падает скорость кадров.")
-        public boolean enabled = true;
+        @Config.Comment("Включить своё небо (скайбокс). По умолчанию выключено: автор пока разбирается со скайбоксами. Включить: true здесь или команда /dcsky on.")
+        public boolean active = false;
 
         @Config.Comment("Какое небо: cloudy_3 (тёмная гроза), cloudy_4, cloudy_5 (светлее). Файлы граней: textures/sky/<имя>_<px|nx|py|ny|pz|nz>.png, см. tools/prepare_skybox.py.")
         public String name = "cloudy_5";

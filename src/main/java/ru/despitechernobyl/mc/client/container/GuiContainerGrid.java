@@ -395,18 +395,16 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         GlStateManager.popMatrix();
     }
 
-    private void panelHeading(int[] panel, String title, String right) {
-        drawRect(panel[0] + 45, 183, panel[0] + 50, 188, C_TEXT);
-        text(title, panel[0] + 61, 175, 17, C_TEXT, 3.0F, true, 0.0F);
-        textRight(right, panel[2] - 44, 177, 14, C_LABEL, 1.0F, false);
+    private void panelHeading(int[] panel, String number, String title, String right) {
+        headingV2(panel, 45, number, title, right);
     }
 
     private void drawChestPanel() {
         int[] p = PANEL_CHEST;
         InventoryGrid grid = chest();
         int total = grid.getWidth() * grid.getHeight();
-        box(p[0], p[1], p[2], p[3], C_PANEL, C_PANEL_EDGE);
-        panelHeading(p, I18n.format(ClientContainerState.getNameKey()).toUpperCase(Locale.ROOT), (total - grid.freeCells()) + " / " + total);
+        chamferBox(p[0], p[1], p[2], p[3], 22, true, C_PANEL, C_PANEL_EDGE, C_ACCENT, 2.0F);
+        panelHeading(p, "01", titleCase(I18n.format(ClientContainerState.getNameKey())), (total - grid.freeCells()) + " / " + total);
         drawGrid(grid, CHEST_X, scrollChest, chestVisibleRows(), HIT_CHEST, heldFromChest);
         drawScrollbar(grid, scrollChest, 904, chestVisibleRows());
 
@@ -426,7 +424,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         box(BUTTON[0], BUTTON[1], BUTTON[2], BUTTON[3], hover ? 0xFF262626 : 0xFF1E1E1E, hover ? 0xFF8A8A8A : 0xFF4A4A4A);
         // надпись слева по центру кнопки, справа маленькая «клавиша» R (как на макете: тонкая рамка, серая буква)
         int midY = (BUTTON[1] + BUTTON[3]) / 2;
-        textMiddleLeft(up("ui.despitechernobyl.container.take_all"), BUTTON[0] + 19, midY, 10.5F, hover ? C_TEXT : 0xFFB8B8B8, 3.0F, false, BUTTON[2] - 19 - 18 - 10 - (BUTTON[0] + 19));
+        textMiddleLeft(up("ui.despitechernobyl.container.take_all"), BUTTON[0] + 19, midY, 10.5F, hover ? C_TEXT : 0xFFB8B8B8, 1.0F, true, BUTTON[2] - 19 - 18 - 10 - (BUTTON[0] + 19));
         int badge = 18;
         int bx = BUTTON[2] - 19 - badge;
         box(bx, midY - badge / 2, bx + badge, midY + badge / 2, 0xFF1E1E1E, 0xFF4A4A4A);
@@ -437,8 +435,8 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         int[] p = PANEL_PACK;
         InventoryGrid grid = pack();
         int total = grid.getWidth() * grid.getHeight();
-        box(p[0], p[1], p[2], p[3], C_PANEL, C_PANEL_EDGE);
-        panelHeading(p, up("ui.despitechernobyl.pack"), (total - grid.freeCells()) + " / " + total);
+        chamferBox(p[0], p[1], p[2], p[3], 22, true, C_PANEL, C_PANEL_EDGE, C_ACCENT, 2.0F);
+        panelHeading(p, "02", up("ui.despitechernobyl.pack"), (total - grid.freeCells()) + " / " + total);
         drawGrid(grid, PACK_X, scrollPack, VISIBLE_ROWS, HIT_PACK, !heldFromChest);
         drawScrollbar(grid, scrollPack, 1593, VISIBLE_ROWS);
         drawLoadMeter(ClientInventoryState.get(), 1005, 1575, 782, 821);
@@ -471,7 +469,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             drawItemState(item.getSpec(), item.getState(), x, y, w);
             boolean hovered = hitType == hitSide && !holding && grid.itemAt(hitX, hitY) == item;
             if (hovered) {
-                outline(x, y, x + w, y + h, C_TEXT);
+                selectBox(x, y, x + w, y + h);
             }
         }
         endScissor();
