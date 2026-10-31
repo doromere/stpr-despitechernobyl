@@ -21,9 +21,37 @@ public class ModConfig {
     @Config.Comment("Анимация доставания ПДА (клавиша P). Положение сцены перед камерой подгоняется командой /dcpda.")
     public static final Pda pda = new Pda();
 
+    @Config.Name("sky")
+    @Config.Comment("Своё небо (скайбокс из шести граней) вместо ванильного. Только в обычном мире (измерение 0). Подбирать на глаз можно командой /dcsky.")
+    public static final Sky sky = new Sky();
+
     @Config.Name("ui")
     @Config.Comment("Внешний вид экранов мода (инвентарь и другие).")
     public static final Ui ui = new Ui();
+
+    public static class Sky {
+
+        @Config.Comment("Включить своё небо. Выключите, если мешает, у вас моды неба или падает скорость кадров.")
+        public boolean enabled = true;
+
+        @Config.Comment("Какое небо: cloudy_3 (тёмная гроза), cloudy_4, cloudy_5 (светлее). Файлы граней: textures/sky/<имя>_<px|nx|py|ny|pz|nz>.png, см. tools/prepare_skybox.py.")
+        public String name = "cloudy_5";
+
+        @Config.Comment("Яркость неба днём (1 как в файле, меньше темнее).")
+        @Config.RangeDouble(min = 0.0, max = 2.0)
+        public double brightness = 1.0;
+
+        @Config.Comment("Яркость неба ночью (0 чёрное, 1 как днём).")
+        @Config.RangeDouble(min = 0.0, max = 1.0)
+        public double nightBrightness = 0.12;
+
+        @Config.Comment("Скорость вращения облаков (1: оборот за 40 минут игрового времени, 0 стоят на месте).")
+        @Config.RangeDouble(min = 0.0, max = 20.0)
+        public double rotationSpeed = 1.0;
+
+        @Config.Comment("Красить дальний туман в цвет горизонта неба (иначе туман ванильный и на фоне неба виден шов).")
+        public boolean fogFromSky = true;
+    }
 
     public static class Ui {
 

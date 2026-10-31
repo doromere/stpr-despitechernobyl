@@ -10,6 +10,7 @@ import net.minecraftforge.client.ClientCommandHandler;
 import ru.despitechernobyl.mc.client.camera.CameraHandler;
 import ru.despitechernobyl.mc.client.inventory.InventoryScreenHandler;
 import ru.despitechernobyl.mc.client.pda.CommandPda;
+import ru.despitechernobyl.mc.client.sky.CommandSky;
 import ru.despitechernobyl.mc.client.pda.PdaHandler;
 import ru.despitechernobyl.mc.client.weapontest.CommandWeaponTest;
 
@@ -60,6 +61,7 @@ public class ClientProxy extends CommonProxy {
         InventoryScreenHandler.init();
         ru.despitechernobyl.mc.client.quickuse.QuickUseKey.init();
         ClientCommandHandler.instance.registerCommand(new CommandPda());
+        ClientCommandHandler.instance.registerCommand(new CommandSky());
         ClientCommandHandler.instance.registerCommand(new CommandWeaponTest()); // временный тест оружия
     }
 }
