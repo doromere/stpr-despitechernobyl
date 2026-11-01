@@ -54,7 +54,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private static final int STEP = 64;
     private static final int CELL = 58;
     private static final int VISIBLE_ROWS = 8;
-    private static final int[] BUTTON = {733, 766, 886, 810};
+    private static final int[] BUTTON = {707, 763, 885, 811};
 
     private static final int HIT_NONE = 0;
     private static final int HIT_PANEL = 1;
@@ -399,36 +399,41 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         headingV2(panel, 45, number, title, right);
     }
 
+    private void panelHeading(int[] panel, String number, String title, String rightLabel, String rightValue) {
+        headingV2(panel, 45, number, title, rightLabel, rightValue);
+    }
+
     private void drawChestPanel() {
         int[] p = PANEL_CHEST;
         InventoryGrid grid = chest();
         int total = grid.getWidth() * grid.getHeight();
         chamferBox(p[0], p[1], p[2], p[3], 22, true, C_PANEL, C_PANEL_EDGE, C_ACCENT, 2.0F);
-        panelHeading(p, "01", I18n.format(ClientContainerState.getNameKey()), (total - grid.freeCells()) + " / " + total);
+        panelHeading(p, "01", I18n.format(ClientContainerState.getNameKey()), up("ui.despitechernobyl.container.items"), String.valueOf(grid.items().size()));
         drawGrid(grid, CHEST_X, scrollChest, chestVisibleRows(), HIT_CHEST, heldFromChest);
         drawScrollbar(grid, scrollChest, 904, chestVisibleRows());
 
-        // вес содержимого
-        // подпись, число и единица стоят на одной линии с центром кнопки справа (y = 788), размеры как на макете
+        // вес содержимого: подпись, число и единица на одной линии с центром кнопки справа (макет v2)
+        int midY = (BUTTON[1] + BUTTON[3]) / 2;
         float x = CHEST_X;
-        x += textMiddleLeft(up("ui.despitechernobyl.container.weight"), x, 788, 10, C_LABEL, 2.0F, false, 0.0F) + 10;
+        x += textMiddleLeft(up("ui.despitechernobyl.container.weight"), x, midY, 11.5F, C_LABEL, 0.8F, true, 0.0F) + 12;
         String value = String.format(Locale.ROOT, "%.1f", grid.totalWeight());
-        x += textMiddleLeft(value, x, 788, 14, C_TEXT, 0.0F, false, 0.0F) + 8;
-        textMiddleLeft(up("ui.despitechernobyl.kg"), x, 788, 10, C_LABEL, 2.0F, false, 0.0F);
+        x += textMiddleLeft(value, x, midY, 21, C_TEXT, 0.0F, true, 0.0F) + 8;
+        textMiddleLeft(I18n.format("ui.despitechernobyl.kg"), x, midY, 11.5F, C_LABEL, 0.0F, false, 0.0F);
 
         drawButton();
     }
 
+    /** Кнопка «Взять всё»: белая плашка со срезанным правым нижним углом, тёмная подпись и тёмная клавиша R справа (макет v2). */
     private void drawButton() {
         boolean hover = hitType == HIT_BUTTON;
-        box(BUTTON[0], BUTTON[1], BUTTON[2], BUTTON[3], hover ? 0xFF262626 : 0xFF1E1E1E, hover ? 0xFF8A8A8A : 0xFF4A4A4A);
-        // надпись слева по центру кнопки, справа маленькая «клавиша» R (как на макете: тонкая рамка, серая буква)
+        int fill = hover ? 0xFFE2E2E2 : C_ACCENT;
+        chamferBox(BUTTON[0], BUTTON[1], BUTTON[2], BUTTON[3], 12, false, fill, fill, fill, 1.0F);
         int midY = (BUTTON[1] + BUTTON[3]) / 2;
-        textMiddleLeft(up("ui.despitechernobyl.container.take_all"), BUTTON[0] + 19, midY, 10.5F, hover ? C_TEXT : 0xFFB8B8B8, 1.0F, true, BUTTON[2] - 19 - 18 - 10 - (BUTTON[0] + 19));
-        int badge = 18;
-        int bx = BUTTON[2] - 19 - badge;
-        box(bx, midY - badge / 2, bx + badge, midY + badge / 2, 0xFF1E1E1E, 0xFF4A4A4A);
-        UiFont.regular().drawMiddle("R", bx + badge / 2.0F, midY, 10 * ts(), 0xFF8A8A8A, 0.0F);
+        int badge = 20;
+        int bx = BUTTON[2] - 22 - badge;
+        textMiddleLeft(up("ui.despitechernobyl.container.take_all"), BUTTON[0] + 22, midY, 14.5F, C_ON_ACCENT, 0.8F, true, bx - 12 - (BUTTON[0] + 22));
+        drawRect(bx, midY - badge / 2, bx + badge, midY + badge / 2, C_ON_ACCENT);
+        UiFont.bold().drawMiddle("R", bx + badge / 2.0F, midY, 11 * ts(), C_ACCENT, 0.0F);
     }
 
     private void drawPackPanel() {
@@ -439,7 +444,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         panelHeading(p, "02", up("ui.despitechernobyl.pack"), (total - grid.freeCells()) + " / " + total);
         drawGrid(grid, PACK_X, scrollPack, VISIBLE_ROWS, HIT_PACK, !heldFromChest);
         drawScrollbar(grid, scrollPack, 1593, VISIBLE_ROWS);
-        drawLoadMeter(ClientInventoryState.get(), 1005, 1575, 782, 821);
+        drawLoadMeter(ClientInventoryState.get(), 1005, 1575, 782, 828);
     }
 
     /** Сетка: клетки, предметы, подсветка предмета под курсором. {@code dimHeld}: предмет в руке из этой сетки рисуется бледным. */
@@ -488,11 +493,10 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     }
 
     /** Две маленькие стрелки между окнами (как на макете): предметы ходят в обе стороны. */
+    /** Стрелки между панелями (макет v2): вправо белая, влево серая. */
     private void drawArrows() {
-        for (int i = 0; i < 4; i++) {
-            drawRect(941 + i, 472 + i, 942 + i, 481 - i, 0xFF6A6A6A); // вправо
-            drawRect(950 - i, 493 + i, 951 - i, 502 - i, 0xFF6A6A6A); // влево
-        }
+        fillTriangle(940, 466, 940, 476, 949, 471, C_ACCENT);
+        fillTriangle(949, 488, 949, 498, 940, 493, 0xFF6A6A6A);
     }
 
     // --- подсветка места и предмет в руке

@@ -343,6 +343,17 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         }
     }
 
+    /** Заголовок как {@link #headingV2}, но справа мелкая подпись и крупнее значение («Предметов  7»). */
+    protected void headingV2(int[] panel, int pad, String number, String title, String rightLabel, String rightValue) {
+        headingV2(panel, pad, number, title, null);
+        float baseline = 193.0F;
+        int rightX = panel[2] - pad + 1;
+        float vw = textWidth(rightValue, 16, 0.0F, true);
+        textOnBaseline(rightValue, rightX - vw, baseline, 16, C_TEXT, 0.0F, true);
+        float lw = textWidth(rightLabel, 11, 0.5F, false);
+        textOnBaseline(rightLabel, rightX - vw - 8 - lw, baseline, 11, C_LABEL, 0.5F, false);
+    }
+
     /** Значок-плашка с цифрой на акцентном фоне (номер слота оружия, уровень модуля): белый квадрат, тёмная цифра. */
     protected void accentBadge(int x0, int y0, int x1, int y1, String text) {
         drawRect(x0, y0, x1, y1, C_ACCENT);
@@ -710,7 +721,7 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         textOnBaseline(value, x1 - capW - valueW - 4, baseline, 19, valueColor, 0.0F, true);
 
         // шкала из делений по 4 кг (макет v2): заполненные белые, за вместимостью красные; пустые в зоне перегруза в красную штриховку
-        int barY = 800;
+        int barY = Math.round(baseline) + 16; // шкала на 16 пикселей ниже строки с числом, где бы эта строка ни стояла
         int barH = 11;
         int gap = 3;
         double segKg = 4.0;

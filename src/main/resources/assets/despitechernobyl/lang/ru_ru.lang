@@ -124,6 +124,7 @@ ui.despitechernobyl.hint.inventory=R — повернуть  ·  ПКМ — по
 ui.despitechernobyl.hint.container=R — забрать всё  ·  F или Shift+ЛКМ — быстро переложить  ·  ПКМ — половина стопки  ·  R с предметом в руке — повернуть
 ui.despitechernobyl.feed.no_space=Нет места
 ui.despitechernobyl.sort=Сортировка
+ui.despitechernobyl.container.items=Предметов
 ui.despitechernobyl.container.take_all=Взять всё
 gui.despitechernobyl.inventory.tip.toxic_cure=Выводит отравление: %s
 death.attack.toxic=%1$s умер от отравления
