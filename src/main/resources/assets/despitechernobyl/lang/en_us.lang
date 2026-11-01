@@ -124,6 +124,7 @@ ui.despitechernobyl.hint.inventory=R - rotate  ·  RMB - half a stack  ·  Q - d
 ui.despitechernobyl.hint.container=R - take all  ·  F or Shift+LMB - quick move  ·  RMB - half a stack  ·  R holding an item - rotate
 ui.despitechernobyl.feed.no_space=No space
 ui.despitechernobyl.sort=Sort
+ui.despitechernobyl.container.items=Items
 ui.despitechernobyl.container.take_all=Take all
 
 gui.despitechernobyl.inventory.tip.toxic_cure=Removes poisoning: %s
