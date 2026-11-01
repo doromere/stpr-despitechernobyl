@@ -197,11 +197,11 @@ public final class StatusHud {
         // здоровье и выносливость: значок, 21 деление, число справа (макет v2)
         drawIcon(CROSS, 32, 34, 24, 24, C_HEALTH);
         drawBar(34, 24, HEALTH_BAR.getValue(), HEALTH_BAR.getTrail(), 1.0, C_HEALTH, C_HEALTH_TRAIL);
-        number(bold, String.valueOf(health), 66);
+        number(bold, String.valueOf(health), 58);
         int staminaColor = tired ? C_STAMINA_TIRED : C_STAMINA;
         drawIcon(BOLT, 34, 90, 18, 22, staminaColor);
         drawBar(92, 20, STAMINA_BAR.getValue(), STAMINA_BAR.getValue(), lockedFrom, staminaColor, staminaColor);
-        number(bold, String.valueOf(stamina), 120);
+        number(bold, String.valueOf(stamina), 114);
 
         Gui.drawRect(32, 143, 646, 145, 0xFF323232);
 
@@ -232,7 +232,7 @@ public final class StatusHud {
 
     /** Число справа от шкалы (прижато к правому краю 646), базовая линия на {@code baseline}. */
     private static void number(UiFont font, String text, float baseline) {
-        float size = 44;
+        float size = 32;
         text(font, text, 646 - font.width(text, size, 0.0F), baseline, size, C_TEXT, 0.0F);
     }
 

@@ -66,7 +66,7 @@ public final class PsiHud {
 
     /** Верх окна на холсте: под окнами радиации и химии, если они сейчас на экране (иначе выше). */
     private static double top() {
-        double scale = ModConfig.ui.radiationHudScale;
+        double scale = ZoneHudV2.scale();
         double rad = Math.max(RadiationHud.getPanelProgress() * (PANEL_H * scale + 16), RadiationHud.getSquareProgress() * (SQUARE_SIZE * scale + 16));
         double tox = Math.max(ToxicHud.getPanelProgress() * (PANEL_H * scale + 16), ToxicHud.getSquareProgress() * (SQUARE_SIZE * scale + 16));
         return TOP + rad + tox;
@@ -134,7 +134,7 @@ public final class PsiHud {
         double cs = Math.min(mc.displayWidth / CANVAS_W, mc.displayHeight / CANVAS_H) / sf;
         double offX = (sr.getScaledWidth_double() - CANVAS_W * cs) / 2.0;
         double offY = (sr.getScaledHeight_double() - CANVAS_H * cs) / 2.0;
-        double scale = ModConfig.ui.radiationHudScale;
+        double scale = ZoneHudV2.scale();
         double panelW = PANEL_W * scale;
         double shownX = CANVAS_W - panelW - MARGIN;
         double x = CANVAS_W + 10 - (CANVAS_W + 10 - shownX) * slide;
@@ -209,7 +209,7 @@ public final class PsiHud {
         double cs = Math.min(mc.displayWidth / CANVAS_W, mc.displayHeight / CANVAS_H) / sf;
         double offX = (sr.getScaledWidth_double() - CANVAS_W * cs) / 2.0;
         double offY = (sr.getScaledHeight_double() - CANVAS_H * cs) / 2.0;
-        double scale = ModConfig.ui.radiationHudScale;
+        double scale = ZoneHudV2.scale();
         double shownX = CANVAS_W - SQUARE_SIZE * scale - MARGIN;
         double x = CANVAS_W + 10 - (CANVAS_W + 10 - shownX) * slide;
         double fade = Math.min(1.0, slide * 1.6);
