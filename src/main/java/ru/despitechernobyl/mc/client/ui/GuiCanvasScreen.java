@@ -190,52 +190,9 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         return sentenceCase(I18n.format(key));
     }
 
-    /** Аббревиатуры, которые остаются заглавными (ПНВ, названия кнопок мыши). */
-    private static final java.util.Set<String> KEEP_UPPER = new java.util.HashSet<>(java.util.Arrays.asList("ПНВ", "ЛКМ", "ПКМ", "СКМ"));
-
-    /**
-     * Надпись как предложение: первая буква заглавная, остальные строчные («СНАРЯЖЕНИЕ» -> «Снаряжение», «ОСНОВНОЕ ОРУЖИЕ» -> «Основное оружие»).
-     * Не трогает аббревиатуры из {@link #KEEP_UPPER}, слова с цифрами и знаком «+» (Ctrl+Q, 5.45×39). Названия предметов и контейнеров так не обрабатываем:
-     * в них свои заглавные буквы.
-     */
+    /** Надпись как предложение, см. {@link UiText#sentenceCase}. */
     protected static String sentenceCase(String text) {
-        StringBuilder out = new StringBuilder(text.length());
-        StringBuilder word = new StringBuilder();
-        boolean first = true;
-        for (int i = 0; i <= text.length(); i++) {
-            char c = i < text.length() ? text.charAt(i) : ' ';
-            if (i < text.length() && !Character.isWhitespace(c)) {
-                word.append(c);
-                continue;
-            }
-            if (word.length() > 0) {
-                out.append(caseWord(word.toString(), first));
-                first = false;
-                word.setLength(0);
-            }
-            if (i < text.length()) {
-                out.append(c);
-            }
-        }
-        return out.toString();
-    }
-
-    private static String caseWord(String word, boolean capitalize) {
-        if (KEEP_UPPER.contains(word.toUpperCase(Locale.ROOT)) || word.matches(".*[0-9+×].*")) {
-            return word;
-        }
-        StringBuilder sb = new StringBuilder(word.length());
-        boolean first = capitalize;
-        for (int i = 0; i < word.length(); i++) {
-            char c = word.charAt(i);
-            if (Character.isLetter(c)) {
-                sb.append(first ? Character.toUpperCase(c) : Character.toLowerCase(c));
-                first = false;
-            } else {
-                sb.append(c);
-            }
-        }
-        return sb.toString();
+        return UiText.sentenceCase(text);
     }
 
     protected void heading(int[] panel, String title, String right) {
@@ -261,6 +218,7 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         float r = (color >> 16 & 255) / 255.0F;
         float g = (color >> 8 & 255) / 255.0F;
         float b = (color & 255) / 255.0F;
+        boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
         GlStateManager.disableTexture2D();
         GlStateManager.disableCull(); // порядок обхода вершин у многоугольников произвольный
         GlStateManager.enableBlend();
@@ -276,7 +234,9 @@ public abstract class GuiCanvasScreen extends GuiScreen {
             buf.pos(xy[2 * i + 2], xy[2 * i + 3], 0.0).color(r, g, b, a).endVertex();
         }
         tess.draw();
-        GlStateManager.enableCull();
+        if (cull) {
+            GlStateManager.enableCull(); // вернуть как было
+        }
         GlStateManager.enableTexture2D();
         GlStateManager.disableBlend();
     }
