@@ -17,12 +17,14 @@ import ru.despitechernobyl.core.inventory.Encumbrance;
 import ru.despitechernobyl.core.ui.TrailBar;
 import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
 import ru.despitechernobyl.mc.client.stamina.ClientStaminaState;
+import ru.despitechernobyl.mc.client.ui.UiDraw;
 import ru.despitechernobyl.mc.client.ui.UiFont;
+import ru.despitechernobyl.mc.client.ui.UiText;
 import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
- * Панель состояния внизу справа (или слева, настройка ui.statusHudSide) по макету автора (art/ui/hud-status-mockup-v1.png): здоровье, выносливость,
- * значки еды, воды и веса, слот калибра и патроны. Координаты в пикселях макета (680 на 232), дальше масштаб из настроек.
+ * Панель состояния внизу справа (или слева, настройка ui.statusHudSide) по макету автора (art/ui/hud-status-mockup-v2.png): здоровье, выносливость,
+ * значки еды, воды и веса, слот калибра и патроны. Координаты в пикселях макета (680 на 256, макет 340 на 128 в двойном размере), дальше масштаб из настроек.
  * Вместо неё ванильные сердечки, еда и броня не рисуются (настройка ui.showStatusHud). Слева чат поднимается над панелью.
  *
  * Что здесь настоящее: здоровье, выносливость (запас и запрет бега, `mc/stamina`), значки потребностей: еда при голоде и вес при перегрузе.
@@ -36,29 +38,27 @@ public final class StatusHud {
     private static final double CANVAS_W = 1920.0;
     private static final double CANVAS_H = 1080.0;
     private static final int PANEL_W = 680;
-    private static final int PANEL_H = 232;
+    private static final int PANEL_H = 256;
     private static final int MARGIN = 24;
 
-    private static final int C_BG = 0xFF1F1F1F;
-    private static final int C_EDGE = 0xFF3C3C3C;
-    private static final int C_BRACKET = 0xFFA8A8A8;
-    private static final int C_HEALTH = 0xFFA8382C;
-    private static final int C_HEALTH_TRAIL = 0xFF5A2A24;
-    private static final int C_STAMINA = 0xFF3A6F9F;
-    private static final int C_STAMINA_TIRED = 0xFF9A6A2E; // выдохся: бежать нельзя
-    private static final int C_LOCKED = 0xFF262626; // часть запаса, закрытая болезнью
-    private static final int C_SEG_OFF = 0xFF2F2F2F;
-    private static final int C_TEXT = 0xFFEDEDED;
-    private static final int C_LABEL = 0xFF7A7A7A;
-    private static final int C_BOX_FILL = 0xFF2A2A2A;
-    private static final int C_BOX_ON = 0xFF8A8A8A;
-    private static final int C_ICON_ON = 0xFFE6E6E6;
-    private static final int C_ICON_WARN = 0xFFD2503F;
-    private static final int C_BOX_WARN = 0xFFA8382C;
+    private static final int C_BG = 0xF0262626;
+    private static final int C_EDGE = 0xFF2E2E2E;
+    private static final int C_ACCENT = 0xFFFFFFFF;
+    private static final int C_HEALTH = 0xFFC43B2D;
+    private static final int C_HEALTH_TRAIL = 0xFF7A2E27;
+    private static final int C_STAMINA = 0xFF3B7DB8;
+    private static final int C_STAMINA_TIRED = 0xFFB57A2E; // выдохся: бежать нельзя
+    private static final int C_LOCKED = 0xFF141414; // часть запаса, закрытая болезнью
+    private static final int C_SEG_OFF = 0xFF1C1C1C;
+    private static final int C_TEXT = 0xFFF0F0F0;
+    private static final int C_LABEL = 0xFF5E5E5E;
+    private static final int C_ICON_DARK = 0xFF1A1A1A;
+    private static final int C_NEED_SEVERE = 0xFFC43B2D;
 
     private static final int BAR_X = 78;
-    private static final int BAR_W = 487;
-    private static final int SEGMENTS = 10;
+    private static final int SEGMENTS = 20; // деления по 20 пикселей с зазором 4, каждое 5% (макет v2 показывает 21, но три цифры «100» не помещаются)
+    private static final int SEG_W = 20;
+    private static final int SEG_PITCH = 24;
     private static final int HUNGRY_FOOD_LEVEL = 6; // 3 «окорочка» из 10: значок еды появляется (бег тоже запрещён)
     private static final int STARVING_FOOD_LEVEL = 2; // совсем плохо: значок краснеет
     private static final int NEEDS = 3; // еда, вода, вес
@@ -186,85 +186,84 @@ public final class StatusHud {
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
         GlStateManager.disableLighting();
 
-        Gui.drawRect(0, 0, PANEL_W, PANEL_H, C_EDGE);
-        Gui.drawRect(2, 2, PANEL_W - 2, PANEL_H - 2, C_BG);
-        brackets();
+        // рамка: кромка, заливка, белая полоса слева сверху и скошенный правый верхний угол с белой диагональю (макет v2)
+        int cut = 28;
+        UiDraw.polygon(C_EDGE, 0, 0, PANEL_W - cut, 0, PANEL_W, cut, PANEL_W, PANEL_H, 0, PANEL_H);
+        UiDraw.polygon(C_BG, 2, 2, PANEL_W - cut - 1, 2, PANEL_W - 2, cut + 1, PANEL_W - 2, PANEL_H - 2, 2, PANEL_H - 2);
+        Gui.drawRect(2, 2, 74, 6, C_ACCENT);
+        UiDraw.line(PANEL_W - cut, 0, PANEL_W, cut, 3.0F, C_ACCENT);
 
-        UiFont regular = UiFont.regular();
-        // здоровье и выносливость: значок, 10 делений, число справа (все по одной линии)
-        drawIcon(CROSS, 34, 34, 24, 24, C_HEALTH);
-        drawBar(45.5F, HEALTH_BAR.getValue(), HEALTH_BAR.getTrail(), 1.0, C_HEALTH, C_HEALTH_TRAIL);
-        number(regular, String.valueOf(health), 45.5F);
+        UiFont bold = UiFont.bold();
+        // здоровье и выносливость: значок, 21 деление, число справа (макет v2)
+        drawIcon(CROSS, 32, 34, 24, 24, C_HEALTH);
+        drawBar(34, 24, HEALTH_BAR.getValue(), HEALTH_BAR.getTrail(), 1.0, C_HEALTH, C_HEALTH_TRAIL);
+        number(bold, String.valueOf(health), 66);
         int staminaColor = tired ? C_STAMINA_TIRED : C_STAMINA;
-        drawIcon(BOLT, 36, 87, 18, 21, staminaColor);
-        drawBar(97.5F, STAMINA_BAR.getValue(), STAMINA_BAR.getValue(), lockedFrom, staminaColor, staminaColor);
-        number(regular, String.valueOf(stamina), 97.5F);
+        drawIcon(BOLT, 34, 90, 18, 22, staminaColor);
+        drawBar(92, 20, STAMINA_BAR.getValue(), STAMINA_BAR.getValue(), lockedFrom, staminaColor, staminaColor);
+        number(bold, String.valueOf(stamina), 120);
 
-        Gui.drawRect(34, 138, 646, 140, 0xFF333333);
+        Gui.drawRect(32, 143, 646, 145, 0xFF323232);
 
         // значки потребностей: только те, что возникли; ряд слева направо без пропусков
         ResourceLocation[] icons = {FOOD, DROP, WEIGHT};
         int slot = 0;
         for (int i = 0; i < NEEDS; i++) {
             if (NEED_FADE[i] > 0.01) {
-                statusBox(34 + 64 * slot, icons[i], need[i] >= 2, NEED_FADE[i]);
+                needTile(32 + 72 * slot, icons[i], need[i] >= 2, NEED_FADE[i]);
                 slot++;
             }
         }
 
-        // слот калибра и патроны (пока заглушки, как в макете)
-        Gui.drawRect(404, 166, 496, 206, 0xFF474747);
-        Gui.drawRect(406, 168, 494, 204, C_BG);
-        regular.drawMiddle(I18n.format("ui.despitechernobyl.hud.ammo_type").toUpperCase(java.util.Locale.ROOT), 450, 186, 19, 0xFF8C8C8C, 4.0F);
-        drawIcon(AMMO, 512, 168, 36, 36, C_BOX_ON);
-        regular.drawMiddle("0", 563, 186, 38, C_TEXT, 0.0F);
+        // слот калибра и патроны (пока заглушки, оружия нет)
+        Gui.drawRect(438, 176, 530, 214, 0xFF383838);
+        Gui.drawRect(440, 178, 528, 212, 0xFF202020);
+        String ammoType = UiText.sentenceCase(I18n.format("ui.despitechernobyl.hud.ammo_type"));
+        bold.drawMiddle(ammoType, 484, 195, 18, 0xFF9A9A9A, 1.5F);
+        text(bold, "0", 556, 220, 66, 0xFFC64A3C, 0.0F);
         String total = "/ 30";
-        float totalW = regular.width(total, 21, 1.0F);
-        regular.drawMiddle(total, 645 - totalW / 2.0F, 192, 21, C_LABEL, 1.0F);
+        UiFont regular = UiFont.regular();
+        text(regular, total, 646 - regular.width(total, 24, 1.0F), 220, 24, C_LABEL, 1.0F);
 
         GlStateManager.enableTexture2D();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
     }
 
-    /** Угловые скобки: верхний левый и нижний правый углы, как в макете. */
-    private static void brackets() {
-        int n = 10;
-        Gui.drawRect(0, 0, n, 2, C_BRACKET);
-        Gui.drawRect(0, 0, 2, n, C_BRACKET);
-        Gui.drawRect(PANEL_W - n, PANEL_H - 2, PANEL_W, PANEL_H, C_BRACKET);
-        Gui.drawRect(PANEL_W - 2, PANEL_H - n, PANEL_W, PANEL_H, C_BRACKET);
+    /** Число справа от шкалы (прижато к правому краю 646), базовая линия на {@code baseline}. */
+    private static void number(UiFont font, String text, float baseline) {
+        float size = 44;
+        text(font, text, 646 - font.width(text, size, 0.0F), baseline, size, C_TEXT, 0.0F);
     }
 
-    /** Число справа от шкалы; цифры по центру линии шкалы (в макете они чуть выше, выровнено по центру). */
-    private static void number(UiFont font, String text, float yMiddle) {
-        float size = 29;
-        font.drawMiddle(text, 645 - font.width(text, size, 0.0F) / 2.0F, yMiddle, size, C_TEXT, 0.0F);
+    private static void text(UiFont font, String text, float x, float baseline, float size, int color, float spacing) {
+        font.draw(text, x, baseline - font.baselineOffset(size), size, color, spacing);
     }
 
     /**
-     * Шкала из 10 делений высотой 16 вокруг линии {@code yMiddle}. Заполнение непрерывное (78% закрашивает 7 делений и 0.8 следующего),
-     * тёмный «след потери» дальше заполнения, зазоры между делениями рисуются поверх.
+     * Шкала из 20 квадратных делений (20 на 4 пикселя зазора) высотой {@code h}, верх {@code y0}. Заполнение непрерывное (78% закрашивает 16 делений
+     * и часть семнадцатого), «след потери» дальше заполнения штрихуется, закрытая болезнью часть запаса темнее.
      */
-    private static void drawBar(float yMiddle, double fill, double trail, double lockedFrom, int color, int trailColor) {
-        int y0 = Math.round(yMiddle - 8);
-        int y1 = y0 + 16;
-        int fillX = BAR_X + (int) Math.round(BAR_W * Math.max(0.0, Math.min(1.0, fill)));
-        int trailX = BAR_X + (int) Math.round(BAR_W * Math.max(0.0, Math.min(1.0, trail)));
-        Gui.drawRect(BAR_X, y0, BAR_X + BAR_W, y1, C_SEG_OFF);
-        if (lockedFrom < 1.0) {
-            Gui.drawRect(BAR_X + (int) Math.round(BAR_W * lockedFrom), y0, BAR_X + BAR_W, y1, C_LOCKED);
-        }
-        if (trailX > fillX) {
-            Gui.drawRect(fillX, y0, trailX, y1, trailColor);
-        }
-        if (fillX > BAR_X) {
-            Gui.drawRect(BAR_X, y0, fillX, y1, color);
-        }
-        double pitch = BAR_W / (double) SEGMENTS;
-        for (int i = 1; i < SEGMENTS; i++) {
-            int gx = BAR_X + (int) Math.round(i * pitch) - 1;
-            Gui.drawRect(gx, y0, gx + 2, y1, C_BG);
+    private static void drawBar(int y0, int h, double fill, double trail, double lockedFrom, int color, int trailColor) {
+        int y1 = y0 + h;
+        double f = Math.max(0.0, Math.min(1.0, fill)) * SEGMENTS;
+        double t = Math.max(0.0, Math.min(1.0, trail)) * SEGMENTS;
+        for (int i = 0; i < SEGMENTS; i++) {
+            int sx = BAR_X + i * SEG_PITCH;
+            boolean locked = i >= Math.round(lockedFrom * SEGMENTS) && lockedFrom < 1.0;
+            Gui.drawRect(sx, y0, sx + SEG_W, y1, locked ? C_LOCKED : C_SEG_OFF);
+            double own = Math.max(0.0, Math.min(1.0, f - i));
+            double ownTrail = Math.max(0.0, Math.min(1.0, t - i));
+            int fx = sx + (int) Math.round(SEG_W * own);
+            int tx = sx + (int) Math.round(SEG_W * ownTrail);
+            if (tx - fx >= 4) {
+                UiDraw.hatch(fx, y0, tx, y1, 8, 4, 0xFF2B1B19, trailColor);
+            } else if (tx > fx) {
+                Gui.drawRect(fx, y0, tx, y1, trailColor);
+            }
+            if (fx > sx) {
+                Gui.drawRect(sx, y0, fx, y1, color);
+            }
         }
     }
 
@@ -273,13 +272,11 @@ public final class StatusHud {
         return (a << 24) | (argb & 0xFFFFFF);
     }
 
-    /** Рамка потребности: светлая, а при острой нужде красная; {@code alpha} плавное появление. */
-    private static void statusBox(int x, ResourceLocation icon, boolean severe, double alpha) {
-        int edge = severe ? C_BOX_WARN : C_BOX_ON;
-        int tint = severe ? C_ICON_WARN : C_ICON_ON;
-        Gui.drawRect(x, 160, x + 52, 212, withAlpha(edge, alpha));
-        Gui.drawRect(x + 2, 162, x + 50, 210, withAlpha(C_BOX_FILL, alpha));
-        drawIcon(icon, x + 11, 171, 30, 30, withAlpha(tint, alpha));
+    /** Плитка потребности 60 на 60 со срезанным правым нижним углом: белая с тёмным значком, при острой нужде красная со светлым; {@code alpha} плавное появление. */
+    private static void needTile(int x, ResourceLocation icon, boolean severe, double alpha) {
+        int fill = withAlpha(severe ? C_NEED_SEVERE : C_ACCENT, alpha);
+        UiDraw.polygon(fill, x, 166, x + 60, 166, x + 60, 210, x + 44, 226, x, 226);
+        drawIcon(icon, x + 12, 178, 36, 36, withAlpha(severe ? 0xFFF4F4F4 : C_ICON_DARK, alpha));
     }
 
     private static void drawIcon(ResourceLocation texture, int x, int y, int w, int h, int argb) {

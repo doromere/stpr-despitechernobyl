@@ -19,6 +19,8 @@ import ru.despitechernobyl.core.radiation.HazardType;
 import ru.despitechernobyl.core.radiation.RadiationReadout;
 import ru.despitechernobyl.core.ui.SlidePanel;
 import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
+import ru.despitechernobyl.mc.client.hud.ZoneHudV2;
+import ru.despitechernobyl.mc.client.ui.UiText;
 import ru.despitechernobyl.mc.client.ui.UiFont;
 import ru.despitechernobyl.mc.config.ModConfig;
 import ru.despitechernobyl.mc.radiation.PlayerRadiation;
@@ -35,8 +37,8 @@ public final class RadiationHud {
     private static final ResourceLocation TREFOIL = new ResourceLocation(Reference.MOD_ID, "textures/gui/radiation_trefoil.png");
     private static final double CANVAS_W = 1920.0;
     private static final double CANVAS_H = 1080.0;
-    private static final int PANEL_W = 760;
-    private static final int PANEL_H = 226;
+    private static final int PANEL_W = ZoneHudV2.W;
+    private static final int PANEL_H = ZoneHudV2.H;
     private static final int MARGIN = 24;
     private static final int TOP = 300; // положение по вертикали на холсте 1080p
 
@@ -137,69 +139,20 @@ public final class RadiationHud {
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
         GlStateManager.disableLighting();
 
-        box(0, 0, PANEL_W, PANEL_H, C_BG, C_EDGE, fade);
-        brackets(PANEL_W, PANEL_H, fade);
-        drawIcon(r, fade);
-
-        UiFont bold = UiFont.bold();
-        UiFont regular = UiFont.regular();
-        Gui.drawRect(222, 42, 234, 54, withAlpha(C_TEXT, fade));
-        bold.draw(I18n.format("ui.despitechernobyl.rad.title").toUpperCase(Locale.ROOT), 250, 30, 26, withAlpha(C_TEXT, fade), 6.0F);
-        regular.drawRight(I18n.format("ui.despitechernobyl.rad.zone").toUpperCase(Locale.ROOT), 725, 38, 17, withAlpha(C_LABEL, fade), 4.0F);
-
-        String value = String.format(Locale.ROOT, "%.2f", r.getDisplayRate());
-        float valueSize = 58;
-        float unitSize = 22;
-        regular.draw(value, 222, 70, valueSize, withAlpha(C_TEXT, fade), 2.0F);
-        float valueW = regular.width(value, valueSize, 2.0F);
-        float unitTop = 70 + (valueSize - unitSize) * 0.97F;
-        regular.draw(I18n.format("ui.despitechernobyl.rad.unit"), 222 + valueW + 14, unitTop, unitSize, withAlpha(C_LABEL, fade), 2.0F);
-
-        // шкала: 10 делений, последнее заполненное самое яркое
-        int segW = 46;
-        double gap = (725 - 222 - RadiationReadout.GAUGE_SEGMENTS * segW) / (double) (RadiationReadout.GAUGE_SEGMENTS - 1);
-        for (int i = 0; i < RadiationReadout.GAUGE_SEGMENTS; i++) {
-            int sx = 222 + (int) Math.round(i * (segW + gap));
-            int color = i < r.getGaugeSegments() ? (i == r.getGaugeSegments() - 1 ? C_SEG_TOP : C_SEG_ON) : C_SEG_OFF;
-            Gui.drawRect(sx, 148, sx + segW, 160, withAlpha(color, fade));
-        }
-
-        // доза и защита
-        float dx = 222;
-        float labelSize = 18;
-        String doseLabel = I18n.format("ui.despitechernobyl.rad.dose").toUpperCase(Locale.ROOT);
-        regular.draw(doseLabel, dx, 176, labelSize, withAlpha(C_LABEL, fade), 3.0F);
-        dx += regular.width(doseLabel, labelSize, 3.0F) + 14;
-        regular.draw(r.getDosePercent() + "%", dx, 176, labelSize, withAlpha(C_TEXT, fade), 1.0F);
-        float px = 402;
-        String protLabel = I18n.format("ui.despitechernobyl.rad.protection").toUpperCase(Locale.ROOT);
-        regular.draw(protLabel, px, 176, labelSize, withAlpha(C_LABEL, fade), 3.0F);
-        px += regular.width(protLabel, labelSize, 3.0F) + 14;
-        regular.draw(r.getProtectionPercent() + "%", px, 176, labelSize, withAlpha(C_TEXT, fade), 1.0F);
+        ZoneHudV2.Data d = new ZoneHudV2.Data();
+        d.title = UiText.sentenceCase(I18n.format("ui.despitechernobyl.rad.title"));
+        d.badge = UiText.sentenceCase(I18n.format("ui.despitechernobyl.rad.zone"));
+        d.value = String.format(Locale.ROOT, "%.2f", r.getDisplayRate());
+        d.unit = I18n.format("ui.despitechernobyl.rad.unit");
+        d.segments = r.getGaugeSegments();
+        d.stat(UiText.sentenceCase(I18n.format("ui.despitechernobyl.rad.dose")), r.getDosePercent() + "%");
+        d.stat(UiText.sentenceCase(I18n.format("ui.despitechernobyl.rad.protection")), r.getProtectionPercent() + "%");
+        d.stat(UiText.sentenceCase(I18n.format("ui.despitechernobyl.rad.antirad")), "\u00d7" + ClientInventoryState.get().getGrid().totalCount("despitechernobyl:anti_rad"));
+        ZoneHudV2.drawPanel(d, (ix, iy, isize, ia) -> drawTrefoil(r, ix, iy, isize, ia), fade);
 
         GlStateManager.enableTexture2D();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
-    }
-
-    private static void box(int x0, int y0, int x1, int y1, int fill, int edge, double alpha) {
-        Gui.drawRect(x0, y0, x1, y1, withAlpha(edge, alpha));
-        Gui.drawRect(x0 + 2, y0 + 2, x1 - 2, y1 - 2, withAlpha(fill, alpha));
-    }
-
-    /** Угловые скобки: верхний левый и нижний правый углы, как в макете. */
-    private static void brackets(int w, int h, double alpha) {
-        int c = withAlpha(0xFFB4B4B4, alpha);
-        int n = 18;
-        Gui.drawRect(0, 0, n, 3, c);
-        Gui.drawRect(0, 0, 3, n, c);
-        Gui.drawRect(w - n, h - 3, w, h, c);
-        Gui.drawRect(w - 3, h - n, w, h, c);
-    }
-
-    private static void drawIcon(RadiationReadout r, double alpha) {
-        box(35, 35, 190, 190, 0xFF262626, 0xFF3C3C3C, alpha);
-        drawTrefoil(r, 57, 57, 112, alpha);
     }
 
     /** Значок радиации: цвет по дозе (зелёный, жёлтый, красный), яркость мигает с частотой по дозе. */
@@ -257,9 +210,7 @@ public final class RadiationHud {
         GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
         GlStateManager.disableLighting();
-        box(0, 0, SQUARE_SIZE, SQUARE_SIZE, C_BG, C_EDGE, fade);
-        brackets(SQUARE_SIZE, SQUARE_SIZE, fade);
-        drawTrefoil(r, 23, 23, 84, fade);
+        ZoneHudV2.drawSquare((ix, iy, isize, ia) -> drawTrefoil(r, ix, iy, isize, ia), fade);
         GlStateManager.enableTexture2D();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
