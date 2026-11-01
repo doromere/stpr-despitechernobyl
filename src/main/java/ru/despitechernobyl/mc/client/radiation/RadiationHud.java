@@ -123,7 +123,7 @@ public final class RadiationHud {
         double cs = Math.min(mc.displayWidth / CANVAS_W, mc.displayHeight / CANVAS_H) / sf;
         double offX = (sr.getScaledWidth_double() - CANVAS_W * cs) / 2.0;
         double offY = (sr.getScaledHeight_double() - CANVAS_H * cs) / 2.0;
-        double scale = ModConfig.ui.radiationHudScale;
+        double scale = ZoneHudV2.scale();
         double panelW = PANEL_W * scale;
         double shownX = CANVAS_W - panelW - MARGIN;
         double x = CANVAS_W + 10 - (CANVAS_W + 10 - shownX) * slide;
@@ -147,7 +147,6 @@ public final class RadiationHud {
         d.segments = r.getGaugeSegments();
         d.stat(UiText.sentenceCase(I18n.format("ui.despitechernobyl.rad.dose")), r.getDosePercent() + "%");
         d.stat(UiText.sentenceCase(I18n.format("ui.despitechernobyl.rad.protection")), r.getProtectionPercent() + "%");
-        d.stat(UiText.sentenceCase(I18n.format("ui.despitechernobyl.rad.antirad")), "\u00d7" + ClientInventoryState.get().getGrid().totalCount("despitechernobyl:anti_rad"));
         ZoneHudV2.drawPanel(d, (ix, iy, isize, ia) -> drawTrefoil(r, ix, iy, isize, ia), fade);
 
         GlStateManager.enableTexture2D();
@@ -196,7 +195,7 @@ public final class RadiationHud {
         double cs = Math.min(mc.displayWidth / CANVAS_W, mc.displayHeight / CANVAS_H) / sf;
         double offX = (sr.getScaledWidth_double() - CANVAS_W * cs) / 2.0;
         double offY = (sr.getScaledHeight_double() - CANVAS_H * cs) / 2.0;
-        double scale = ModConfig.ui.radiationHudScale;
+        double scale = ZoneHudV2.scale();
         double shownX = CANVAS_W - SQUARE_SIZE * scale - MARGIN;
         double x = CANVAS_W + 10 - (CANVAS_W + 10 - shownX) * slide;
         double fade = Math.min(1.0, slide * 1.6);

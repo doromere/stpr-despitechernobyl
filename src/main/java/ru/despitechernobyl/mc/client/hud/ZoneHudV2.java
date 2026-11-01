@@ -16,6 +16,8 @@ public final class ZoneHudV2 {
     public static final int W = 760;
     public static final int H = 280;
     public static final int SQUARE = 130;
+    /** Окна заражения чуть уже макета (автор: «выглядят большими»): множитель к настройке ui.radiationHudScale. */
+    private static final double BASE_SCALE = 0.8;
 
     private static final int C_BG = 0xF0262626;
     private static final int C_EDGE = 0xFF2E2E2E;
@@ -60,6 +62,11 @@ public final class ZoneHudV2 {
     }
 
     private ZoneHudV2() {
+    }
+
+    /** Общий масштаб окон заражения: настройка ui.radiationHudScale на {@link #BASE_SCALE}. */
+    public static double scale() {
+        return ru.despitechernobyl.mc.config.ModConfig.ui.radiationHudScale * BASE_SCALE;
     }
 
     private static int withAlpha(int argb, double alpha) {
@@ -138,8 +145,7 @@ public final class ZoneHudV2 {
     /** Квадрат со значком, когда игрок заражён, но вышел из зоны (того же стиля, что окно). */
     public static void drawSquare(Icon icon, double alpha) {
         frame(SQUARE, SQUARE, 22, alpha);
-        Gui.drawRect(23, 23, SQUARE - 23, SQUARE - 23, withAlpha(C_BOX, alpha));
-        icon.draw(25, 25, SQUARE - 50, alpha);
+        icon.draw(25, 25, SQUARE - 50, alpha); // без серой подложки под значком
     }
 
     /** Рамка значка со штриховкой внизу; значок по центру рамки. */

@@ -122,7 +122,6 @@ ui.despitechernobyl.rad.title=Радиация
 ui.despitechernobyl.rad.zone=Зона заражения
 ui.despitechernobyl.rad.unit=мЗв/ч
 ui.despitechernobyl.rad.dose=Доза
-ui.despitechernobyl.rad.antirad=Антирад
 ui.despitechernobyl.rad.protection=Защита
 ui.despitechernobyl.hud.ammo_type=ПАТР
 item.despitechernobyl.ballon.name=Баллон

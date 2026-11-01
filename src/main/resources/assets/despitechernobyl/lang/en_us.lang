@@ -122,7 +122,6 @@ ui.despitechernobyl.rad.title=Radiation
 ui.despitechernobyl.rad.zone=Contaminated zone
 ui.despitechernobyl.rad.unit=mSv/h
 ui.despitechernobyl.rad.dose=Dose
-ui.despitechernobyl.rad.antirad=Anti-rad
 ui.despitechernobyl.rad.protection=Protection
 ui.despitechernobyl.hud.ammo_type=AMMO
 item.despitechernobyl.ballon.name=Ballon
