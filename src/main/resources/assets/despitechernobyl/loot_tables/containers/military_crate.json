@@ -325,6 +325,11 @@
           "weight": 6
         },
         {
+          "type": "item",
+          "name": "despitechernobyl:cooling_gel",
+          "weight": 8
+        },
+        {
           "type": "empty",
           "weight": 10
         }

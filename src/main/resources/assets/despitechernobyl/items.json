@@ -667,6 +667,19 @@
       "weight": 0.05,
       "descRu": "Металлическая гайка. Бросьте её клавишей B, чтобы проверить, где аномалия: она сработает, если болт в неё попадёт.",
       "descEn": "A metal nut. Throw it with B to find an anomaly: the anomaly goes off if the bolt hits it."
+    },
+    {
+      "id": "despitechernobyl:cooling_gel",
+      "nameRu": "Охлаждающий гель",
+      "nameEn": "Cooling gel",
+      "width": 1,
+      "height": 1,
+      "maxStack": 4,
+      "weight": 0.2,
+      "descRu": "Шприц-тюбик с охлаждающим гелем. Снижает набранную дозу перегрева (термическое заражение) и помогает после горячей зоны.",
+      "descEn": "Cooling gel injector tube. Lowers the accumulated overheating dose (thermal contamination) after a hot zone.",
+      "thermalCure": 30.0,
+      "useSeconds": 2.0
     }
   ]
 }

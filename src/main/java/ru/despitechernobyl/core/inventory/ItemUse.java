@@ -25,6 +25,7 @@ public final class ItemUse {
         return (use.getRadiationCure() > 0.0 && needs.getDose() > 0.0)
                 || (use.getToxicCure() > 0.0 && needs.getToxicDose() > 0.0)
                 || (use.getPsiCure() > 0.0 && needs.getPsiDose() > 0.0)
+                || (use.getThermalCure() > 0.0 && needs.getThermalDose() > 0.0)
                 || (use.getHeal() > 0.0 && needs.missingHealth() > 1.0e-6)
                 || (use.getFoodHunger() > 0.0 && needs.isHungry());
     }
@@ -50,6 +51,11 @@ public final class ItemUse {
     /** Применяет пси-блокатор к дозе пси-излучения. Возвращает, на сколько реально снизилась доза. */
     public static double applyPsiEffect(ItemSpec spec, RadiationState psi) {
         return psi.cure(spec.getPsiCure());
+    }
+
+    /** Применяет охлаждающий гель к дозе термического заражения. Возвращает, на сколько реально снизилась доза. */
+    public static double applyThermalEffect(ItemSpec spec, RadiationState thermal) {
+        return thermal.cure(spec.getThermalCure());
     }
 
     /** Применяет антидот к дозе отравления химией. Возвращает, на сколько реально снизилась доза. */

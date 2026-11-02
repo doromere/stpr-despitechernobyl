@@ -105,7 +105,7 @@ public final class ItemSpec {
 
     /** Копия, которую можно применить (антирад): одно применение снижает дозу на {@code radiationCure} и длится {@code useSeconds}. */
     public ItemSpec withUse(double radiationCure, double useSeconds) {
-        return withUse(new UseProfile(radiationCure, use.getHeal(), use.getFoodHunger(), use.getFoodSaturation(), useSeconds, use.getToxicCure(), use.getPsiCure()));
+        return withUse(new UseProfile(radiationCure, use.getHeal(), use.getFoodHunger(), use.getFoodSaturation(), useSeconds, use.getToxicCure(), use.getPsiCure(), use.getThermalCure()));
     }
 
     /** Копия с полным описанием применения (лечение радиации, здоровья, еда и время). */
@@ -215,6 +215,11 @@ public final class ItemSpec {
     /** На сколько единиц дозы снижает пси-излучение одно применение (0, если не пси-блокатор). */
     public double getPsiCure() {
         return use.getPsiCure();
+    }
+
+    /** На сколько единиц дозы снижает термическое заражение одно применение (0, если не охлаждающий гель). */
+    public double getThermalCure() {
+        return use.getThermalCure();
     }
 
     /** Сколько здоровья восстанавливает одно применение (0, если не лечит). */

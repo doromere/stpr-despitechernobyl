@@ -13,6 +13,7 @@ public final class PlayerNeeds {
     private final double dose;
     private final double toxicDose;
     private final double psiDose;
+    private final double thermalDose;
     private final double health;
     private final double maxHealth;
     private final double foodLevel;
@@ -28,6 +29,13 @@ public final class PlayerNeeds {
 
     /** То же и доза пси-излучения {@code psiDose}. */
     public PlayerNeeds(double dose, double toxicDose, double psiDose, double health, double maxHealth, double foodLevel) {
+        this(dose, toxicDose, psiDose, 0.0, health, maxHealth, foodLevel);
+    }
+
+    /** То же и доза термического заражения (перегрева) {@code thermalDose}. */
+    public PlayerNeeds(double dose, double toxicDose, double psiDose, double thermalDose, double health, double maxHealth,
+                       double foodLevel) {
+        this.thermalDose = Math.max(0.0, thermalDose);
         this.psiDose = Math.max(0.0, psiDose);
         this.toxicDose = Math.max(0.0, toxicDose);
         this.dose = Math.max(0.0, dose);
@@ -46,6 +54,10 @@ public final class PlayerNeeds {
 
     public double getPsiDose() {
         return psiDose;
+    }
+
+    public double getThermalDose() {
+        return thermalDose;
     }
 
     public double getHealth() {

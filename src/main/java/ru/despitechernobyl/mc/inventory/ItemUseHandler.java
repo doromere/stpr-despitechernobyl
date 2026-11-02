@@ -26,6 +26,9 @@ import ru.despitechernobyl.mc.radiation.RadiationSync;
 import ru.despitechernobyl.mc.psi.PlayerPsi;
 import ru.despitechernobyl.mc.psi.PsiDamageHandler;
 import ru.despitechernobyl.mc.psi.PsiSync;
+import ru.despitechernobyl.mc.thermal.PlayerThermal;
+import ru.despitechernobyl.mc.thermal.ThermalDamageHandler;
+import ru.despitechernobyl.mc.thermal.ThermalSync;
 import ru.despitechernobyl.mc.toxic.PlayerToxic;
 import ru.despitechernobyl.mc.toxic.ToxicDamageHandler;
 import ru.despitechernobyl.mc.toxic.ToxicSync;
@@ -54,8 +57,9 @@ public final class ItemUseHandler {
         RadiationState radiation = PlayerRadiation.of(player);
         RadiationState toxic = PlayerToxic.of(player);
         RadiationState psi = PlayerPsi.of(player);
+        RadiationState thermal = PlayerThermal.of(player);
         return new PlayerNeeds(radiation == null ? 0.0 : radiation.getDose(), toxic == null ? 0.0 : toxic.getDose(),
-                psi == null ? 0.0 : psi.getDose(), player.getHealth(),
+                psi == null ? 0.0 : psi.getDose(), thermal == null ? 0.0 : thermal.getDose(), player.getHealth(),
                 player.getMaxHealth(), player.getFoodStats().getFoodLevel());
     }
 
@@ -113,6 +117,10 @@ public final class ItemUseHandler {
         if (profile.getPsiCure() > 0.0 && psi != null) {
             ItemUse.applyPsiEffect(use.getSpec(), psi);
         }
+        RadiationState thermal = PlayerThermal.of(player);
+        if (profile.getThermalCure() > 0.0 && thermal != null) {
+            ItemUse.applyThermalEffect(use.getSpec(), thermal);
+        }
         if (profile.getHeal() > 0.0) {
             ITEM_HEALING = true;
             try {
@@ -128,13 +136,14 @@ public final class ItemUseHandler {
         RadiationSync.send(player);
         ToxicSync.send(player);
         PsiSync.send(player);
+        ThermalSync.send(player);
     }
 
     @SubscribeEvent
     public static void onHurt(LivingHurtEvent event) {
         // урон от самой радиации не должен срывать применение антирада (им как раз лечатся от неё)
         if (event.getSource() == RadiationDamageHandler.SOURCE || event.getSource() == ToxicDamageHandler.SOURCE
-                || event.getSource() == PsiDamageHandler.SOURCE) {
+                || event.getSource() == PsiDamageHandler.SOURCE || event.getSource() == ThermalDamageHandler.SOURCE) {
             return;
         }
         if (event.getEntityLiving() instanceof EntityPlayerMP && event.getAmount() > 0.0F) {

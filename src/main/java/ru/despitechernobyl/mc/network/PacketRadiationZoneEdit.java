@@ -17,7 +17,7 @@ public class PacketRadiationZoneEdit implements IMessage {
     private long pos;
     private int radius;
     private int level;
-    private int kind; // 0 радиация, 1 химия, 2 пси-излучение
+    private int kind; // 0 радиация, 1 химия, 2 пси-излучение, 3 жар
 
     public PacketRadiationZoneEdit() {
     }
@@ -61,7 +61,8 @@ public class PacketRadiationZoneEdit implements IMessage {
                 if (tile instanceof TileEntityRadiationZone) {
                     ((TileEntityRadiationZone) tile).configure(message.radius, message.level,
                             message.kind == 1 ? ru.despitechernobyl.core.radiation.HazardType.CHEMICAL
-                                    : message.kind == 2 ? ru.despitechernobyl.core.radiation.HazardType.PSIONIC : ru.despitechernobyl.core.radiation.HazardType.RADIATION);
+                                    : message.kind == 2 ? ru.despitechernobyl.core.radiation.HazardType.PSIONIC
+                                    : message.kind == 3 ? ru.despitechernobyl.core.radiation.HazardType.THERMAL : ru.despitechernobyl.core.radiation.HazardType.RADIATION);
                 }
             });
             return null;

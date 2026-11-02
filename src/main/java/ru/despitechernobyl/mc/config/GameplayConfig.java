@@ -33,6 +33,10 @@ public class GameplayConfig {
     @Config.Comment("Пси-излучение (пси-зоны): урон от высоких доз.")
     public static final Psi psi = new Psi();
 
+    @Config.Name("thermal")
+    @Config.Comment("Термическое заражение (горячие зоны, перегрев): урон от высоких доз.")
+    public static final Thermal thermal = new Thermal();
+
     @Config.Name("wear")
     @Config.Comment("Износ брони: состояние предметов в процентах (броня защищает пропорционально состоянию, сломанная остаётся на 0% и чинится на верстаке).")
     public static final Wear wear = new Wear();
@@ -305,6 +309,16 @@ public class GameplayConfig {
         public double damageScale = 1.0;
 
         @Config.Comment("Погибает ли игрок, когда доза пси-излучения дошла до предела (на экране 100%).")
+        public boolean deathAtMaxDose = true;
+    }
+
+    public static class Thermal {
+
+        @Config.Comment("Во сколько раз сильнее или слабее урон от жара. 1.0 = как задумано, 0 = урона нет (смерть на 100% остаётся, если включена).")
+        @Config.RangeDouble(min = 0.0, max = 10.0)
+        public double damageScale = 1.0;
+
+        @Config.Comment("Погибает ли игрок, когда доза перегрева дошла до предела (на экране 100%).")
         public boolean deathAtMaxDose = true;
     }
 

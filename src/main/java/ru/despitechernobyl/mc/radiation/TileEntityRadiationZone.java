@@ -32,18 +32,18 @@ public class TileEntityRadiationZone extends TileEntity {
         return level;
     }
 
-    /** Вид заражения зоны: {@link HazardType#RADIATION} (по умолчанию) или {@link HazardType#CHEMICAL} (токсичная зона) или {@link HazardType#PSIONIC} (пси-зона). */
+    /** Вид заражения зоны: {@link HazardType#RADIATION} (по умолчанию) или {@link HazardType#CHEMICAL} (токсичная зона) или {@link HazardType#PSIONIC} (пси-зона) или {@link HazardType#THERMAL} (горячая зона, жар). */
     public HazardType getHazard() {
         return hazard;
     }
 
-    /** Допустимый вид зоны: химия и пси-излучение остаются, всё остальное считается радиацией. */
+    /** Допустимый вид зоны: химия, пси-излучение и жар остаются, всё остальное считается радиацией. */
     public static HazardType kindOf(HazardType type) {
-        return type == HazardType.CHEMICAL || type == HazardType.PSIONIC ? type : HazardType.RADIATION;
+        return type == HazardType.CHEMICAL || type == HazardType.PSIONIC || type == HazardType.THERMAL ? type : HazardType.RADIATION;
     }
 
     private static HazardType kindOf(String name) {
-        for (HazardType t : new HazardType[] {HazardType.CHEMICAL, HazardType.PSIONIC}) {
+        for (HazardType t : new HazardType[] {HazardType.CHEMICAL, HazardType.PSIONIC, HazardType.THERMAL}) {
             if (t.name().equals(name)) {
                 return t;
             }
@@ -56,7 +56,7 @@ public class TileEntityRadiationZone extends TileEntity {
         configure(newRadius, newLevel, hazard);
     }
 
-    /** Новые значения и вид зоны (допустимы радиация, химия и пси-излучение, остальное считается радиацией). Только на сервере: дальше блок сам отправит их клиентам. */
+    /** Новые значения и вид зоны (допустимы радиация, химия, пси-излучение и жар, остальное считается радиацией). Только на сервере: дальше блок сам отправит их клиентам. */
     public void configure(int newRadius, int newLevel, HazardType newHazard) {
         radius = Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, newRadius));
         level = HazardLevels.clamp(newLevel);

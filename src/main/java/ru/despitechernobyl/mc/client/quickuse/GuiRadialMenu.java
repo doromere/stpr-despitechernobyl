@@ -196,6 +196,9 @@ public class GuiRadialMenu extends GuiCanvasScreen {
         if (spec.getPsiCure() > 0.0) {
             stats.add(new String[] {"psi", "\u2212" + (int) spec.getPsiCure()});
         }
+        if (spec.getThermalCure() > 0.0) {
+            stats.add(new String[] {"thermal", "\u2212" + (int) spec.getThermalCure()});
+        }
         if (spec.getUse().getFoodHunger() > 0.0) {
             stats.add(new String[] {"food", "+" + (int) spec.getUse().getFoodHunger()});
         }

@@ -81,4 +81,20 @@ public class QuickUseTest {
             // отрицательные значения запрещены
         }
     }
+
+    @Test
+    public void coolingGelGoesAfterOtherCuresAndBeforeFood() {
+        ItemSpec psi = new ItemSpec("psi_blocker", 1, 1, 4, 0.2, false).withUse(new UseProfile(0, 0, 0, 0, 2, 0, 30));
+        ItemSpec gel = new ItemSpec("cooling_gel", 1, 1, 4, 0.2, false).withUse(new UseProfile(0, 0, 0, 0, 2, 0, 0, 30));
+        assertTrue(QuickUse.category(psi) < QuickUse.category(gel));
+        assertTrue(QuickUse.category(gel) < QuickUse.category(FOOD));
+        InventoryGrid grid = new InventoryGrid(9, 12, false);
+        grid.place(FOOD, 1, 0, 0, false);
+        grid.place(gel, 1, 1, 0, false);
+        grid.place(psi, 1, 2, 0, false);
+        List<ItemSpec> wheel = QuickUse.wheelItems(grid, 6);
+        assertEquals("psi_blocker", wheel.get(0).getId());
+        assertEquals("cooling_gel", wheel.get(1).getId());
+        assertEquals("canned_food", wheel.get(2).getId());
+    }
 }

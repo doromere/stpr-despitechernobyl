@@ -66,7 +66,7 @@ public final class ModItemCatalog {
                             !o.has("rotatable") || o.get("rotatable").getAsBoolean(), slot)
                             .withBonuses(o.has("capacityBonus") ? o.get("capacityBonus").getAsDouble() : 0.0,
                                     o.has("staminaBonus") ? o.get("staminaBonus").getAsDouble() : 0.0);
-                    if (o.has("radiationCure") || o.has("toxicCure") || o.has("psiCure") || o.has("heal") || o.has("foodHunger")) {
+                    if (o.has("radiationCure") || o.has("toxicCure") || o.has("psiCure") || o.has("thermalCure") || o.has("heal") || o.has("foodHunger")) {
                         spec = spec.withUse(new UseProfile(
                                 o.has("radiationCure") ? o.get("radiationCure").getAsDouble() : 0.0,
                                 o.has("heal") ? o.get("heal").getAsDouble() : 0.0,
@@ -74,7 +74,8 @@ public final class ModItemCatalog {
                                 o.has("foodSaturation") ? o.get("foodSaturation").getAsDouble() : 0.0,
                                 o.has("useSeconds") ? o.get("useSeconds").getAsDouble() : 2.0,
                                 o.has("toxicCure") ? o.get("toxicCure").getAsDouble() : 0.0,
-                                o.has("psiCure") ? o.get("psiCure").getAsDouble() : 0.0));
+                                o.has("psiCure") ? o.get("psiCure").getAsDouble() : 0.0,
+                                o.has("thermalCure") ? o.get("thermalCure").getAsDouble() : 0.0));
                     }
                     if (o.has("protection")) {
                         for (java.util.Map.Entry<String, JsonElement> prot : o.getAsJsonObject("protection").entrySet()) {
