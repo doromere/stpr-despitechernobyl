@@ -1,10 +1,12 @@
 package ru.despitechernobyl.mc.client.anomaly;
 
 import java.nio.ByteBuffer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.client.shader.Framebuffer;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.opengl.GL11;
@@ -195,11 +197,102 @@ final class AnomalyLightPost {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
     }
 
-    /** Один проход шейдера поверх всего кадра: результат заменяет кадр (в режиме 0) или добавляет свечение (в режиме 1). */
+    /**
+     * Свечение (режим 1) считаем в половинном разрешении: оно размытое (радиус размытия около 2% высоты экрана), а читает шейдер много (56
+     * выборок из двух текстур на пиксель), так что в четверти пикселей это в четыре раза дешевле, а глазу разницы нет. Запасной вариант (как раньше, в
+     * полном разрешении) включается параметром запуска {@code -Ddespitechernobyl.bloomFull=true}: для сравнения кадров.
+     */
+    private static final boolean FULL_RES_BLOOM = Boolean.getBoolean("despitechernobyl.bloomFull");
+
+    private static Framebuffer halfFb;
+
+    /** Один проход шейдера поверх кадра (внутри {@code p.rect}): результат заменяет кадр (в режиме 0) или добавляет свечение (в режиме 1). */
     static void run(int w, int h, Params p) {
         if (isEmpty(p.rect)) {
             return;
         }
+        if (p.mode == 1 && !FULL_RES_BLOOM) {
+            runBloomHalf(w, h, p);
+            return;
+        }
+        double[] q = p.rect == null ? new double[] {0.0, 0.0, w, h} : new double[] {p.rect[0], p.rect[1], p.rect[2], p.rect[3]};
+        shaderPass(w, h, p, w, h, false, q);
+    }
+
+    /** Свечение в половинном разрешении: считаем добавку в маленькую текстуру, потом добавляем её к кадру (с плавным растяжением). */
+    private static void runBloomHalf(int w, int h, Params p) {
+        Minecraft mc = Minecraft.getMinecraft();
+        int hw = (w + 1) / 2;
+        int hh = (h + 1) / 2;
+        if (halfFb == null || halfFb.framebufferWidth != hw || halfFb.framebufferHeight != hh) {
+            if (halfFb != null) {
+                halfFb.deleteFramebuffer();
+            }
+            halfFb = new Framebuffer(hw, hh, false);
+            halfFb.setFramebufferFilter(GL11.GL_LINEAR);
+        }
+        int[] r = p.rect == null ? new int[] {0, 0, w, h} : p.rect;
+        // считаем с запасом в два пикселя, чтобы растяжение у краёв не цепляло нетронутые точки
+        double qx0 = Math.max(0.0, Math.floor(r[0] / 2.0) - 2.0);
+        double qy0 = Math.max(0.0, Math.floor(r[1] / 2.0) - 2.0);
+        double qx1 = Math.min(hw, Math.ceil(r[2] / 2.0) + 2.0);
+        double qy1 = Math.min(hh, Math.ceil(r[3] / 2.0) + 2.0);
+        halfFb.bindFramebuffer(true);
+        shaderPass(w, h, p, hw, hh, true, new double[] {qx0, qy0, qx1, qy1});
+        mc.getFramebuffer().bindFramebuffer(true);
+
+        // добавляем результат к кадру: ONE + ONE (как прибавление добавки к цвету), текстура читается с плавным растяжением
+        GlStateManager.disableDepth();
+        GlStateManager.depthMask(false);
+        GlStateManager.disableCull();
+        GlStateManager.disableLighting();
+        GlStateManager.disableAlpha();
+        GlStateManager.disableFog();
+        GlStateManager.matrixMode(5889);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        GlStateManager.ortho(0.0, w, 0.0, h, -1.0, 1.0);
+        GlStateManager.matrixMode(5888);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
+        GlStateManager.enableTexture2D();
+        halfFb.bindFramebufferTexture();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ZERO);
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        double x0 = r[0];
+        double y0 = r[1];
+        double x1 = r[2];
+        double y1 = r[3];
+        double fw = hw * 2.0;
+        double fh = hh * 2.0;
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.getBuffer();
+        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        buf.pos(x0, y0, 0.0).tex(x0 / fw, y0 / fh).endVertex();
+        buf.pos(x1, y0, 0.0).tex(x1 / fw, y0 / fh).endVertex();
+        buf.pos(x1, y1, 0.0).tex(x1 / fw, y1 / fh).endVertex();
+        buf.pos(x0, y1, 0.0).tex(x0 / fw, y1 / fh).endVertex();
+        tess.draw();
+        GlStateManager.disableBlend();
+        GlStateManager.matrixMode(5889);
+        GlStateManager.popMatrix();
+        GlStateManager.matrixMode(5888);
+        GlStateManager.popMatrix();
+        GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
+        GlStateManager.enableAlpha();
+        GlStateManager.enableCull();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /**
+     * Рисует прямоугольник {@code q} (в пикселях цели размера {@code tw} на {@code th}) шейдером света. Для цели меньше кадра пиксельные размеры
+     * (радиус размытия, радиус области) уменьшаются во столько же раз, а {@code only} просит записать только добавку свечения.
+     */
+    private static void shaderPass(int w, int h, Params p, int tw, int th, boolean only, double[] q) {
+        double scale = tw / (double) w;
         GlStateManager.disableDepth();
         GlStateManager.depthMask(false);
         GlStateManager.disableCull();
@@ -210,7 +303,7 @@ final class AnomalyLightPost {
         GlStateManager.matrixMode(5889);
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
-        GlStateManager.ortho(0.0, w, 0.0, h, -1.0, 1.0);
+        GlStateManager.ortho(0.0, tw, 0.0, th, -1.0, 1.0);
         GlStateManager.matrixMode(5888);
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
@@ -225,7 +318,7 @@ final class AnomalyLightPost {
         GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
 
         GL20.glUseProgram(AnomalyLightShader.program());
-        GL20.glUniform2f(AnomalyLightShader.uScreen, w, h);
+        GL20.glUniform2f(AnomalyLightShader.uScreen, tw, th);
         GL20.glUniform1i(AnomalyLightShader.uScene, 0);
         GL20.glUniform1i(AnomalyLightShader.uBase, 1);
         GL20.glUniform1i(AnomalyLightShader.uDepth, 2);
@@ -237,22 +330,19 @@ final class AnomalyLightPost {
         GL20.glUniform1f(AnomalyLightShader.uLight, (float) p.light);
         GL20.glUniform1f(AnomalyLightShader.uDark, (float) p.dark);
         GL20.glUniform1f(AnomalyLightShader.uBloom, (float) p.bloom);
-        GL20.glUniform1f(AnomalyLightShader.uBloomPx, (float) p.bloomPx);
-        GL20.glUniform1f(AnomalyLightShader.uRegionPx, (float) p.regionPx);
+        GL20.glUniform1f(AnomalyLightShader.uBloomPx, (float) (p.bloomPx * scale));
+        GL20.glUniform1f(AnomalyLightShader.uRegionPx, (float) (p.regionPx * scale));
         GL20.glUniform3f(AnomalyLightShader.uTint, (float) p.tint[0], (float) p.tint[1], (float) p.tint[2]);
         GL20.glUniform3f(AnomalyLightShader.uBloomTint, (float) p.bloomTint[0], (float) p.bloomTint[1], (float) p.bloomTint[2]);
+        GL20.glUniform1f(AnomalyLightShader.uOnly, only ? 1.0F : 0.0F);
 
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
-        double qx0 = p.rect == null ? 0.0 : p.rect[0];
-        double qy0 = p.rect == null ? 0.0 : p.rect[1];
-        double qx1 = p.rect == null ? w : p.rect[2];
-        double qy1 = p.rect == null ? h : p.rect[3];
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
-        buf.pos(qx0, qy0, 0.0).endVertex();
-        buf.pos(qx1, qy0, 0.0).endVertex();
-        buf.pos(qx1, qy1, 0.0).endVertex();
-        buf.pos(qx0, qy1, 0.0).endVertex();
+        buf.pos(q[0], q[1], 0.0).endVertex();
+        buf.pos(q[2], q[1], 0.0).endVertex();
+        buf.pos(q[2], q[3], 0.0).endVertex();
+        buf.pos(q[0], q[3], 0.0).endVertex();
         tess.draw();
         GL20.glUseProgram(0);
 

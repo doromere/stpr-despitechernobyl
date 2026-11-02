@@ -51,10 +51,12 @@ final class AnomalyLightShader {
             + "uniform float uRegionPx;\n"
             + "uniform vec3 uTint;\n"
             + "uniform vec3 uBloomTint;\n"
+            + "uniform float uOnly;\n"
             + "varying vec2 vUv;\n"
             + "void main() {\n"
             + "    vec3 scene = texture2D(uScene, vUv).rgb;\n"
             + "    vec3 col = scene;\n"
+            + "    vec3 bloomAdd = vec3(0.0);\n"
             + "    if (uMode < 0.5) {\n"
             + "        float depth = texture2D(uDepth, vUv).r;\n"
             + "        col = scene * (1.0 - uDark);\n"
@@ -88,9 +90,12 @@ final class AnomalyLightShader {
             + "                acc += max(texture2D(uScene, vUv + o * 0.3).rgb - texture2D(uBase, vUv + o * 0.3).rgb, vec3(0.0)) * w;\n"
             + "                ws += w * 2.0;\n"
             + "            }\n"
-            + "            col += (acc / ws) * uBloom * region * uBloomTint;\n"
+            + "            bloomAdd = (acc / ws) * uBloom * region * uBloomTint;\n"
+            + "            col += bloomAdd;\n"
             + "        }\n"
-            + "    }\n"            + "    gl_FragColor = vec4(col, 1.0);\n"
+            + "    }\n"
+            // uOnly: считаем только добавку свечения (для половинного разрешения: потом она добавляется к кадру)
+            + "    gl_FragColor = vec4(uOnly > 0.5 ? bloomAdd : col, 1.0);\n"
             + "}\n";
 
     private static int program = -1;
@@ -112,6 +117,7 @@ final class AnomalyLightShader {
     static int uRegionPx;
     static int uTint;
     static int uBloomTint;
+    static int uOnly;
 
     private AnomalyLightShader() {
     }
@@ -156,6 +162,7 @@ final class AnomalyLightShader {
             uRegionPx = GL20.glGetUniformLocation(p, "uRegionPx");
             uTint = GL20.glGetUniformLocation(p, "uTint");
             uBloomTint = GL20.glGetUniformLocation(p, "uBloomTint");
+            uOnly = GL20.glGetUniformLocation(p, "uOnly");
             program = p;
             return true;
         } catch (RuntimeException e) {
