@@ -52,6 +52,9 @@ public class ModConfig {
         @Config.Comment("Красить дальний туман в цвет горизонта неба (иначе туман ванильный и на фоне неба виден шов).")
         public boolean fogFromSky = true;
 
+        @Config.Comment("Небо выброса на шейдере: живые багровые тучи, зарево, воронка и молнии-деревья (во втором предупреждении и в волне). Выключите, если видеокарта слабая или шейдеры не работают: тогда небо выброса берётся из картинки (emissionName).")
+        public boolean emissionShader = true;
+
         @Config.Comment("Небо выброса: во втором предупреждении и в волне игра плавно меняет небо на это (даже если своё небо выключено), потом возвращает прежнее. Файлы граней: textures/sky/<имя>_<px|nx|py|ny|pz|nz>.png. Пока это заглушка (tools/gen_emission_sky.py), своё небо кладётся в art/sky/emission.dds и собирается tools/prepare_skybox.py. Пусто: небо выброса выключено.")
         public String emissionName = "emission";
     }

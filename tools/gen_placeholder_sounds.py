@@ -138,6 +138,17 @@ def end_tone():
     return hum * 0.5 + n1 * 0.45 + n2 * 0.55
 
 
+def thunder():
+    """Раскат грома: низкий шум нарастает и перекатывается несколькими волнами, затухает за 4 секунды."""
+    sec = 4.2
+    tt = t(sec)
+    n = lowpass(rng.randn(len(tt)), 0.05) * 5.0 + lowpass(rng.randn(len(tt)), 0.01) * 12.0
+    rolls = 0.55 + 0.45 * np.sin(2 * np.pi * (1.3 * tt + 0.8 * np.sin(2 * np.pi * 0.4 * tt)))
+    env_ = np.minimum(1.0, tt / 0.12) * np.exp(-tt * 0.85)
+    crack = lowpass(rng.randn(len(tt)), 0.4) * np.exp(-tt * 40.0) * 0.8
+    return n * rolls * env_ + crack
+
+
 SOUNDS = {
     "radiation_pulse__ph1": (heartbeat(), 2),
     "rad_level_up__ph1": (np.concatenate([beep(880, 0.12), np.zeros(int(SR * 0.05)), beep(1175, 0.16)]), 2),
@@ -165,6 +176,7 @@ SOUNDS = {
     "emission_wave__ph1": (rumble_loop(), 2),
     "emission_hit__ph1": (boom(), 2),
     "emission_end__ph1": (end_tone(), 2),
+    "emission_thunder__ph1": (thunder(), 2),
 }
 
 

@@ -105,6 +105,7 @@ public final class ClientEmissionState {
             long now = System.nanoTime();
             EmissionSounds.onEvent(t, eventStage, eventCovered);
             if (t == EmissionEvent.Type.PULSE) {
+                EmissionStorm.burst(eventStage);
                 pulseNanos = now;
                 pulseStage = eventStage;
                 pulseCovered = eventCovered;

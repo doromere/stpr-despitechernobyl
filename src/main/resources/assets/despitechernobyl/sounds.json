@@ -299,6 +299,12 @@
       "despitechernobyl:emission_end__ph1"
     ]
   },
+  "emission_thunder": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:emission_thunder__ph1"
+    ]
+  },
   "anomaly_vortex_discharge": {
     "category": "block",
     "sounds": [

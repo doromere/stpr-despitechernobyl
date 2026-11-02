@@ -12,6 +12,8 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.sky.SkyLook;
+import ru.despitechernobyl.mc.client.emission.EmissionSky;
+import ru.despitechernobyl.mc.client.emission.EmissionSkyDome;
 import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
@@ -24,6 +26,7 @@ import ru.despitechernobyl.mc.config.ModConfig;
 public final class SkyHandler {
 
     private static final SkySphere SKY = new SkySphere();
+    private static final EmissionSkyDome DOME = new EmissionSkyDome();
     private static final IRenderHandler NO_CLOUDS = new IRenderHandler() {
         @Override
         public void render(float partialTicks, WorldClient world, Minecraft mc) {
@@ -48,6 +51,20 @@ public final class SkyHandler {
             return;
         }
         WorldProvider provider = world.provider;
+        // небо выброса на шейдере: во втором предупреждении и в волне вместо любого другого неба
+        if (provider.getDimension() == 0 && ModConfig.sky.emissionShader && EmissionSky.factor() > 0.001 && !SkyState.emissionName().isEmpty()
+                && EmissionSkyDome.available()) {
+            if (provider.getSkyRenderer() != DOME) {
+                provider.setSkyRenderer(DOME);
+                provider.setCloudRenderer(NO_CLOUDS);
+            }
+            return;
+        }
+        if (provider.getSkyRenderer() == DOME) {
+            provider.setSkyRenderer(null);
+            provider.setCloudRenderer(null);
+            SkyState.get().reset();
+        }
         boolean want = provider.getDimension() == 0 && (ModConfig.sky.active || SkyState.emissionWanted()) && SkyState.get().update();
         if (want) {
             if (!installedOn(provider)) {
@@ -65,6 +82,15 @@ public final class SkyHandler {
     @SubscribeEvent
     public static void onFogColor(EntityViewRenderEvent.FogColors event) {
         WorldClient world = Minecraft.getMinecraft().world;
+        if (world != null && world.provider.getSkyRenderer() == DOME && !event.getState().getMaterial().isLiquid()) {
+            // небо выброса: туман красный, цвет по силе бури; плавно проявляется вместе с небом
+            double[] f = EmissionSkyDome.fogColorNow();
+            double k = EmissionSky.factor();
+            event.setRed((float) (event.getRed() + (f[0] - event.getRed()) * k));
+            event.setGreen((float) (event.getGreen() + (f[1] - event.getGreen()) * k));
+            event.setBlue((float) (event.getBlue() + (f[2] - event.getBlue()) * k));
+            return;
+        }
         if (world == null || !ModConfig.sky.fogFromSky || !installedOn(world.provider) || event.getState().getMaterial().isLiquid()) {
             return;
         }

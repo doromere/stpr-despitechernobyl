@@ -65,6 +65,14 @@ public final class EmissionSounds {
         }
     }
 
+    /** Раскат грома после небесной молнии: {@code volume} 0..1 по близости молнии, тон слегка случайный. */
+    static void thunder(float volume) {
+        if (!ModConfig.ui.emissionSound) {
+            return;
+        }
+        UiSounds.play(ModSounds.EMISSION_THUNDER, volume, 0.85F + 0.25F * (float) Math.random());
+    }
+
     /** Играет ли сейчас гул волны. Для проверок. */
     public static boolean isWavePlaying() {
         return wave != null;
