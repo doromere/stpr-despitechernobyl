@@ -31,6 +31,8 @@ public final class EmissionStorm {
         /** Очаг света в туче без ветвистой молнии (нитей нет): небо мерцает изнутри, но мир почти не вспыхивает. */
         final boolean sheet;
         double age;
+        /** Построенные один раз вершины нитей для рисования ({@link SkyBoltDraw}); форма молнии за её жизнь не меняется. */
+        Object boltCache;
 
         Strike(List<SkyLightning.Bolt> bolts, double[] top, boolean burst, boolean sheet) {
             this.bolts = bolts;

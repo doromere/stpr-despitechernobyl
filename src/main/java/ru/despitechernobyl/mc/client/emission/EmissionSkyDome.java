@@ -102,9 +102,11 @@ public final class EmissionSkyDome extends IRenderHandler {
                 double limit = corner + 0.12; // запас на ширину свечения нити
                 cosLimit = limit >= Math.PI ? -2.0 : Math.cos(limit);
             }
+            SkyBoltDraw.begin();
             for (EmissionStorm.Strike s : strikes) {
-                SkyBoltDraw.draw(s.bolts, half * 0.92, worldPerPixel, halfPx * (s.burst ? 1.5 : 1.0), s.brightness() * EmissionSky.factor(), s.age, view, cosLimit);
+                SkyBoltDraw.draw(s, half * 0.92, worldPerPixel, halfPx * (s.burst ? 1.5 : 1.0), s.brightness() * EmissionSky.factor(), s.age, view, cosLimit);
             }
+            SkyBoltDraw.end();
         }
 
         GlStateManager.enableTexture2D();
