@@ -70,11 +70,11 @@ final class SkyBoltDraw {
             double half = halfPx * taper * worldPerPixel * radius;
             double endWidth = trunkLike ? 0.42 : 0.30;
             double endAlpha = trunkLike ? 0.70 : 0.06;
-            ribbon(pts, 3, radius, half * 5.5, endWidth, endAlpha, 3, PALETTE[0], (float) (a * 0.30));
-            ribbon(pts, 2, radius, half * 2.3, endWidth, endAlpha, 5, PALETTE[1], (float) Math.min(1.0, a * 0.95));
-            ribbon(pts, 1, radius, half * 0.95, endWidth, endAlpha, 5, PALETTE[2], (float) Math.min(1.0, a * 1.8));
+            ribbon(pts, 3, radius, half * 10.0, endWidth, endAlpha, 5, PALETTE[0], (float) (a * 0.42));
+            ribbon(pts, 2, radius, half * 4.0, endWidth, endAlpha, 5, PALETTE[1], (float) Math.min(1.0, a * 1.0));
+            ribbon(pts, 1, radius, half * 1.7, endWidth, endAlpha, 5, PALETTE[2], (float) Math.min(1.0, a * 2.0));
             if (b.depth <= 1) {
-                ribbon(pts, 1, radius, half * 0.38, endWidth, endAlpha, 3, PALETTE[3], (float) Math.min(1.0, a * 2.4));
+                ribbon(pts, 1, radius, half * 0.65, endWidth, endAlpha, 5, PALETTE[3], (float) Math.min(1.0, a * 2.6));
             }
         }
         GL14.glBlendEquation(GL14.GL_FUNC_ADD);
@@ -150,7 +150,7 @@ final class SkyBoltDraw {
         float[] prof = new float[lateral];
         for (int k = 0; k < lateral; k++) {
             double m = -1.0 + 2.0 * k / (lateral - 1);
-            prof[k] = (k == 0 || k == lateral - 1) ? 0.0F : (float) Math.exp(-4.84 * m * m);
+            prof[k] = (k == 0 || k == lateral - 1) ? 0.0F : (float) Math.exp(-2.8 * m * m);
         }
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
