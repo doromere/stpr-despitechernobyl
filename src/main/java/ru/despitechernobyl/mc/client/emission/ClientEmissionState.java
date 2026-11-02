@@ -24,6 +24,9 @@ public final class ClientEmissionState {
     private static volatile int pulseStage;
     private static volatile boolean pulseCovered;
     private static volatile long endNanos = -1L;
+    private static volatile long announceNanos = -1L;
+    private static volatile EmissionEvent.Type announceType = EmissionEvent.Type.END;
+    private static volatile int announceStage;
 
     private ClientEmissionState() {
     }
@@ -76,6 +79,21 @@ public final class ClientEmissionState {
         return t < 0 ? 1.0e9 : (System.nanoTime() - t) / 1.0e9;
     }
 
+    /** Секунд с последней крупной надписи по центру экрана (смена этапа), или очень много. */
+    public static double secondsSinceAnnounce() {
+        long t = announceNanos;
+        return t < 0 ? 1.0e9 : (System.nanoTime() - t) / 1.0e9;
+    }
+
+    /** Какое событие объявлено крупной надписью (предупреждение, стадия, конец). */
+    public static EmissionEvent.Type getAnnounceType() {
+        return announceType;
+    }
+
+    public static int getAnnounceStage() {
+        return announceStage;
+    }
+
     public static void receiveState(final int newPhase, final int newStage, final float newSeconds, final boolean newCovered) {
         Minecraft.getMinecraft().addScheduledTask(() -> {
             EmissionPhase p = EmissionPhase.values()[Math.max(0, Math.min(EmissionPhase.values().length - 1, newPhase))];
@@ -99,8 +117,13 @@ public final class ClientEmissionState {
                 pulseNanos = now;
                 pulseStage = eventStage;
                 pulseCovered = eventCovered;
-            } else if (t == EmissionEvent.Type.END) {
-                endNanos = now;
+            } else {
+                if (t == EmissionEvent.Type.END) {
+                    endNanos = now;
+                }
+                announceNanos = now;
+                announceType = t;
+                announceStage = eventStage;
             }
         });
     }
@@ -111,5 +134,6 @@ public final class ClientEmissionState {
         stage = 0;
         pulseNanos = -1L;
         endNanos = -1L;
+        announceNanos = -1L;
     }
 }
