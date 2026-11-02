@@ -81,10 +81,25 @@ public final class EmissionHandler {
                 if (e.getType() == EmissionEvent.Type.PULSE && player.dimension == 0) {
                     hit(data.getClock().getSettings(), player, e.getStage(), covered);
                 }
-                ModNetwork.CHANNEL.sendTo(new PacketEmissionEvent(e.getType().ordinal(), e.getStage(), covered), player);
+                ModNetwork.CHANNEL.sendTo(new PacketEmissionEvent(e.getType().ordinal(), e.getStage(), covered, (float) durationOf(e, data.getClock().getSettings())), player);
             }
         }
         sendStateToAll(world, data);
+    }
+
+    /** Сколько секунд длится этап, который начало событие (для окна сообщения на клиенте); у удара и конца 0. */
+    static double durationOf(EmissionEvent e, EmissionSettings settings) {
+        switch (e.getType()) {
+            case WARNING_1:
+                return settings.getWarning1Seconds();
+            case WARNING_2:
+                return settings.getWarning2Seconds();
+            case WAVE_START:
+            case STAGE:
+                return settings.stageSeconds(e.getStage());
+            default:
+                return 0.0;
+        }
     }
 
     /** Один удар по игроку: творческий режим и наблюдатели не страдают (если не включено в настройках), в укрытии урона нет. */
