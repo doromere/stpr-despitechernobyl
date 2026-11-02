@@ -16,7 +16,7 @@ import ru.despitechernobyl.core.emission.StormRules;
 
 /**
  * Небо выброса вместо ванильного (ставится на время второго предупреждения и волны, см. {@code SkyHandler}): куб вокруг камеры с шейдером
- * {@link EmissionSkyShader} (живые багровые тучи, зарево, воронка к зениту) и поверх, складываясь со светом, небесные молнии-деревья
+ * {@link EmissionSkyShader} (живые багровые тучи без общего разворота, зарево, вспышки внутри туч) и поверх, складываясь со светом, небесные молнии-деревья
  * ({@link SkyBoltDraw}). Земля рисуется после неба и закрывает нижние концы молний. Силу и время берёт у {@link EmissionStorm}.
  */
 @SideOnly(Side.CLIENT)
@@ -26,7 +26,7 @@ public final class EmissionSkyDome extends IRenderHandler {
     private static final double GLOW_AZIMUTH = Math.toRadians(-40.0);
     private static final double GLOW_ELEVATION = Math.toRadians(32.0);
     /** Толщина ствола молнии в пикселях экрана (полуширина). */
-    private static final double BOLT_HALF_PX = 2.4;
+    private static final double BOLT_HALF_PX = 2.0;
 
     /** Умеет ли видеокарта шейдер неба выброса (собирается при первом вызове). */
     public static boolean available() {
@@ -73,7 +73,7 @@ public final class EmissionSkyDome extends IRenderHandler {
         drawCube(half);
         GL20.glUseProgram(0);
 
-        // молнии: складываем со светом неба
+        // молнии: ленты с мягким краем, слои берут наибольшее (см. SkyBoltDraw)
         List<EmissionStorm.Strike> strikes = EmissionStorm.strikes();
         if (!strikes.isEmpty()) {
             double fovRad = Math.toRadians(Math.max(30.0, Math.min(110.0, mc.gameSettings.fovSetting)));
@@ -82,7 +82,7 @@ public final class EmissionSkyDome extends IRenderHandler {
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ZERO);
             for (EmissionStorm.Strike s : strikes) {
-                SkyBoltDraw.draw(s.bolts, half * 0.92, worldPerPixel, halfPx * (s.burst ? 1.5 : 1.0), s.brightness() * EmissionSky.factor());
+                SkyBoltDraw.draw(s.bolts, half * 0.92, worldPerPixel, halfPx * (s.burst ? 1.5 : 1.0), s.brightness() * EmissionSky.factor(), s.age);
             }
         }
 

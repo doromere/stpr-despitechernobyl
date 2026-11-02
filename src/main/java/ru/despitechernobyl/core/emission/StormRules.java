@@ -86,6 +86,18 @@ public final class StormRules {
         return 0.95 * (1.0 - fade) * (1.0 - fade);
     }
 
+    /**
+     * Через сколько секунд после предыдущей вспыхивает следующий «очаг» света внутри туч (без ветвистой молнии, просто туча подсвечивается
+     * изнутри): {min, max}; чем сильнее буря, тем чаще. При очень слабой буре (меньше 0.2) их нет: {-1, -1}.
+     */
+    public static double[] sheetDelayRange(double intensity) {
+        if (Double.isNaN(intensity) || intensity < 0.2) {
+            return new double[] {-1.0, -1.0};
+        }
+        double k = Math.min(1.0, intensity);
+        return new double[] {lerp(2.2, 0.5, k), lerp(5.0, 1.6, k)};
+    }
+
     /** Сколько живёт одна молния, секунд. */
     public static final double LIFE_SECONDS = 0.62;
 

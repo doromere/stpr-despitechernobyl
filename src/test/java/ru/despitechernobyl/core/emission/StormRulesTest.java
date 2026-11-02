@@ -114,4 +114,17 @@ public class StormRulesTest {
         assertTrue(StormRules.vignetteAlpha(1.0, 1.0) > StormRules.vignetteAlpha(1.0, 0.0));
         assertTrue(StormRules.vignetteAlpha(1.0, 1.0) <= 1.0);
     }
+
+    @Test
+    public void sheetFlickersAppearInStrongStormsAndGetMoreFrequent() {
+        assertEquals(-1.0, StormRules.sheetDelayRange(0.0)[0], 1e-12);
+        assertEquals(-1.0, StormRules.sheetDelayRange(0.1)[0], 1e-12);
+        assertEquals(-1.0, StormRules.sheetDelayRange(Double.NaN)[0], 1e-12);
+        double[] mid = StormRules.sheetDelayRange(0.45);
+        double[] full = StormRules.sheetDelayRange(1.0);
+        assertTrue(mid[0] > 0.0 && mid[1] >= mid[0]);
+        assertTrue(full[0] > 0.0 && full[1] >= full[0]);
+        assertTrue(mid[0] > full[0] && mid[1] > full[1]);
+        assertEquals(full[0], StormRules.sheetDelayRange(5.0)[0], 1e-12);
+    }
 }

@@ -46,7 +46,7 @@ public final class SkyLightning {
 
         double[] top = {0.0, topElevation};
         double[] bottom = {sway * (0.5 + 0.5 * rng.nextDouble()) * (rng.nextBoolean() ? 1.0 : -1.0), bottomElevation};
-        double[][] trunk = jag(rng, top, bottom, 6, 0.16);
+        double[][] trunk = chaikin(jag(rng, top, bottom, 7, 0.085, 2.1));
         flat.add(trunk);
         meta.add(new int[] {0});
         powers.add(1.0);
@@ -56,7 +56,7 @@ public final class SkyLightning {
         for (int i = 3; i < trunk.length - 2 && flat.size() < MAX_BOLTS; i++) {
             double along = i / (double) (trunk.length - 1);
             boolean nearCloud = along < 0.22;
-            double chance = nearCloud ? 0.34 : 0.15;
+            double chance = nearCloud ? 0.085 : 0.034; // точек у ствола в четыре раза больше, чем раньше: шанс на точку меньше
             if (rng.nextDouble() >= chance) {
                 continue;
             }
@@ -64,6 +64,9 @@ public final class SkyLightning {
             double side = rng.nextBoolean() ? 1.0 : -1.0;
             double angle = Math.toRadians(25.0 + 50.0 * rng.nextDouble()) * side;
             double[] dir = rotate(tangent, angle);
+            if (!nearCloud) {
+                dir = unit2(dir[0], Math.min(dir[1], -0.35)); // ниже тучи ветви идут вниз, как у настоящей молнии
+            }
             double length = trunkLen * (nearCloud ? 0.30 + 0.55 * rng.nextDouble() : 0.12 + 0.28 * rng.nextDouble());
             grow(flat, meta, powers, rng, trunk[i], dir, length, 1, 0.7, bottomElevation - 0.06);
         }
@@ -101,7 +104,7 @@ public final class SkyLightning {
             return;
         }
         double[] end = {start[0] + dir[0] * length, Math.max(floor, start[1] + dir[1] * length)};
-        double[][] pts = jag(rng, start, end, depth == 1 ? 5 : 4, 0.2);
+        double[][] pts = chaikin(jag(rng, start, end, depth == 1 ? 6 : 5, 0.10, 2.0));
         flat.add(pts);
         meta.add(new int[] {depth});
         powers.add(power);
@@ -109,17 +112,41 @@ public final class SkyLightning {
             return;
         }
         for (int i = 2; i < pts.length - 1 && flat.size() < MAX_BOLTS; i++) {
-            if (rng.nextDouble() >= 0.13) {
+            if (rng.nextDouble() >= 0.045) {
                 continue;
             }
             double[] tangent = unit2(pts[i + 1][0] - pts[i - 1][0], pts[i + 1][1] - pts[i - 1][1]);
-            double[] child = rotate(tangent, Math.toRadians(25.0 + 45.0 * rng.nextDouble()) * (rng.nextBoolean() ? 1.0 : -1.0));
+            double[] child = rotate(tangent, Math.toRadians(22.0 + 38.0 * rng.nextDouble()) * (rng.nextBoolean() ? 1.0 : -1.0));
+            child = unit2(child[0], Math.min(child[1], -0.2));
             grow(flat, meta, powers, rng, pts[i], child, length * (0.25 + 0.30 * rng.nextDouble()), depth + 1, power * 0.65, floor);
         }
     }
 
-    /** Ломаная от {@code a} к {@code b} смещением середины: {@code levels} делений (точек 2^levels + 1), сдвиг уменьшается в 1.9 раза на каждом делении. */
-    static double[][] jag(Random rng, double[] a, double[] b, int levels, double amp) {
+    /**
+     * Сглаживает углы ломаной (один проход Чайкина): каждый угол срезается, получается живой изгиб без прямых углов-«ступенек»; начало и конец
+     * остаются на месте. Мелкая неровность сохраняется, потому что после смещения середины отрезки уже очень короткие.
+     */
+    static double[][] chaikin(double[][] p) {
+        int n = p.length;
+        if (n < 3) {
+            return p;
+        }
+        List<double[]> out = new ArrayList<>(2 * n);
+        out.add(p[0]);
+        for (int i = 0; i < n - 1; i++) {
+            if (i > 0) {
+                out.add(new double[] {0.75 * p[i][0] + 0.25 * p[i + 1][0], 0.75 * p[i][1] + 0.25 * p[i + 1][1]});
+            }
+            if (i < n - 2) {
+                out.add(new double[] {0.25 * p[i][0] + 0.75 * p[i + 1][0], 0.25 * p[i][1] + 0.75 * p[i + 1][1]});
+            }
+        }
+        out.add(p[n - 1]);
+        return out.toArray(new double[0][]);
+    }
+
+    /** Ломаная от {@code a} к {@code b} смещением середины: {@code levels} делений (точек 2^levels + 1), сдвиг уменьшается в {@code decay} раз на каждом делении. */
+    static double[][] jag(Random rng, double[] a, double[] b, int levels, double amp, double decay) {
         int n = (1 << levels) + 1;
         double[][] pts = new double[n][];
         pts[0] = a.clone();
@@ -140,7 +167,7 @@ public final class SkyLightning {
                 pts[i + half] = new double[] {(p0[0] + p1[0]) * 0.5 + nx * shift, (p0[1] + p1[1]) * 0.5 + ny * shift};
             }
             step = half;
-            scale /= 1.9;
+            scale /= decay;
         }
         return pts;
     }

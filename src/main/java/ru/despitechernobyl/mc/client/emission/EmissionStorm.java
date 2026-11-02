@@ -1,6 +1,7 @@
 package ru.despitechernobyl.mc.client.emission;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.client.Minecraft;
@@ -27,21 +28,31 @@ public final class EmissionStorm {
         final List<SkyLightning.Bolt> bolts;
         final double[] top;
         final boolean burst;
+        /** Очаг света в туче без ветвистой молнии (нитей нет): небо мерцает изнутри, но мир почти не вспыхивает. */
+        final boolean sheet;
         double age;
 
-        Strike(List<SkyLightning.Bolt> bolts, double[] top, boolean burst) {
+        Strike(List<SkyLightning.Bolt> bolts, double[] top, boolean burst, boolean sheet) {
             this.bolts = bolts;
             this.top = top;
             this.burst = burst;
+            this.sheet = sheet;
         }
 
         double brightness() {
+            if (sheet) {
+                return StormRules.strikeBrightness(age * 1.35) * SHEET_BRIGHTNESS;
+            }
             return StormRules.strikeBrightness(age) * (burst ? 1.0 : 0.75);
         }
     }
 
     private static final double INTENSITY_SMOOTHING_SECONDS = 2.5;
     private static final double[] NO_SPOT = {0.0, 0.0, 0.0, 0.0};
+    /** Яркость очага в туче (у ветвистой молнии до 1). */
+    private static final double SHEET_BRIGHTNESS = 0.42;
+    /** Какую долю очаг даёт в вспышку мира (туман, цвет земли): совсем немного. */
+    private static final double SHEET_WORLD_SHARE = 0.25;
 
     private static final Random RANDOM = new Random();
     private static final List<Strike> STRIKES = new ArrayList<>();
@@ -52,6 +63,7 @@ public final class EmissionStorm {
     private static double clock;
     private static double nextStrike = 4.0;
     private static double sinceStrike = 99.0;
+    private static double nextSheet = 2.0;
     private static long lastNanos = -1L;
 
     private EmissionStorm() {
@@ -80,7 +92,7 @@ public final class EmissionStorm {
     static double skyFlash() {
         double best = 0.0;
         for (Strike s : STRIKES) {
-            best = Math.max(best, s.brightness());
+            best = Math.max(best, s.brightness() * (s.sheet ? SHEET_WORLD_SHARE : 1.0));
         }
         return best;
     }
@@ -89,7 +101,7 @@ public final class EmissionStorm {
     static double screenFlash() {
         double best = 0.0;
         for (Strike s : STRIKES) {
-            best = Math.max(best, s.brightness() * (s.burst ? 0.0 : 0.30));
+            best = Math.max(best, s.brightness() * (s.burst || s.sheet ? 0.0 : 0.30));
         }
         return best;
     }
@@ -99,18 +111,23 @@ public final class EmissionStorm {
         return StormRules.blackout(sinceStrike) * (0.35 + 0.65 * intensity);
     }
 
-    /** Направление и сила светящегося места в туче (молния внутри): {x, y, z, сила}, или нули. */
+    /** Направление и сила светящегося места в туче (молния или очаг внутри): {x, y, z, сила}, или нули. Настоящие молнии идут раньше очагов. */
     static double[] spot(int index) {
         int n = 0;
-        for (Strike s : STRIKES) {
-            double b = s.brightness();
-            if (b < 0.02) {
-                continue;
+        for (int pass = 0; pass < 2; pass++) {
+            for (Strike s : STRIKES) {
+                if (s.sheet != (pass == 1)) {
+                    continue;
+                }
+                double b = s.brightness();
+                if (b < 0.02) {
+                    continue;
+                }
+                if (n == index) {
+                    return new double[] {s.top[0], s.top[1], s.top[2], b};
+                }
+                n++;
             }
-            if (n == index) {
-                return new double[] {s.top[0], s.top[1], s.top[2], b};
-            }
-            n++;
         }
         return NO_SPOT;
     }
@@ -148,12 +165,19 @@ public final class EmissionStorm {
         double sway = Math.toRadians(5.0 + 9.0 * RANDOM.nextDouble());
         List<SkyLightning.Bolt> bolts = SkyLightning.generate(RANDOM.nextLong(), viewAz + offset, top, bottom, sway, 1.0);
         double[] topDir = SkyLightning.toSphere(viewAz + offset, top, 1.0);
-        STRIKES.add(new Strike(bolts, topDir, burst));
+        STRIKES.add(new Strike(bolts, topDir, burst, false));
         sinceStrike = 0.0;
         double delay = StormRules.thunderDelay(RANDOM.nextDouble());
         if (index == 0) { // гром один на залп
             THUNDER.add(new double[] {delay, StormRules.thunderVolume(delay, burst)});
         }
+    }
+
+    /** Очаг света внутри тучи в случайном месте неба: без нитей и грома, небо просто мерцает изнутри. */
+    private static void spawnSheet() {
+        double az = RANDOM.nextDouble() * Math.PI * 2.0;
+        double el = Math.toRadians(8.0 + 55.0 * RANDOM.nextDouble());
+        STRIKES.add(new Strike(Collections.<SkyLightning.Bolt>emptyList(), SkyLightning.toSphere(az, el, 1.0), false, true));
     }
 
     @SubscribeEvent
@@ -191,10 +215,18 @@ public final class EmissionStorm {
                 schedule();
             }
         }
+        double[] sheetRange = StormRules.sheetDelayRange(intensity);
+        if (sheetRange[0] > 0.0) {
+            nextSheet -= dt;
+            if (nextSheet <= 0.0) {
+                spawnSheet();
+                nextSheet = sheetRange[0] + (sheetRange[1] - sheetRange[0]) * RANDOM.nextDouble();
+            }
+        }
         for (int i = STRIKES.size() - 1; i >= 0; i--) {
             Strike s = STRIKES.get(i);
             s.age += dt;
-            if (s.age > StormRules.LIFE_SECONDS) {
+            if (s.age > StormRules.LIFE_SECONDS * (s.sheet ? 0.74 : 1.0)) {
                 STRIKES.remove(i);
             }
         }
@@ -213,5 +245,6 @@ public final class EmissionStorm {
         THUNDER.clear();
         intensity = 0.0;
         sinceStrike = 99.0;
+        nextSheet = 2.0;
     }
 }
