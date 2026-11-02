@@ -51,6 +51,9 @@ public class ModConfig {
 
         @Config.Comment("Красить дальний туман в цвет горизонта неба (иначе туман ванильный и на фоне неба виден шов).")
         public boolean fogFromSky = true;
+
+        @Config.Comment("Небо выброса: во втором предупреждении и в волне игра плавно меняет небо на это (даже если своё небо выключено), потом возвращает прежнее. Файлы граней: textures/sky/<имя>_<px|nx|py|ny|pz|nz>.png. Пока это заглушка (tools/gen_emission_sky.py), своё небо кладётся в art/sky/emission.dds и собирается tools/prepare_skybox.py. Пусто: небо выброса выключено.")
+        public String emissionName = "emission";
     }
 
     public static class Ui {
@@ -121,6 +124,9 @@ public class ModConfig {
 
         @Config.Comment("Фоновый треск счётчика в зоне заражения.")
         public boolean geigerSound = true;
+
+        @Config.Comment("Звуки выброса: сирена предупреждений, гул волны, удары и конец (пока это заглушки, настоящие запишет автор).")
+        public boolean emissionSound = true;
 
         @Config.Comment("Фоновый звук пси-зоны.")
         public boolean psiSound = true;

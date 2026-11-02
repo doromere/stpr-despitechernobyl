@@ -275,6 +275,30 @@
       "despitechernobyl:anomaly_bubble_arrive"
     ]
   },
+  "emission_siren": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:emission_siren__ph1"
+    ]
+  },
+  "emission_wave": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:emission_wave__ph1"
+    ]
+  },
+  "emission_hit": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:emission_hit__ph1"
+    ]
+  },
+  "emission_end": {
+    "category": "player",
+    "sounds": [
+      "despitechernobyl:emission_end__ph1"
+    ]
+  },
   "anomaly_vortex_discharge": {
     "category": "block",
     "sounds": [
