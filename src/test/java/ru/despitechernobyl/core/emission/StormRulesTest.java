@@ -127,4 +127,18 @@ public class StormRulesTest {
         assertTrue(mid[0] > full[0] && mid[1] > full[1]);
         assertEquals(full[0], StormRules.sheetDelayRange(5.0)[0], 1e-12);
     }
+
+    @Test
+    public void flashLightsUpTheWorldColorGrade() {
+        double[] base = StormRules.gradeMultiply(1.0);
+        double[] calm = StormRules.gradeMultiply(1.0, 0.0);
+        double[] flash = StormRules.gradeMultiply(1.0, 1.0);
+        for (int i = 0; i < 3; i++) {
+            assertEquals(base[i], calm[i], 1e-12);
+            assertTrue(flash[i] >= base[i] && flash[i] <= 1.0);
+        }
+        assertEquals(1.0, flash[0], 1e-12);
+        assertTrue("синий налёт при полной вспышке почти исчезает", flash[2] > 0.9);
+        assertEquals(StormRules.gradeMultiply(1.0, 1.0)[1], StormRules.gradeMultiply(1.0, 7.0)[1], 1e-12);
+    }
 }

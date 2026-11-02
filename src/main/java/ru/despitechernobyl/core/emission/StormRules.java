@@ -152,6 +152,22 @@ public final class StormRules {
         return new double[] {1.0, 1.0 - 0.45 * i, 1.0 - 0.68 * i};
     }
 
+    /**
+     * Цвет мира во время вспышки молнии: молния освещает всё белым светом, красный налёт на миг бледнеет, потом возвращается. Без этого
+     * красное умножение перекрашивало бы белые молнии в оранжевые. {@code flash} 0..1 (блеск молний), при 1 налёт ослабевает на 90%.
+     */
+    public static double[] gradeMultiply(double intensity, double flash) {
+        double[] g = gradeMultiply(intensity);
+        double lift = GRADE_LIFT * clamp01(flash);
+        for (int i = 0; i < g.length; i++) {
+            g[i] += (1.0 - g[i]) * lift;
+        }
+        return g;
+    }
+
+    /** Насколько вспышка осветляет цвет мира (доля от красного налёта). */
+    private static final double GRADE_LIFT = 0.9;
+
     /** Прозрачность тёмно-красной вуали на весь экран. */
     public static double veilAlpha(double intensity) {
         return 0.05 + 0.20 * clamp01(intensity);
