@@ -56,11 +56,16 @@ EVENTS = {
     "anomaly_bubble_idle": ("ambient", True),    # пространственный пузырь в покое: медленное нарастание и спад (7.4 с), редко, раз в 20..35 секунд, пока игрок рядом
     "anomaly_bubble_depart": ("block", True),    # пузырь переносит (вспышка в шаре): глубокий низкий гул 3.8 с
     "anomaly_bubble_arrive": ("block", True),    # переносимый появился у выхода: удар и спад (4.7 с)
+    # выброс: звуки без привязки к месту, слышны везде одинаково (заглушки, настоящие запишет автор)
+    "emission_siren": ("player", False),  # сирена предупреждений: в предупреждении 1 один раз, в предупреждении 2 каждые 15 секунд
+    "emission_wave": ("player", False),   # гул волны: зацикливается всю волну, громче с каждой стадией
+    "emission_hit": ("player", False),    # удар выброса (каждые 15 секунд волны): громче и ниже с каждой стадией, под крышей тише
+    "emission_end": ("player", False),    # выброс закончился: спад и тишина
     "anomaly_vortex_discharge": ("block", True),  # воронка схлопнулась: хлопок и спад (играет строго в момент разряда, вместе с анимацией)
 }
 
 # события, которые игра проигрывает по кругу: из них делаются бесшовные петли (обрезается затухание в конце, конец сводится с началом)
-LOOPS = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "bio_level_1", "bio_level_2", "bio_level_3_death", "psi_level_1", "psi_level_2", "psi_level_3_death", "anomaly_vortex_idle", "anomaly_electra_idle", "anomaly_plasma_idle"}
+LOOPS = {"radiation_level_1", "radiation_level_2", "radiation_level_3_death", "bio_level_1", "bio_level_2", "bio_level_3_death", "psi_level_1", "psi_level_2", "psi_level_3_death", "anomaly_vortex_idle", "anomaly_electra_idle", "anomaly_plasma_idle", "emission_wave"}
 
 # усиление при конвертации, децибелы (по умолчанию 0). Нужно, если запись заметно тише остальных звуков.
 # Исходный файл в art/audio не меняется. Чтобы отключить, поставьте 0 или удалите строку и запустите prepare_sound.py ещё раз.

@@ -44,8 +44,7 @@ final class SkySphere extends IRenderHandler {
     public void render(float partialTicks, WorldClient world, Minecraft mc) {
         SkyState state = SkyState.get();
         double sun = world.getSunBrightnessFactor(partialTicks);
-        double bright = SkyLook.brightness(sun, ModConfig.sky.nightBrightness, ModConfig.sky.brightness);
-        double[] tint = SkyLook.tint(sun);
+        double[] k = state.colorFactor(sun);
         double fade = state.fade();
         GlStateManager.disableFog();
         GlStateManager.disableAlpha();
@@ -60,9 +59,9 @@ final class SkySphere extends IRenderHandler {
         GlStateManager.rotate((float) SkyLook.rotationDegrees(world.getTotalWorldTime(), partialTicks, ModConfig.sky.rotationSpeed), 0.0F, 1.0F, 0.0F);
         double far = mc.gameSettings.renderDistanceChunks * 16.0 * Math.sqrt(2.0);
         double half = Math.max(8.0, Math.min(90.0, far / Math.sqrt(3.0) * 0.95)); // углы куба должны попадать в дальнюю плоскость
-        float r = (float) (bright * tint[0]);
-        float g = (float) (bright * tint[1]);
-        float b = (float) (bright * tint[2]);
+        float r = (float) k[0];
+        float g = (float) k[1];
+        float b = (float) k[2];
         if (fade < 1.0 && state.previous() != null) {
             drawCube(mc, state.previous(), half, r, g, b, 1.0F);
             drawCube(mc, state.current(), half, r, g, b, (float) fade);

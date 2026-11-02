@@ -48,7 +48,7 @@ public final class SkyHandler {
             return;
         }
         WorldProvider provider = world.provider;
-        boolean want = provider.getDimension() == 0 && ModConfig.sky.active && SkyState.get().update();
+        boolean want = provider.getDimension() == 0 && (ModConfig.sky.active || SkyState.emissionWanted()) && SkyState.get().update();
         if (want) {
             if (!installedOn(provider)) {
                 provider.setSkyRenderer(SKY);
@@ -57,6 +57,7 @@ public final class SkyHandler {
         } else if (installedOn(provider)) {
             provider.setSkyRenderer(null);
             provider.setCloudRenderer(null);
+            SkyState.get().reset();
         }
     }
 
@@ -75,10 +76,9 @@ public final class SkyHandler {
         float[] now = SkySphere.horizon(state.current());
         float[] old = state.previous() == null ? now : SkySphere.horizon(state.previous());
         double sun = world.getSunBrightnessFactor((float) event.getRenderPartialTicks());
-        double bright = SkyLook.brightness(sun, ModConfig.sky.nightBrightness, ModConfig.sky.brightness);
-        double[] tint = SkyLook.tint(sun);
-        event.setRed((float) ((old[0] + (now[0] - old[0]) * fade) * bright * tint[0]));
-        event.setGreen((float) ((old[1] + (now[1] - old[1]) * fade) * bright * tint[1]));
-        event.setBlue((float) ((old[2] + (now[2] - old[2]) * fade) * bright * tint[2]));
+        double[] k = state.colorFactor(sun);
+        event.setRed((float) ((old[0] + (now[0] - old[0]) * fade) * k[0]));
+        event.setGreen((float) ((old[1] + (now[1] - old[1]) * fade) * k[1]));
+        event.setBlue((float) ((old[2] + (now[2] - old[2]) * fade) * k[2]));
     }
 }

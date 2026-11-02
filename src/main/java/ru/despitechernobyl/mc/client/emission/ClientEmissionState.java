@@ -103,6 +103,7 @@ public final class ClientEmissionState {
         Minecraft.getMinecraft().addScheduledTask(() -> {
             EmissionEvent.Type t = EmissionEvent.Type.values()[Math.max(0, Math.min(EmissionEvent.Type.values().length - 1, type))];
             long now = System.nanoTime();
+            EmissionSounds.onEvent(t, eventStage, eventCovered);
             if (t == EmissionEvent.Type.PULSE) {
                 pulseNanos = now;
                 pulseStage = eventStage;
