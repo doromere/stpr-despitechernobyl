@@ -138,7 +138,7 @@ public class StormRulesTest {
             assertTrue(flash[i] >= base[i] && flash[i] <= 1.0);
         }
         assertEquals(1.0, flash[0], 1e-12);
-        assertTrue("синий налёт при полной вспышке почти исчезает", flash[2] > 0.9);
+        assertTrue("синий налёт при полной вспышке заметно слабеет", flash[2] > 0.75 && flash[2] < 0.9);
         assertEquals(StormRules.gradeMultiply(1.0, 1.0)[1], StormRules.gradeMultiply(1.0, 7.0)[1], 1e-12);
     }
 }
