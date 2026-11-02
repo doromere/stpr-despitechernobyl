@@ -21,13 +21,13 @@ import ru.despitechernobyl.mc.config.ModConfig;
 /**
  * Выброс на экране (пока без неба, оно придёт со скайбоксами; по референсу автора, S.T.A.L.K.E.R. 2):
  * <ul>
- * <li>тёмно-синее затемнение (сильное в волне) и оранжевое зарево над горизонтом (положение считается по наклону головы, чтобы стояло на линии горизонта);</li>
- * <li>косые светящиеся полосы, как искры или дождь из референса: в волне постоянно, на вспышке длиннее и ярче;</li>
+ * <li>тёмно-синее затемнение (сильное в волне);</li>
  * <li>белая вспышка на каждый удар (на открытом месте на весь экран, под крышей чуть слабее, как в референсе из-под навеса) с долгим бледным послесвечением;</li>
  * <li>далёкие молнии: короткие слабые вспышки в предупреждении 2 и между ударами;</li>
  * <li>тряска камеры: заметная постоянная плюс сильный толчок на каждый удар, и «удар» по полю зрения.</li>
  * </ul>
- * Настройки клиента: {@code ui.emissionFlash} (вспышки, затемнение, зарево, полосы), {@code ui.emissionShake} (тряска). Эффекты рисуются в событии
+ * Оранжевого зарева над горизонтом и косых светящихся полос («капель») здесь больше нет: автор их убрал, они вернутся только как часть неба.
+ * Настройки клиента: {@code ui.emissionFlash} (вспышки, молнии, затемнение), {@code ui.emissionShake} (тряска). Эффекты рисуются в событии
  * интерфейса, как у заражений, поэтому при скрытом интерфейсе (F1) их нет.
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
@@ -52,25 +52,15 @@ public final class EmissionEffects {
     private static final double DARK_WARNING_2 = 0.42;
     private static final double DARK_WAVE = 0.60;
     private static final double DARK_SMOOTHING_SECONDS = 2.0;
-    private static final double GLOW_WARNING_2 = 0.30;
-    private static final double GLOW_WAVE = 0.75;
 
-    private static final int STREAKS = 60;
-    private static final float[] SX = new float[STREAKS];
-    private static final float[] SY = new float[STREAKS];
-    private static final float[] SLEN = new float[STREAKS];
-    private static final float[] SSPEED = new float[STREAKS];
-    private static final float[] SWARM = new float[STREAKS];
     private static final Random RANDOM = new Random();
 
     private static double dark;
-    private static double glow;
     private static double clock;
     private static long lastNanos = -1L;
     private static double nextLightning = 4.0;
     private static double lightning;
     private static double lightningSecond = -1.0;
-    private static boolean streaksReady;
 
     private EmissionEffects() {
     }
@@ -90,8 +80,6 @@ public final class EmissionEffects {
         EmissionPhase phase = ClientEmissionState.getPhase();
         double targetDark = phase == EmissionPhase.WAVE ? DARK_WAVE : phase == EmissionPhase.WARNING_2 ? DARK_WARNING_2 : 0.0;
         dark += (targetDark - dark) * (1.0 - Math.exp(-dt / DARK_SMOOTHING_SECONDS));
-        double targetGlow = phase == EmissionPhase.WAVE ? GLOW_WAVE : phase == EmissionPhase.WARNING_2 ? GLOW_WARNING_2 : 0.0;
-        glow += (targetGlow - glow) * (1.0 - Math.exp(-dt / (DARK_SMOOTHING_SECONDS * 1.5)));
         clock += dt;
 
         // далёкие молнии: в предупреждении 2 и в волне через случайные 3-9 секунд короткая слабая двойная вспышка
@@ -113,7 +101,6 @@ public final class EmissionEffects {
         } else {
             nextLightning = 4.0;
         }
-        updateStreaks(dt, phase);
     }
 
     /** Яркость вспышки сейчас, 0..1: быстрый подъём, спад и бледное послесвечение; плюс далёкая молния. */
@@ -133,34 +120,6 @@ public final class EmissionEffects {
         return Math.min(1.0, Math.max(flash, lightning));
     }
 
-    private static void updateStreaks(double dt, EmissionPhase phase) {
-        if (!streaksReady) {
-            for (int i = 0; i < STREAKS; i++) {
-                respawn(i, true);
-            }
-            streaksReady = true;
-        }
-        if (phase != EmissionPhase.WAVE && phase != EmissionPhase.WARNING_2) {
-            return;
-        }
-        for (int i = 0; i < STREAKS; i++) {
-            SX[i] -= SSPEED[i] * 0.42F * (float) dt;
-            SY[i] += SSPEED[i] * (float) dt;
-            if (SY[i] > 1.15F || SX[i] < -0.25F) {
-                respawn(i, false);
-            }
-        }
-    }
-
-    /** Новая полоска: координаты как доли экрана (0..1), скорость в долях экрана за секунду. */
-    private static void respawn(int i, boolean anywhere) {
-        SX[i] = -0.1F + 1.4F * RANDOM.nextFloat();
-        SY[i] = anywhere ? -0.15F + 1.3F * RANDOM.nextFloat() : -0.15F - 0.2F * RANDOM.nextFloat();
-        SLEN[i] = 0.07F + 0.16F * RANDOM.nextFloat();
-        SSPEED[i] = 0.9F + 1.0F * RANDOM.nextFloat();
-        SWARM[i] = RANDOM.nextFloat(); // 0 белая искра, 1 оранжевая
-    }
-
     @SubscribeEvent
     public static void onOverlay(RenderGameOverlayEvent.Pre event) {
         if (event.getType() != RenderGameOverlayEvent.ElementType.ALL || !ModConfig.ui.emissionFlash) {
@@ -171,16 +130,14 @@ public final class EmissionEffects {
             return;
         }
         double flash = flashNow();
-        EmissionPhase phase = ClientEmissionState.getPhase();
-        boolean streaks = phase == EmissionPhase.WAVE || phase == EmissionPhase.WARNING_2;
-        if (dark < 0.004 && flash < 0.004 && glow < 0.004 && !streaks) {
+        if (dark < 0.004 && flash < 0.004) {
             return;
         }
         ScaledResolution sr = new ScaledResolution(mc);
         int w = sr.getScaledWidth();
         int h = sr.getScaledHeight();
         boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-        GlStateManager.disableCull(); // порядок обхода вершин у косых полос произвольный
+        GlStateManager.disableCull();
         GlStateManager.disableDepth();
         GlStateManager.depthMask(false);
         GlStateManager.disableLighting();
@@ -191,15 +148,6 @@ public final class EmissionEffects {
         if (dark >= 0.004) {
             fill(0, 0, w, h, 0x060B1A, Math.min(1.0, dark));
         }
-        // зарево и полосы складываются со светом экрана (светятся), остальное обычным смешиванием
-        GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ZERO);
-        if (glow >= 0.004) {
-            drawHorizonGlow(mc, w, h, glow * (0.8 + 0.2 * Math.sin(clock * 0.9)));
-        }
-        if (streaks) {
-            drawStreaks(w, h, mc.displayHeight / (double) h, phase == EmissionPhase.WAVE ? 0.85 : 0.45, flash);
-        }
-        GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         if (flash >= 0.004) {
             fill(0, 0, w, h, 0xE6F0FF, Math.min(1.0, flash));
         }
@@ -225,61 +173,6 @@ public final class EmissionEffects {
         buf.pos(x1, y1, 0.0).color(r, g, b, a).endVertex();
         buf.pos(x1, y0, 0.0).color(r, g, b, a).endVertex();
         buf.pos(x0, y0, 0.0).color(r, g, b, a).endVertex();
-        tess.draw();
-    }
-
-    /** Оранжевое зарево над линией горизонта: плавный переход от прозрачного вверху к яркому у горизонта и обратно к прозрачному чуть ниже. */
-    private static void drawHorizonGlow(Minecraft mc, int w, int h, double strength) {
-        double fov = Math.toRadians(Math.max(30.0, Math.min(110.0, mc.gameSettings.fovSetting)));
-        double pitch = Math.toRadians(Math.max(-89.0, Math.min(89.0, mc.player.rotationPitch)));
-        double horizon = h / 2.0 - Math.tan(pitch) / Math.tan(fov / 2.0) * h / 2.0;
-        double top = horizon - h * 0.40;
-        double bottom = horizon + h * 0.06;
-        float a = (float) Math.max(0.0, Math.min(1.0, strength));
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-        // верхняя половина: прозрачный → оранжевый у горизонта
-        buf.pos(0, horizon, 0.0).color(1.0F, 0.45F, 0.08F, a).endVertex();
-        buf.pos(w, horizon, 0.0).color(1.0F, 0.45F, 0.08F, a).endVertex();
-        buf.pos(w, top, 0.0).color(0.9F, 0.22F, 0.04F, 0.0F).endVertex();
-        buf.pos(0, top, 0.0).color(0.9F, 0.22F, 0.04F, 0.0F).endVertex();
-        // нижняя часть: оранжевый у горизонта → прозрачный
-        buf.pos(0, bottom, 0.0).color(1.0F, 0.45F, 0.08F, 0.0F).endVertex();
-        buf.pos(w, bottom, 0.0).color(1.0F, 0.45F, 0.08F, 0.0F).endVertex();
-        buf.pos(w, horizon, 0.0).color(1.0F, 0.45F, 0.08F, a).endVertex();
-        buf.pos(0, horizon, 0.0).color(1.0F, 0.45F, 0.08F, a).endVertex();
-        tess.draw();
-    }
-
-    /** Косые светящиеся полосы: яркая голова внизу слева, хвост прозрачный. На вспышке длиннее и ярче. */
-    private static void drawStreaks(int w, int h, double pixelsPerUnit, double base, double flash) {
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-        double alpha = Math.min(1.0, base + 0.6 * flash);
-        float stretch = (float) (1.0 + 1.6 * flash);
-        // толщина в настоящих пикселях экрана (около 3, на вспышке до 6), чтобы не зависеть от масштаба интерфейса
-        float half = (float) ((1.6 + 1.4 * flash) / Math.max(1.0, pixelsPerUnit));
-        for (int i = 0; i < STREAKS; i++) {
-            float hx = SX[i] * w;
-            float hy = SY[i] * h;
-            float len = SLEN[i] * h * stretch;
-            float dx = 0.42F; // косой наклон: вправо-вверх от головы
-            float tx = hx + len * dx;
-            float ty = hy - len;
-            float norm = (float) Math.sqrt(1.0 + dx * dx);
-            float nx = half / norm;
-            float ny = half * dx / norm;
-            float r = 1.0F;
-            float g = 0.85F - 0.35F * SWARM[i];
-            float b = 0.70F - 0.55F * SWARM[i];
-            float head = (float) (alpha * (0.6 + 0.4 * SWARM[i]));
-            buf.pos(hx - nx, hy - ny, 0.0).color(r, g, b, head).endVertex();
-            buf.pos(hx + nx, hy + ny, 0.0).color(r, g, b, head).endVertex();
-            buf.pos(tx + nx, ty + ny, 0.0).color(r, g, b, head * 0.10F).endVertex();
-            buf.pos(tx - nx, ty - ny, 0.0).color(r, g, b, head * 0.10F).endVertex();
-        }
         tess.draw();
     }
 

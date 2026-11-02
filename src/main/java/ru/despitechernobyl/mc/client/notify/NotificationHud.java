@@ -22,8 +22,8 @@ import ru.despitechernobyl.mc.client.ui.UiFont;
 import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
- * Окно сообщений по макету автора (art/ui/notification-mockup-v1.png): слева большой белый блок со значком и подписью, справа тёмная
- * панель со срезанным правым верхним углом: шапка («Внимание · КПК») и время, крупный заголовок, текст, внизу шкала оставшегося времени.
+ * Окно сообщений по макету автора (art/ui/notification-mockup-v1.png): слева большой белый блок со значком и подписью, справа панель
+ * цвета остальных окон (как окна заражения и инвентарь) со срезанным правым верхним углом: шапка («Внимание · КПК») и время, крупный заголовок, текст, внизу шкала оставшегося времени.
  * Требования автора как у остальных окон: жёлтое сделано белым, шрифт Inter, надписи как предложения, всё выровнено по базовым линиям.
  * Окна встают стопкой слева (новые сверху, при появлении выезжают слева, при смене места плавно съезжают).
  * Размер задаётся настройкой {@code ui.notificationScale}. Правила времени и порядка в ядре ({@link NotificationQueue}).
@@ -65,14 +65,15 @@ public final class NotificationHud {
     private static final int TITLE_LINES = 2;
     private static final int BODY_LINES = 3;
 
+    // цвета те же, что у окон заражения, панели здоровья и инвентаря (ZoneHudV2, StatusHud, GuiCanvasScreen)
     private static final int C_ACCENT = 0xFFFFFFFF;
     private static final int C_ON_ACCENT = 0xFF111111;
-    private static final int C_PANEL = 0xFF111111;
-    private static final int C_EDGE = 0xFF3A3A3A;
-    private static final int C_TIME = 0xFF8A8A8A;
-    private static final int C_TITLE = 0xFFF5F5F5;
-    private static final int C_BODY = 0xFFD0D0D0;
-    private static final int C_BAR_BACK = 0xFF2B2B2B;
+    private static final int C_PANEL = 0xF0262626;
+    private static final int C_EDGE = 0xFF2E2E2E;
+    private static final int C_TIME = 0xFF767676;
+    private static final int C_TITLE = 0xFFF0F0F0;
+    private static final int C_BODY = 0xFFB4B4B4;
+    private static final int C_BAR_BACK = 0xFF1B1B1B;
 
     private static final ResourceLocation TREFOIL = new ResourceLocation(Reference.MOD_ID, "textures/gui/radiation_trefoil.png");
     private static final Map<NotificationKind, ResourceLocation> ICONS = new HashMap<>();

@@ -100,10 +100,7 @@ public class ModConfig {
         @Config.RangeDouble(min = 0.5, max = 1.6)
         public double notificationScale = 1.0;
 
-        @Config.Comment("Показывать надпись с таймером и значком «в укрытии» во время выброса.")
-        public boolean showEmissionHud = true;
-
-        @Config.Comment("Вспышки на удары выброса и лёгкое затемнение экрана во время выброса. Выключите, если слепит.")
+        @Config.Comment("Вспышки на удары выброса, далёкие молнии и затемнение экрана во время выброса. Выключите, если слепит.")
         public boolean emissionFlash = true;
 
         @Config.Comment("Тряска камеры во время выброса (постоянная лёгкая и толчок на каждый удар). Выключите, если от неё укачивает.")
