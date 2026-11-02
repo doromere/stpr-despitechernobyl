@@ -93,6 +93,13 @@ public class ModConfig {
         @Config.Comment("Эффекты перегрева на экране: тёплый оттенок, жаркое марево, красная виньетка, слепящий налёт. Выключите, если от них укачивает.")
         public boolean thermalEffects = true;
 
+        @Config.Comment("Показывать окно сообщений (уведомления об обмене, друзьях, отрядах, выбросе и другие) слева на экране.")
+        public boolean showNotifications = true;
+
+        @Config.Comment("Размер окна сообщений. 1.0 по умолчанию (экран 1080p, окно средней величины); больше значит крупнее.")
+        @Config.RangeDouble(min = 0.5, max = 1.6)
+        public double notificationScale = 1.0;
+
         @Config.Comment("Показывать надпись с таймером и значком «в укрытии» во время выброса.")
         public boolean showEmissionHud = true;
 

@@ -42,6 +42,7 @@ public final class ModNetwork {
         CHANNEL.registerMessage(PacketThermalDose.Handler.class, PacketThermalDose.class, 21, Side.CLIENT);
         CHANNEL.registerMessage(PacketEmissionState.Handler.class, PacketEmissionState.class, 22, Side.CLIENT);
         CHANNEL.registerMessage(PacketEmissionEvent.Handler.class, PacketEmissionEvent.class, 23, Side.CLIENT);
+        CHANNEL.registerMessage(PacketNotify.Handler.class, PacketNotify.class, 24, Side.CLIENT);
     }
 
     /** Отправляет игроку актуальное состояние его инвентаря. */

@@ -10,7 +10,6 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import ru.despitechernobyl.Reference;
-import ru.despitechernobyl.core.emission.EmissionEvent;
 import ru.despitechernobyl.core.emission.EmissionPhase;
 import ru.despitechernobyl.mc.client.hud.ZoneHudV2;
 import ru.despitechernobyl.mc.client.ui.UiFont;
@@ -18,12 +17,9 @@ import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
  * Надписи о выбросе (холст 1920 на 1080, стиль окон заражения: тёмная панель со срезанным углом, белый акцент, Inter, надписи как предложения).
- * Две части:
- * <ul>
- * <li>панель вверху по центру, крупная: что происходит, что делать, большой таймер и метка «в укрытии» или «на открытом месте»; в опасных
- * фазах слева красная полоса (мигает, пока игрок на открытом месте); после конца выброса несколько секунд «выброс закончился»;</li>
- * <li>крупное объявление по центру экрана на 5 секунд при каждой смене этапа (приближается, начинается, стадия, конец).</li>
- * </ul>
+ * Панель вверху по центру, крупная: что происходит, что делать, большой таймер и метка «в укрытии» или «на открытом месте»; в опасных
+ * фазах слева красная полоса (мигает, пока игрок на открытом месте); после конца выброса несколько секунд «выброс закончился».
+ * Сообщения при смене этапа показывает окно сообщений ({@link EmissionNotifications}, макет art/ui/notification-mockup-v1.png).
  * Все слова и числа приходят от сервера ({@link ClientEmissionState}), здесь только рисование.
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
@@ -37,8 +33,6 @@ public final class EmissionHud {
     private static final int PAD = 44;
     private static final double END_SHOW_SECONDS = 8.0;
     private static final double END_FADE_SECONDS = 1.5;
-    private static final double ANNOUNCE_SECONDS = 5.0;
-    private static final int ANNOUNCE_Y = 330;
 
     private static final int C_TEXT = 0xFFF0F0F0;
     private static final int C_LABEL = 0xFF9A9A9A;
@@ -73,7 +67,6 @@ public final class EmissionHud {
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
         GlStateManager.disableLighting();
         drawPanel();
-        drawAnnouncement();
         GlStateManager.enableTexture2D();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
@@ -147,56 +140,6 @@ public final class EmissionHud {
             regular.draw(status, PAD + 22, H - 63, 30, withAlpha(color, alpha), 0.0F);
         }
         GlStateManager.popMatrix();
-    }
-
-    /** Крупное объявление по центру экрана на несколько секунд при смене этапа: плавно появляется, держится, гаснет. */
-    private static void drawAnnouncement() {
-        double t = ClientEmissionState.secondsSinceAnnounce();
-        if (t > ANNOUNCE_SECONDS) {
-            return;
-        }
-        EmissionEvent.Type type = ClientEmissionState.getAnnounceType();
-        String title;
-        String hint;
-        boolean danger = true;
-        switch (type) {
-            case WARNING_1:
-                title = I18n.format("ui.despitechernobyl.emission.w1.title");
-                hint = I18n.format("ui.despitechernobyl.emission.w1.hint");
-                danger = false;
-                break;
-            case WARNING_2:
-                title = I18n.format("ui.despitechernobyl.emission.w2.title");
-                hint = I18n.format("ui.despitechernobyl.emission.w2.hint");
-                break;
-            case WAVE_START:
-            case STAGE:
-                title = I18n.format("ui.despitechernobyl.emission.wave.title", Math.max(1, ClientEmissionState.getAnnounceStage()));
-                hint = I18n.format("ui.despitechernobyl.emission.w2.hint");
-                break;
-            default:
-                title = I18n.format("ui.despitechernobyl.emission.end.title");
-                hint = I18n.format("ui.despitechernobyl.emission.end.hint");
-                danger = false;
-                break;
-        }
-        double alpha = t < 0.35 ? t / 0.35 : (t > ANNOUNCE_SECONDS - 1.2 ? Math.max(0.0, (ANNOUNCE_SECONDS - t) / 1.2) : 1.0);
-        // слегка «выезжает» сверху вниз в первые полсекунды
-        double slide = t < 0.5 ? (1.0 - t / 0.5) * -24.0 : 0.0;
-        UiFont bold = UiFont.bold();
-        UiFont regular = UiFont.regular();
-        float titleSize = fit(bold, title, 76, 1500);
-        float hintSize = fit(regular, hint, 34, 1500);
-        float tw = bold.width(title, titleSize, 0.0F);
-        float hw = regular.width(hint, hintSize, 0.0F);
-        int color = danger ? C_DANGER : C_TEXT;
-        double y = ANNOUNCE_Y + slide;
-        // тёмная подложка полосой, чтобы надпись читалась на любом небе
-        int bandAlpha = (int) Math.round(alpha * 0x99);
-        Gui.drawRect(0, (int) (y - 26), (int) CANVAS_W, (int) (y + titleSize + hintSize + 60), (bandAlpha << 24) | 0x05080F);
-        Gui.drawRect(0, (int) (y - 26), (int) CANVAS_W, (int) (y - 23), withAlpha(color, alpha * 0.9));
-        bold.draw(title, (float) ((CANVAS_W - tw) / 2.0), (float) y, titleSize, withAlpha(color, alpha), 0.0F);
-        regular.draw(hint, (float) ((CANVAS_W - hw) / 2.0), (float) (y + titleSize + 16), hintSize, withAlpha(C_LABEL, alpha), 0.0F);
     }
 
     /** Размер шрифта не больше {@code size}, но так, чтобы текст влез в {@code maxWidth}. */
