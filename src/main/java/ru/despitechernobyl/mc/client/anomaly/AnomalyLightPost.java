@@ -203,6 +203,8 @@ final class AnomalyLightPost {
      * полном разрешении) включается параметром запуска {@code -Ddespitechernobyl.bloomFull=true}: для сравнения кадров.
      */
     private static final boolean FULL_RES_BLOOM = Boolean.getBoolean("despitechernobyl.bloomFull");
+    /** Во сколько раз картинка свечения меньше кадра по каждой стороне (2: половина, 4: четверть). Для сравнения кадров: {@code -Ddespitechernobyl.bloomDiv=4}. */
+    private static final int BLOOM_DIV = Math.max(1, Math.min(8, Integer.getInteger("despitechernobyl.bloomDiv", 2)));
 
     private static Framebuffer halfFb;
 
@@ -222,8 +224,8 @@ final class AnomalyLightPost {
     /** Свечение в половинном разрешении: считаем добавку в маленькую текстуру, потом добавляем её к кадру (с плавным растяжением). */
     private static void runBloomHalf(int w, int h, Params p) {
         Minecraft mc = Minecraft.getMinecraft();
-        int hw = (w + 1) / 2;
-        int hh = (h + 1) / 2;
+        int hw = (w + BLOOM_DIV - 1) / BLOOM_DIV;
+        int hh = (h + BLOOM_DIV - 1) / BLOOM_DIV;
         if (halfFb == null || halfFb.framebufferWidth != hw || halfFb.framebufferHeight != hh) {
             if (halfFb != null) {
                 halfFb.deleteFramebuffer();
@@ -233,10 +235,10 @@ final class AnomalyLightPost {
         }
         int[] r = p.rect == null ? new int[] {0, 0, w, h} : p.rect;
         // считаем с запасом в два пикселя, чтобы растяжение у краёв не цепляло нетронутые точки
-        double qx0 = Math.max(0.0, Math.floor(r[0] / 2.0) - 2.0);
-        double qy0 = Math.max(0.0, Math.floor(r[1] / 2.0) - 2.0);
-        double qx1 = Math.min(hw, Math.ceil(r[2] / 2.0) + 2.0);
-        double qy1 = Math.min(hh, Math.ceil(r[3] / 2.0) + 2.0);
+        double qx0 = Math.max(0.0, Math.floor(r[0] / (double) BLOOM_DIV) - 2.0);
+        double qy0 = Math.max(0.0, Math.floor(r[1] / (double) BLOOM_DIV) - 2.0);
+        double qx1 = Math.min(hw, Math.ceil(r[2] / (double) BLOOM_DIV) + 2.0);
+        double qy1 = Math.min(hh, Math.ceil(r[3] / (double) BLOOM_DIV) + 2.0);
         halfFb.bindFramebuffer(true);
         shaderPass(w, h, p, hw, hh, true, new double[] {qx0, qy0, qx1, qy1});
         mc.getFramebuffer().bindFramebuffer(true);
@@ -265,8 +267,8 @@ final class AnomalyLightPost {
         double y0 = r[1];
         double x1 = r[2];
         double y1 = r[3];
-        double fw = hw * 2.0;
-        double fh = hh * 2.0;
+        double fw = hw * (double) BLOOM_DIV;
+        double fh = hh * (double) BLOOM_DIV;
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
