@@ -93,6 +93,15 @@ public class ModConfig {
         @Config.Comment("Эффекты перегрева на экране: тёплый оттенок, жаркое марево, красная виньетка, слепящий налёт. Выключите, если от них укачивает.")
         public boolean thermalEffects = true;
 
+        @Config.Comment("Показывать надпись с таймером и значком «в укрытии» во время выброса.")
+        public boolean showEmissionHud = true;
+
+        @Config.Comment("Вспышки на удары выброса и лёгкое затемнение экрана во время выброса. Выключите, если слепит.")
+        public boolean emissionFlash = true;
+
+        @Config.Comment("Тряска камеры во время выброса (постоянная лёгкая и толчок на каждый удар). Выключите, если от неё укачивает.")
+        public boolean emissionShake = true;
+
         @Config.Comment("Эффекты лучевой болезни на экране: серый шум, виньетка, затемнение, покачивание, пульс. Выключите, если от них укачивает.")
         public boolean radiationEffects = true;
 

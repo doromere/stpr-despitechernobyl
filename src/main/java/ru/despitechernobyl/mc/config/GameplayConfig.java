@@ -37,6 +37,10 @@ public class GameplayConfig {
     @Config.Comment("Термическое заражение (горячие зоны, перегрев): урон от высоких доз.")
     public static final Thermal thermal = new Thermal();
 
+    @Config.Name("emission")
+    @Config.Comment("Выброс: покой, предупреждения, три стадии волны и сила ударов. Включается командой /dc emission on (по умолчанию выключен). Проект и числа: docs/30-emission-design.md.")
+    public static final Emission emission = new Emission();
+
     @Config.Name("wear")
     @Config.Comment("Износ брони: состояние предметов в процентах (броня защищает пропорционально состоянию, сломанная остаётся на 0% и чинится на верстаке).")
     public static final Wear wear = new Wear();
@@ -320,6 +324,62 @@ public class GameplayConfig {
 
         @Config.Comment("Погибает ли игрок, когда доза перегрева дошла до предела (на экране 100%).")
         public boolean deathAtMaxDose = true;
+    }
+
+    public static class Emission {
+
+        @Config.Comment("Самый короткий покой между выбросами, минут (длина каждого покоя случайная между этим числом и следующим). Автор: примерно три часа.")
+        @Config.RangeDouble(min = 0.0, max = 100000.0)
+        public double calmMinMinutes = 150.0;
+
+        @Config.Comment("Самый длинный покой между выбросами, минут. Не меньше предыдущего числа.")
+        @Config.RangeDouble(min = 0.0, max = 100000.0)
+        public double calmMaxMinutes = 210.0;
+
+        @Config.Comment("Предупреждение 1 («приближается выброс, найдите укрытие»): сколько секунд до предупреждения 2.")
+        @Config.RangeDouble(min = 0.0, max = 36000.0)
+        public double warning1Seconds = 180.0;
+
+        @Config.Comment("Предупреждение 2 («выброс начинается, немедленно в укрытие»): сколько секунд до волны.")
+        @Config.RangeDouble(min = 0.0, max = 36000.0)
+        public double warning2Seconds = 60.0;
+
+        @Config.Comment("Сколько секунд длится стадия 1 волны.")
+        @Config.RangeDouble(min = 1.0, max = 36000.0)
+        public double stage1Seconds = 45.0;
+
+        @Config.Comment("Сколько секунд длится стадия 2 волны.")
+        @Config.RangeDouble(min = 1.0, max = 36000.0)
+        public double stage2Seconds = 45.0;
+
+        @Config.Comment("Сколько секунд длится стадия 3 (смертельная) волны.")
+        @Config.RangeDouble(min = 1.0, max = 36000.0)
+        public double stage3Seconds = 60.0;
+
+        @Config.Comment("Как часто бьёт удар по тем, кто на открытом месте, секунд (отсчёт от начала каждой стадии).")
+        @Config.RangeDouble(min = 1.0, max = 3600.0)
+        public double pulseSeconds = 15.0;
+
+        @Config.Comment("Сила удара стадии 1 в процентах полного здоровья (как число на панели здоровья, 100 это всё здоровье).")
+        @Config.RangeDouble(min = 0.0, max = 100.0)
+        public double stage1DamagePercent = 10.0;
+
+        @Config.Comment("Сила удара стадии 2 в процентах полного здоровья.")
+        @Config.RangeDouble(min = 0.0, max = 100.0)
+        public double stage2DamagePercent = 25.0;
+
+        @Config.Comment("Стадия 3: после первого удара у здорового игрока остаётся столько процентов здоровья (по просьбе автора 5-10), второй удар убивает.")
+        @Config.RangeDouble(min = 0.0, max = 100.0)
+        public double lethalLeavePercent = 7.5;
+
+        @Config.Comment("Действует ли выброс на игроков в творческом режиме (наблюдателей не трогает никогда).")
+        public boolean affectCreative = false;
+
+        /** Числа в виде правил ядра. Бросает IllegalArgumentException, если они не сочетаются (например, максимум покоя меньше минимума). */
+        public ru.despitechernobyl.core.emission.EmissionSettings toSettings() {
+            return new ru.despitechernobyl.core.emission.EmissionSettings(calmMinMinutes * 60.0, calmMaxMinutes * 60.0, warning1Seconds, warning2Seconds,
+                    new double[] {stage1Seconds, stage2Seconds, stage3Seconds}, pulseSeconds, stage1DamagePercent, stage2DamagePercent, lethalLeavePercent);
+        }
     }
 
     public static class Death {

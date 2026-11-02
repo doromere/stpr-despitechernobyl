@@ -30,6 +30,7 @@ import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
  *   /dc tox ...           отравление химией: доза (см. ToxicCommands)
  *   /dc psi ...           пси-излучение: доза (см. PsiCommands)
  *   /dc therm ...         термическое заражение (перегрев): доза (см. ThermalCommands)
+ *   /dc emission ...      выброс: включить, запустить, остановить, узнать фазу (см. EmissionCommands)
  */
 public class CommandDc extends CommandBase {
 
@@ -78,6 +79,9 @@ public class CommandDc extends CommandBase {
                 break;
             case "therm":
                 ru.despitechernobyl.mc.thermal.ThermalCommands.execute(player, args);
+                break;
+            case "emission":
+                ru.despitechernobyl.mc.emission.EmissionCommands.execute(player, args);
                 break;
             default:
                 throw new WrongUsageException(getUsage(sender));
@@ -132,7 +136,7 @@ public class CommandDc extends CommandBase {
     public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
                                           @Nullable BlockPos targetPos) {
         if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args, Arrays.asList("info", "refill", "inv", "rad", "tox", "psi", "therm"));
+            return getListOfStringsMatchingLastWord(args, Arrays.asList("info", "refill", "inv", "rad", "tox", "psi", "therm", "emission"));
         }
         return Collections.emptyList();
     }
