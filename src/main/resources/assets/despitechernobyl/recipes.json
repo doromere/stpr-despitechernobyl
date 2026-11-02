@@ -15,6 +15,12 @@
       "seconds": 4.0
     },
     {
+      "id": "cooling_gel",
+      "ingredients": [ { "item": "despitechernobyl:reagent", "count": 2 }, { "item": "despitechernobyl:cloth", "count": 1 } ],
+      "result": { "item": "despitechernobyl:cooling_gel", "count": 1 },
+      "seconds": 4.0
+    },
+    {
       "id": "gas_mask_filter",
       "ingredients": [ { "item": "despitechernobyl:cloth", "count": 2 }, { "item": "despitechernobyl:reagent", "count": 1 }, { "item": "despitechernobyl:scrap_metal", "count": 1 } ],
       "result": { "item": "despitechernobyl:gas_mask_filter", "count": 1 },

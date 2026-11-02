@@ -21,7 +21,7 @@ import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
  *   /dc rad                        показать дозу и уровень
  *   /dc rad cure <число>           снизить дозу
  *   /dc rad set <число>            задать дозу (для проверки)
- *   /dc rad zone add <радиус> <уровень 1..5> [chem]   поставить маркер зоны на вашем месте; chem: токсичная зона (химия)
+ *   /dc rad zone add <радиус> <уровень 1..5> [chem|psi|therm]   поставить маркер зоны на вашем месте; chem: токсичная зона (химия), psi: пси-поле, therm: горячая зона (жар)
  *   /dc rad zone list              список загруженных маркеров
  *   /dc rad zone remove            удалить маркер, на который смотрите
  *   /dc rad zone set <радиус> <уровень>   изменить маркер, на который смотрите
@@ -55,13 +55,13 @@ public final class RadiationCommands {
                 zone(player, args);
                 return;
             default:
-                throw new WrongUsageException("/dc rad [status | cure <число> | set <число> | zone add <радиус> <уровень 1-5> | zone list | zone remove <номер>]");
+                throw new WrongUsageException("/dc rad [status | cure <число> | set <число> | zone add <радиус> <уровень 1-5> [chem|psi|therm] | zone list | zone remove <номер>]");
         }
     }
 
-    /** Вид зоны из команды: chem (химия), psi (пси-излучение), всё остальное радиация. */
+    /** Вид зоны из команды: chem (химия), psi (пси-излучение), therm (жар), всё остальное радиация. */
     private static HazardType hazardArg(String word) {
-        return "chem".equals(word) ? HazardType.CHEMICAL : "psi".equals(word) ? HazardType.PSIONIC : HazardType.RADIATION;
+        return "chem".equals(word) ? HazardType.CHEMICAL : "psi".equals(word) ? HazardType.PSIONIC : "therm".equals(word) ? HazardType.THERMAL : HazardType.RADIATION;
     }
 
     private static void zone(EntityPlayerMP player, String[] args) throws CommandException {
@@ -69,7 +69,7 @@ public final class RadiationCommands {
         World world = player.world;
         switch (args[2]) {
             case "add": {
-                need(args, 5); // шестой аргумент chem делает токсичную зону (химия), psi: пси-зону
+                need(args, 5); // шестой аргумент chem делает токсичную зону (химия), psi: пси-зону, therm: горячую зону (жар)
                 int radius = (int) number(args[3]);
                 int level = (int) number(args[4]);
                 if (radius < TileEntityRadiationZone.MIN_RADIUS || radius > TileEntityRadiationZone.MAX_RADIUS
@@ -100,7 +100,7 @@ public final class RadiationCommands {
                 }
                 for (TileEntityRadiationZone z : all) {
                     say(player, String.format("  (%d, %d, %d) %s, радиус %d, уровень %d", z.getPos().getX(), z.getPos().getY(), z.getPos().getZ(),
-                            z.getHazard() == HazardType.CHEMICAL ? "химия" : z.getHazard() == HazardType.PSIONIC ? "пси" : "радиация", z.getRadius(), z.getLevel()));
+                            z.getHazard() == HazardType.CHEMICAL ? "химия" : z.getHazard() == HazardType.PSIONIC ? "пси" : z.getHazard() == HazardType.THERMAL ? "жар" : "радиация", z.getRadius(), z.getLevel()));
                 }
                 return;
             }

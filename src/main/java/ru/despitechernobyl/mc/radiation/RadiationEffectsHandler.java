@@ -42,6 +42,10 @@ public final class RadiationEffectsHandler {
         if (psi != null) {
             multiplier *= ru.despitechernobyl.core.radiation.PsiEffects.at(ru.despitechernobyl.core.radiation.PsiEffects.settings(), psi.getDose()).getSprintSpeedMultiplier();
         }
+        RadiationState thermal = ru.despitechernobyl.mc.thermal.PlayerThermal.of(player);
+        if (thermal != null) {
+            multiplier *= ru.despitechernobyl.core.radiation.ThermalEffects.at(ru.despitechernobyl.core.radiation.ThermalEffects.settings(), thermal.getDose()).getSprintSpeedMultiplier();
+        }
         double amount = player.isSprinting() ? multiplier - 1.0 : 0.0;
         apply(player.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED), amount);
     }

@@ -39,6 +39,7 @@ public final class ModNetwork {
         CHANNEL.registerMessage(PacketWorkbench.Handler.class, PacketWorkbench.class, 18, Side.SERVER);
         CHANNEL.registerMessage(PacketWorkbenchState.Handler.class, PacketWorkbenchState.class, 19, Side.CLIENT);
         CHANNEL.registerMessage(PacketThrowBolt.Handler.class, PacketThrowBolt.class, 20, Side.SERVER);
+        CHANNEL.registerMessage(PacketThermalDose.Handler.class, PacketThermalDose.class, 21, Side.CLIENT);
     }
 
     /** Отправляет игроку актуальное состояние его инвентаря. */

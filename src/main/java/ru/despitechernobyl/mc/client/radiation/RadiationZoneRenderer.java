@@ -36,6 +36,10 @@ public final class RadiationZoneRenderer {
     private static final float[][] COLORS_PSI = {
             {0.75F, 0.60F, 0.95F}, {0.80F, 0.50F, 0.95F}, {0.88F, 0.40F, 0.92F}, {0.95F, 0.35F, 0.80F}, {0.98F, 0.30F, 0.60F}};
 
+    /** Горячие зоны (жар) рисуются от жёлтого к красно-оранжевому с белым оттенком на слабых уровнях. */
+    private static final float[][] COLORS_THERMAL = {
+            {1.00F, 0.85F, 0.45F}, {1.00F, 0.70F, 0.30F}, {1.00F, 0.55F, 0.20F}, {1.00F, 0.38F, 0.12F}, {1.00F, 0.22F, 0.10F}};
+
     private RadiationZoneRenderer() {
     }
 
@@ -77,7 +81,8 @@ public final class RadiationZoneRenderer {
                 continue;
             }
             float[] c = (z.getHazard() == ru.despitechernobyl.core.radiation.HazardType.CHEMICAL ? COLORS_CHEMICAL
-                    : z.getHazard() == ru.despitechernobyl.core.radiation.HazardType.PSIONIC ? COLORS_PSI : COLORS)[Math.max(0, Math.min(4, z.getLevel() - 1))];
+                    : z.getHazard() == ru.despitechernobyl.core.radiation.HazardType.PSIONIC ? COLORS_PSI
+                    : z.getHazard() == ru.despitechernobyl.core.radiation.HazardType.THERMAL ? COLORS_THERMAL : COLORS)[Math.max(0, Math.min(4, z.getLevel() - 1))];
             sphere(cx, cy, cz, z.getRadius(), c[0], c[1], c[2], 1.0F);
             sphere(cx, cy, cz, z.getRadius() * 0.5, c[0], c[1], c[2], 0.5F);
             box(cx, cy, cz, 0.25, 1.0F, 1.0F, 1.0F, 0.9F);

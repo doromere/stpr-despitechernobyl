@@ -14,8 +14,10 @@ import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.radiation.RadiationEffects;
 import ru.despitechernobyl.core.radiation.RadiationState;
 import ru.despitechernobyl.core.radiation.PsiEffects;
+import ru.despitechernobyl.core.radiation.ThermalEffects;
 import ru.despitechernobyl.core.radiation.ToxicEffects;
 import ru.despitechernobyl.mc.psi.PlayerPsi;
+import ru.despitechernobyl.mc.thermal.PlayerThermal;
 import ru.despitechernobyl.mc.toxic.PlayerToxic;
 import ru.despitechernobyl.core.stamina.Stamina;
 import ru.despitechernobyl.core.stamina.StaminaSettings;
@@ -84,6 +86,11 @@ public final class StaminaHandler {
         return psi == null ? PsiEffects.NONE : PsiEffects.at(PsiEffects.settings(), psi.getDose());
     }
 
+    private static ThermalEffects thermalEffectsOf(EntityPlayerMP player) {
+        RadiationState thermal = PlayerThermal.of(player);
+        return thermal == null ? ThermalEffects.NONE : ThermalEffects.at(ThermalEffects.settings(), thermal.getDose());
+    }
+
     private static Tracked tracked(EntityPlayerMP player, double max) {
         Tracked t = STATE.get(player.getUniqueID());
         if (t == null) {
@@ -112,12 +119,14 @@ public final class StaminaHandler {
         RadiationEffects effects = effectsOf(player);
         ToxicEffects toxic = toxicEffectsOf(player);
         PsiEffects psi = psiEffectsOf(player);
-        double max = capacity * effects.getStaminaMaxMultiplier() * toxic.getStaminaMaxMultiplier() * psi.getStaminaMaxMultiplier();
+        ThermalEffects thermal = thermalEffectsOf(player);
+        double max = capacity * effects.getStaminaMaxMultiplier() * toxic.getStaminaMaxMultiplier() * psi.getStaminaMaxMultiplier()
+                * thermal.getStaminaMaxMultiplier();
         Tracked t = tracked(player, max);
         boolean sprinting = player.isSprinting() && !player.capabilities.isFlying && !player.isRiding();
         t.stamina.setSettings(settings());
         t.stamina.tick(TICK_SECONDS, sprinting, max, effects.getStaminaRegenMultiplier() * toxic.getStaminaRegenMultiplier()
-                * psi.getStaminaRegenMultiplier());
+                * psi.getStaminaRegenMultiplier() * thermal.getStaminaRegenMultiplier());
         if (!t.stamina.canSprint() && player.isSprinting()) {
             player.setSprinting(false);
         }

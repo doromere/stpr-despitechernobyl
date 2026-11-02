@@ -88,6 +88,7 @@ public final class ModItems {
     public static final Item MOD_POLYMER_PLATING = new ItemBase("mod_polymer_plating", Rarity.UNCOMMON);
     public static final Item MOD_CLOTTING_SYSTEM = new ItemBase("mod_clotting_system", Rarity.RARE);
     public static final Item BOLT = new ItemBase("bolt", Rarity.COMMON);
+    public static final Item COOLING_GEL = new ItemBase("cooling_gel", Rarity.UNCOMMON);
     // [new_item.py:fields]
 
     private static final Item[] ALL = {
@@ -137,6 +138,7 @@ public final class ModItems {
             MOD_POLYMER_PLATING,
             MOD_CLOTTING_SYSTEM,
             BOLT,
+            COOLING_GEL,
             // [new_item.py:all]
     };
 

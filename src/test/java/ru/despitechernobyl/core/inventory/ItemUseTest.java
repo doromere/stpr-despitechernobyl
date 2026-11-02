@@ -18,6 +18,9 @@ public class ItemUseTest {
     private static final ItemSpec PSI_BLOCKER = new ItemSpec("psi_blocker", 1, 1, 4, 0.2, false)
             .withUse(new UseProfile(0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 30.0));
 
+    private static final ItemSpec COOLING_GEL = new ItemSpec("cooling_gel", 1, 1, 4, 0.2, false)
+            .withUse(new UseProfile(0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 30.0));
+
     private static RadiationState state(double dose) {
         return new RadiationState(RadiationSettings.defaults(), dose);
     }
@@ -100,5 +103,30 @@ public class ItemUseTest {
         assertEquals(30.0, ItemUse.applyPsiEffect(PSI_BLOCKER, psi), 1e-9);
         assertEquals(10.0, ItemUse.applyPsiEffect(PSI_BLOCKER, psi), 1e-9);
         assertEquals(0.0, psi.getDose(), 1e-9);
+    }
+
+    @Test
+    public void coolingGelNeedsThermalDoseAndLowersIt() {
+        assertTrue(COOLING_GEL.isUsable());
+        assertEquals(30.0, COOLING_GEL.getThermalCure(), 1e-9);
+        assertEquals(30.0, COOLING_GEL.withBonuses(1.0, 1.0).getThermalCure(), 1e-9);
+        // другие дозы геля не интересуют, нужна именно доза перегрева (седьмой аргумент)
+        assertFalse(ItemUse.canStart(COOLING_GEL, new PlayerNeeds(50.0, 50.0, 50.0, 0.0, 20, 20, 20)));
+        assertTrue(ItemUse.canStart(COOLING_GEL, new PlayerNeeds(0.0, 0.0, 0.0, 5.0, 20, 20, 20)));
+        // и антирад, антидот, пси-блокатор на жар не действуют
+        assertFalse(ItemUse.canStart(ANTI_RAD, new PlayerNeeds(0.0, 0.0, 0.0, 50.0, 20, 20, 20)));
+        assertFalse(ItemUse.canStart(ANTIDOTE, new PlayerNeeds(0.0, 0.0, 0.0, 50.0, 20, 20, 20)));
+        assertFalse(ItemUse.canStart(PSI_BLOCKER, new PlayerNeeds(0.0, 0.0, 0.0, 50.0, 20, 20, 20)));
+        RadiationState thermal = state(40.0);
+        assertEquals(30.0, ItemUse.applyThermalEffect(COOLING_GEL, thermal), 1e-9);
+        assertEquals(10.0, ItemUse.applyThermalEffect(COOLING_GEL, thermal), 1e-9);
+        assertEquals(0.0, thermal.getDose(), 1e-9);
+    }
+
+    @Test
+    public void useProfileKeepsThermalCureWhenOtherFieldsChange() {
+        ItemSpec changed = COOLING_GEL.withUse(15.0, 3.0); // меняется только антирад и время, гель остаётся
+        assertEquals(30.0, changed.getThermalCure(), 1e-9);
+        assertEquals(15.0, changed.getRadiationCure(), 1e-9);
     }
 }

@@ -21,6 +21,7 @@ public class CommonProxy {
         PlayerRadiation.register();
         ru.despitechernobyl.mc.toxic.PlayerToxic.register();
         ru.despitechernobyl.mc.psi.PlayerPsi.register();
+        ru.despitechernobyl.mc.thermal.PlayerThermal.register();
         GameRegistry.registerTileEntity(ru.despitechernobyl.mc.radiation.TileEntityRadiationZone.class,
                 new ResourceLocation(Reference.MOD_ID, "radiation_zone"));
         GameRegistry.registerTileEntity(ru.despitechernobyl.mc.anomaly.TileEntityAnomaly.class,
