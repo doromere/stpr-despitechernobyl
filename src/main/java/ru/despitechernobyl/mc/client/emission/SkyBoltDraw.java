@@ -45,6 +45,15 @@ final class SkyBoltDraw {
      * @param age возраст молнии, секунд (первые доли секунды она растёт вниз)
      */
     static void draw(List<SkyLightning.Bolt> bolts, double radius, double worldPerPixel, double halfPx, double brightness, double age) {
+        draw(bolts, radius, worldPerPixel, halfPx, brightness, age, null, -2.0);
+    }
+
+    /**
+     * То же, но нити, которых в кадре заведомо нет, не строятся. {@code view} это направление взгляда (единичный вектор), {@code cosLimit} косинус
+     * угла от него до самого дальнего угла экрана плюс запас на ширину свечения: нить, все точки которой дальше этого угла, не видна.
+     */
+    static void draw(List<SkyLightning.Bolt> bolts, double radius, double worldPerPixel, double halfPx, double brightness, double age,
+                     double[] view, double cosLimit) {
         if (brightness < 0.01 || bolts.isEmpty()) {
             return;
         }
@@ -59,6 +68,9 @@ final class SkyBoltDraw {
         for (SkyLightning.Bolt b : bolts) {
             double a = brightness * b.power;
             if (a < 0.02) {
+                continue;
+            }
+            if (view != null && !inView(b.pts, view, cosLimit)) {
                 continue;
             }
             double[][] pts = clip(b.pts, front);
@@ -78,6 +90,16 @@ final class SkyBoltDraw {
             }
         }
         GL14.glBlendEquation(GL14.GL_FUNC_ADD);
+    }
+
+    /** Есть ли у нити хоть одна точка в конусе взгляда (точки на единичной сфере, густые: пропустить видимую нить между ними нельзя). */
+    private static boolean inView(double[][] pts, double[] view, double cosLimit) {
+        for (double[] p : pts) {
+            if (p[0] * view[0] + p[1] * view[1] + p[2] * view[2] >= cosLimit) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Часть нити, которая уже выросла: идёт от начала, пока точки не опустятся ниже {@code front} (высота на единичной сфере). */

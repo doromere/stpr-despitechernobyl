@@ -221,8 +221,25 @@ public final class ElectraArcs {
         CACHES.keySet().retainAll(present);
 
         boolean post = ModConfig.ui.anomalyDistortion && dominant != null && AnomalyLightShader.ready();
+        // свечение (bloom) понадобится только при настоящей активности: решаем заранее, чтобы не копировать кадр зря
+        AnomalyLightPost.Params bloomP = null;
+        int[] bloomCapture = null;
+        if (post && ModConfig.ui.electraBloom && dominant.activity > 0.02) {
+            AnomalyLightPost.Params pb = new AnomalyLightPost.Params();
+            pb.mode = 1;
+            if (AnomalyLightPost.fillCenter(pb, dominant.cx, dominant.coreY, dominant.cz, mv, pr, px, py, pz)) {
+                double distEye = Math.max(0.5, -pb.centerEye[2]);
+                double reachPx = dominant.reach * pr[5] * h / (2.0 * distEye);
+                pb.bloom = 3.5 * dominant.activity * dominant.prox;
+                pb.bloomPx = h * 0.02;
+                pb.regionPx = Math.min(h * 1.2, reachPx * 1.9 + h * 0.08);
+                // свечение есть только внутри круга regionPx вокруг ядра: считаем и копируем только этот квадрат (плюс запас на размытие)
+                pb.rect = AnomalyLightPost.squareAround(pb, pb.regionPx, w, h, 2.0);
+                bloomCapture = AnomalyLightPost.expand(pb.rect, (int) Math.ceil(pb.bloomPx) + 3, w, h);
+                bloomP = pb;
+            }
+        }
         if (post) {
-            AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, true);
             AnomalyLightPost.Params p = new AnomalyLightPost.Params();
             p.mode = 0;
             AnomalyLightPost.fillCenter(p, dominant.cx, dominant.coreY, dominant.cz, mv, pr, px, py, pz);
@@ -233,9 +250,14 @@ public final class ElectraArcs {
             p.lightRadius = dominant.reach * 1.7;
             p.light = dominant.light * dominant.prox;
             p.dark = clamp01(dominant.dark * ModConfig.ui.electraDarkening * (0.25 + 0.75 * sky) * dominant.prox);
-            AnomalyLightPost.run(w, h, p);
-            if (ModConfig.ui.electraBloom) {
-                AnomalyLightPost.capture(w, h, AnomalyLightPost.BASE, false); // кадр без молний: пригодится для свечения
+            // затемнение касается всего кадра; а если его нет, свет падает только внутри шара lightRadius вокруг ядра
+            p.rect = p.dark > 0.0 ? null : AnomalyLightPost.sphereRect(p, p.lightRadius, pr, w, h, 3.0);
+            if (p.dark > 0.0 || p.light > 0.001) {
+                AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, true, p.rect);
+                AnomalyLightPost.run(w, h, p);
+            }
+            if (bloomP != null) {
+                AnomalyLightPost.capture(w, h, AnomalyLightPost.BASE, false, bloomCapture); // кадр без молний: пригодится для свечения
             }
         }
 
@@ -262,18 +284,9 @@ public final class ElectraArcs {
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
 
-        if (post && ModConfig.ui.electraBloom && dominant.activity > 0.02) {
-            AnomalyLightPost.Params p = new AnomalyLightPost.Params();
-            p.mode = 1;
-            if (AnomalyLightPost.fillCenter(p, dominant.cx, dominant.coreY, dominant.cz, mv, pr, px, py, pz)) {
-                double distEye = Math.max(0.5, -p.centerEye[2]);
-                double reachPx = dominant.reach * pr[5] * h / (2.0 * distEye);
-                AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, false);
-                p.bloom = 3.5 * dominant.activity * dominant.prox;
-                p.bloomPx = h * 0.02;
-                p.regionPx = Math.min(h * 1.2, reachPx * 1.9 + h * 0.08);
-                AnomalyLightPost.run(w, h, p);
-            }
+        if (bloomP != null) {
+            AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, false, bloomCapture);
+            AnomalyLightPost.run(w, h, bloomP);
         }
     }
 

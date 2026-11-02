@@ -36,6 +36,76 @@ final class AnomalyLightPost {
         /** Цвет света на поверхностях и цвет свечения (0..1 по каналам). По умолчанию голубой, как у электричества. */
         double[] tint = {0.55, 0.72, 1.0};
         double[] bloomTint = {0.6, 0.78, 1.0};
+        /**
+         * Часть кадра, которую обрабатывает проход: {x0, y0, x1, y1} в пикселях (правая и верхняя границы не включаются), {@code null} это весь кадр.
+         * Вне прямоугольника проход всё равно ничего не менял бы (там свет и свечение нулевые), поэтому картинка та же, а работы меньше.
+         */
+        int[] rect;
+    }
+
+    /** Прямоугольник по крайним точкам на экране (с запасом {@code margin} пикселей), обрезанный по кадру. */
+    static int[] rectFromBounds(double minX, double minY, double maxX, double maxY, int w, int h, double margin) {
+        int x0 = (int) Math.max(0, Math.floor(minX - margin));
+        int y0 = (int) Math.max(0, Math.floor(minY - margin));
+        int x1 = (int) Math.min(w, Math.ceil(maxX + margin));
+        int y1 = (int) Math.min(h, Math.ceil(maxY + margin));
+        return new int[] {x0, y0, Math.max(x0, x1), Math.max(y0, y1)};
+    }
+
+    /** Пустой ли прямоугольник (нечего обрабатывать). {@code null} (весь кадр) не пуст. */
+    static boolean isEmpty(int[] r) {
+        return r != null && (r[2] <= r[0] || r[3] <= r[1]);
+    }
+
+    /** Прямоугольник того же центра, расширенный на {@code px} пикселей со всех сторон (читаем соседние пиксели при размытии). */
+    static int[] expand(int[] r, int px, int w, int h) {
+        if (r == null) {
+            return null;
+        }
+        return new int[] {Math.max(0, r[0] - px), Math.max(0, r[1] - px), Math.min(w, r[2] + px), Math.min(h, r[3] + px)};
+    }
+
+    /** Квадрат со стороной 2 {@code radiusPx} вокруг центра {@code p} на экране (там, где может быть свечение). */
+    static int[] squareAround(Params p, double radiusPx, int w, int h, double margin) {
+        double cx = p.centerU * w;
+        double cy = p.centerV * h;
+        return rectFromBounds(cx - radiusPx, cy - radiusPx, cx + radiusPx, cy + radiusPx, w, h, margin);
+    }
+
+    /**
+     * Прямоугольник экрана, в который целиком попадает шар радиуса {@code radius} вокруг {@code p.centerEye} (после {@link #fillCenter}). Берём
+     * восемь углов описанного куба и проецируем их: это с запасом накрывает шар. {@code null}, если шар подходит к камере (ближе 0.3 блока
+     * спереди): тогда считаем весь кадр.
+     */
+    static int[] sphereRect(Params p, double radius, float[] pr, int w, int h, double margin) {
+        double ex = p.centerEye[0];
+        double ey = p.centerEye[1];
+        double ez = p.centerEye[2];
+        if (ez + radius > -0.3) {
+            return null;
+        }
+        double minX = Double.MAX_VALUE;
+        double minY = Double.MAX_VALUE;
+        double maxX = -Double.MAX_VALUE;
+        double maxY = -Double.MAX_VALUE;
+        for (int i = 0; i < 8; i++) {
+            double x = ex + ((i & 1) == 0 ? -radius : radius);
+            double y = ey + ((i & 2) == 0 ? -radius : radius);
+            double z = ez + ((i & 4) == 0 ? -radius : radius);
+            double cw = pr[3] * x + pr[7] * y + pr[11] * z + pr[15];
+            if (cw < 0.1) {
+                return null;
+            }
+            double nx = (pr[0] * x + pr[4] * y + pr[8] * z + pr[12]) / cw;
+            double ny = (pr[1] * x + pr[5] * y + pr[9] * z + pr[13]) / cw;
+            double sx = (nx * 0.5 + 0.5) * w;
+            double sy = (ny * 0.5 + 0.5) * h;
+            minX = Math.min(minX, sx);
+            maxX = Math.max(maxX, sx);
+            minY = Math.min(minY, sy);
+            maxY = Math.max(maxY, sy);
+        }
+        return rectFromBounds(minX, minY, maxX, maxY, w, h, margin);
     }
 
     /** Куда копировать кадр: основной (кадр для света и свечения) или опорный (кадр без молний: из разницы получается «только молнии»). */
@@ -79,6 +149,14 @@ final class AnomalyLightPost {
 
     /** Копирует цвет кадра в текстуру {@code target} ({@link #SCENE} или {@link #BASE}) и, если {@code withDepth}, глубину. */
     static void capture(int w, int h, int target, boolean withDepth) {
+        capture(w, h, target, withDepth, null);
+    }
+
+    /** То же, но копирует только прямоугольник {@code rect} ({@code null} весь кадр): остальное проход не читает. */
+    static void capture(int w, int h, int target, boolean withDepth, int[] rect) {
+        if (isEmpty(rect)) {
+            return;
+        }
         if (sceneTexture < 0) {
             sceneTexture = GlStateManager.generateTexture();
             baseTexture = GlStateManager.generateTexture();
@@ -97,11 +175,15 @@ final class AnomalyLightPost {
             texW = w;
             texH = h;
         }
+        int x0 = rect == null ? 0 : rect[0];
+        int y0 = rect == null ? 0 : rect[1];
+        int cw = rect == null ? w : rect[2] - rect[0];
+        int ch = rect == null ? h : rect[3] - rect[1];
         GlStateManager.bindTexture(target == BASE ? baseTexture : sceneTexture);
-        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x0, y0, x0, y0, cw, ch);
         if (withDepth) {
             GlStateManager.bindTexture(depthTexture);
-            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x0, y0, x0, y0, cw, ch);
         }
     }
 
@@ -115,6 +197,9 @@ final class AnomalyLightPost {
 
     /** Один проход шейдера поверх всего кадра: результат заменяет кадр (в режиме 0) или добавляет свечение (в режиме 1). */
     static void run(int w, int h, Params p) {
+        if (isEmpty(p.rect)) {
+            return;
+        }
         GlStateManager.disableDepth();
         GlStateManager.depthMask(false);
         GlStateManager.disableCull();
@@ -159,11 +244,15 @@ final class AnomalyLightPost {
 
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.getBuffer();
+        double qx0 = p.rect == null ? 0.0 : p.rect[0];
+        double qy0 = p.rect == null ? 0.0 : p.rect[1];
+        double qx1 = p.rect == null ? w : p.rect[2];
+        double qy1 = p.rect == null ? h : p.rect[3];
         buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
-        buf.pos(0.0, 0.0, 0.0).endVertex();
-        buf.pos(w, 0.0, 0.0).endVertex();
-        buf.pos(w, h, 0.0).endVertex();
-        buf.pos(0.0, h, 0.0).endVertex();
+        buf.pos(qx0, qy0, 0.0).endVertex();
+        buf.pos(qx1, qy0, 0.0).endVertex();
+        buf.pos(qx1, qy1, 0.0).endVertex();
+        buf.pos(qx0, qy1, 0.0).endVertex();
         tess.draw();
         GL20.glUseProgram(0);
 

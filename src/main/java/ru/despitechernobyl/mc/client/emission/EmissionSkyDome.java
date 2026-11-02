@@ -25,6 +25,8 @@ public final class EmissionSkyDome extends IRenderHandler {
     /** Куда направлено зарево: азимут (0 ось z, растёт к оси x) и высота над горизонтом, радианы; чуть уходит со временем. */
     private static final double GLOW_AZIMUTH = Math.toRadians(-40.0);
     private static final double GLOW_ELEVATION = Math.toRadians(32.0);
+    private static final java.nio.FloatBuffer MODELVIEW = org.lwjgl.BufferUtils.createFloatBuffer(16);
+    private static final java.nio.FloatBuffer PROJECTION = org.lwjgl.BufferUtils.createFloatBuffer(16);
     /** Толщина ствола молнии в пикселях экрана (полуширина). */
     private static final double BOLT_HALF_PX = 2.0;
 
@@ -81,8 +83,27 @@ public final class EmissionSkyDome extends IRenderHandler {
             double halfPx = BOLT_HALF_PX * mc.displayHeight / 1080.0;
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ZERO);
+            // куда смотрит камера и насколько широк кадр: нити вне кадра не строим
+            MODELVIEW.clear();
+            PROJECTION.clear();
+            GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MODELVIEW);
+            GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, PROJECTION);
+            double[] view = null;
+            double cosLimit = -2.0;
+            double fx = -MODELVIEW.get(2);
+            double fy = -MODELVIEW.get(6);
+            double fz = -MODELVIEW.get(10);
+            double fl = Math.sqrt(fx * fx + fy * fy + fz * fz);
+            double p0 = PROJECTION.get(0);
+            double p5 = PROJECTION.get(5);
+            if (fl > 0.5 && p0 > 1.0e-3 && p5 > 1.0e-3) {
+                view = new double[] {fx / fl, fy / fl, fz / fl};
+                double corner = Math.atan(Math.sqrt(1.0 / (p0 * p0) + 1.0 / (p5 * p5)));
+                double limit = corner + 0.12; // запас на ширину свечения нити
+                cosLimit = limit >= Math.PI ? -2.0 : Math.cos(limit);
+            }
             for (EmissionStorm.Strike s : strikes) {
-                SkyBoltDraw.draw(s.bolts, half * 0.92, worldPerPixel, halfPx * (s.burst ? 1.5 : 1.0), s.brightness() * EmissionSky.factor(), s.age);
+                SkyBoltDraw.draw(s.bolts, half * 0.92, worldPerPixel, halfPx * (s.burst ? 1.5 : 1.0), s.brightness() * EmissionSky.factor(), s.age, view, cosLimit);
             }
         }
 

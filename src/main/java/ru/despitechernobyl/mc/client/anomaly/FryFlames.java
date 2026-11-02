@@ -251,15 +251,37 @@ public final class FryFlames {
         }
 
         boolean post = ModConfig.ui.anomalyDistortion && dominant != null && AnomalyLightShader.ready();
+        // свечение (bloom) понадобится только при настоящем пламени: решаем заранее, чтобы не копировать кадр зря
+        AnomalyLightPost.Params bloomP = null;
+        int[] bloomCapture = null;
+        if (post && ModConfig.ui.electraBloom && dominant.body > 0.02) {
+            AnomalyLightPost.Params pb = lightParams(dominant, mv, pr, px, py, pz);
+            pb.mode = 1;
+            if (AnomalyLightPost.fillCenter(pb, dominant.cx, dominant.cy + dominant.height * 0.4, dominant.cz, mv, pr, px, py, pz)) {
+                double distEye = Math.max(0.5, -pb.centerEye[2]);
+                double reachPx = dominant.height * pr[5] * h / (2.0 * distEye);
+                pb.bloom = 2.2 * dominant.body * dominant.prox * (0.35 + 0.65 * (1.0 - sky));
+                pb.bloomPx = h * 0.018;
+                pb.regionPx = Math.min(h * 1.2, reachPx * 1.6 + h * 0.08);
+                // свечение есть только внутри круга regionPx вокруг ядра: считаем и копируем только этот квадрат (плюс запас на размытие)
+                pb.rect = AnomalyLightPost.squareAround(pb, pb.regionPx, w, h, 2.0);
+                bloomCapture = AnomalyLightPost.expand(pb.rect, (int) Math.ceil(pb.bloomPx) + 3, w, h);
+                bloomP = pb;
+            }
+        }
         if (post) {
-            AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, true);
             AnomalyLightPost.Params p = lightParams(dominant, mv, pr, px, py, pz);
             p.mode = 0;
             p.light = dominant.light * dominant.prox * (0.4 + 0.6 * (1.0 - sky)); // днём свет от огня слабее: земля не заливается
             p.dark = 0.0;
-            AnomalyLightPost.run(w, h, p);
-            if (ModConfig.ui.electraBloom) {
-                AnomalyLightPost.capture(w, h, AnomalyLightPost.BASE, false); // кадр без пламени: пригодится для свечения
+            // свет падает только на точки внутри шара lightRadius вокруг ядра: в остальном кадре проход ничего бы не менял
+            p.rect = AnomalyLightPost.sphereRect(p, p.lightRadius, pr, w, h, 3.0);
+            if (p.light > 0.001) {
+                AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, true, p.rect);
+                AnomalyLightPost.run(w, h, p);
+            }
+            if (bloomP != null) {
+                AnomalyLightPost.capture(w, h, AnomalyLightPost.BASE, false, bloomCapture); // кадр без пламени: пригодится для свечения
             }
         }
 
@@ -284,18 +306,9 @@ public final class FryFlames {
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
 
-        if (post && ModConfig.ui.electraBloom && dominant.body > 0.02) {
-            AnomalyLightPost.Params p = lightParams(dominant, mv, pr, px, py, pz);
-            p.mode = 1;
-            if (AnomalyLightPost.fillCenter(p, dominant.cx, dominant.cy + dominant.height * 0.4, dominant.cz, mv, pr, px, py, pz)) {
-                double distEye = Math.max(0.5, -p.centerEye[2]);
-                double reachPx = dominant.height * pr[5] * h / (2.0 * distEye);
-                AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, false);
-                p.bloom = 2.2 * dominant.body * dominant.prox * (0.35 + 0.65 * (1.0 - sky));
-                p.bloomPx = h * 0.018;
-                p.regionPx = Math.min(h * 1.2, reachPx * 1.6 + h * 0.08);
-                AnomalyLightPost.run(w, h, p);
-            }
+        if (bloomP != null) {
+            AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, false, bloomCapture);
+            AnomalyLightPost.run(w, h, bloomP);
         }
     }
 
@@ -398,6 +411,7 @@ public final class FryFlames {
         // --- спрайты: угольки, пламя, искры (одним смешиванием с предумноженной прозрачностью)
         premultiplied();
         useTexture(TEX_SPARK);
+        beginDots(); // угольки и искры собираем в один буфер и рисуем одним вызовом (порядок тот же, картинка та же)
         double boost = emberT * 3.0 + chargeS * 2.5;
         if (f.dist < 56.0) {
             for (int i = 0; i < EMBERS; i++) {
@@ -411,6 +425,7 @@ public final class FryFlames {
         if (t >= 0.0) {
             drawSparks(f);
         }
+        endDots();
         // пламя нарисовано в атласе: собираем клубы, сортируем от дальних к ближним и рисуем одним проходом
         int n = collectQuads(f, idle);
         if (n > 0) {
@@ -601,7 +616,29 @@ public final class FryFlames {
         buf.pos(q.x + rx * (-hw + top), q.y + hh, q.z + rz * (-hw + top)).tex(uLeft, va).color(w, w * tintG, w * tintB, w).endVertex();
     }
 
-    /** Мягкая светящаяся точка лицом к камере (спрайт искры): угольки и искры. */
+    private static boolean dotsOpen;
+    private static int dotCount;
+
+    /** Начинает пачку мягких точек: дальше {@link #dot} только добавляют вершины, а {@link #endDots} рисует всё разом. */
+    private static void beginDots() {
+        Tessellator.getInstance().getBuffer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+        dotsOpen = true;
+        dotCount = 0;
+    }
+
+    private static void endDots() {
+        if (!dotsOpen) {
+            return;
+        }
+        dotsOpen = false;
+        if (dotCount > 0) {
+            Tessellator.getInstance().draw();
+        } else {
+            Tessellator.getInstance().getBuffer().finishDrawing(); // пустую пачку просто закрываем
+        }
+    }
+
+    /** Мягкая светящаяся точка лицом к камере (спрайт искры): угольки и искры (между {@link #beginDots} и {@link #endDots}). */
     private static void dot(double x, double y, double z, double half, double alpha, double r, double g, double b) {
         if (alpha <= 0.004) {
             return;
@@ -610,17 +647,17 @@ public final class FryFlames {
         float cr = (float) (r * a);
         float cg = (float) (g * a);
         float cb = (float) (b * a);
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.getBuffer();
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
-        double[][] corner = {{-1, -1, 0, 1}, {1, -1, 1, 1}, {1, 1, 1, 0}, {-1, 1, 0, 0}};
-        for (double[] c : corner) {
-            double rx = c[0] * half;
-            double ry = c[1] * half;
-            buf.pos(x + AnomalyGlow.rightX * rx + AnomalyGlow.upX * ry, y + AnomalyGlow.upY * ry, z + AnomalyGlow.rightZ * rx + AnomalyGlow.upZ * ry)
-                    .tex(c[2], c[3]).color(cr, cg, cb, a).endVertex();
-        }
-        tess.draw();
+        BufferBuilder buf = Tessellator.getInstance().getBuffer();
+        double rx = AnomalyGlow.rightX * half;
+        double rz = AnomalyGlow.rightZ * half;
+        double ux = AnomalyGlow.upX * half;
+        double uy = AnomalyGlow.upY * half;
+        double uz = AnomalyGlow.upZ * half;
+        buf.pos(x - rx - ux, y - uy, z - rz - uz).tex(0.0, 1.0).color(cr, cg, cb, a).endVertex();
+        buf.pos(x + rx - ux, y - uy, z + rz - uz).tex(1.0, 1.0).color(cr, cg, cb, a).endVertex();
+        buf.pos(x + rx + ux, y + uy, z + rz + uz).tex(1.0, 0.0).color(cr, cg, cb, a).endVertex();
+        buf.pos(x - rx + ux, y + uy, z - rz + uz).tex(0.0, 0.0).color(cr, cg, cb, a).endVertex();
+        dotCount++;
     }
 
     /** Искры из столба: мягкие точки летят вверх, остывают от жёлтого к красному (траектории считает {@link FryStream#spark}). */

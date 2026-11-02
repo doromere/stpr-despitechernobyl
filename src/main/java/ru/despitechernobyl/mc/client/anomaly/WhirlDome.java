@@ -271,7 +271,6 @@ public final class WhirlDome {
 
         // свет вспышки на земле и предметах (до рисования самих вспышек, чтобы не засветить их)
         if (ModConfig.ui.anomalyDistortion && lit != null && AnomalyLightShader.ready()) {
-            AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, true);
             AnomalyLightPost.Params p = new AnomalyLightPost.Params();
             AnomalyLightPost.fillCenter(p, lit.cx, lit.cy + 0.8, lit.cz, mv, pr, px, py, pz);
             p.proj[0] = pr[0];
@@ -284,7 +283,12 @@ public final class WhirlDome {
             p.mode = 0;
             p.light = WhirlLook.flashLight(lit.t) * lit.prox * (0.5 + 0.5 * (1.0 - sky));
             p.dark = 0.0;
-            AnomalyLightPost.run(w, h, p);
+            // свет падает только внутри шара lightRadius вокруг центра: считаем и копируем только его прямоугольник на экране
+            p.rect = AnomalyLightPost.sphereRect(p, p.lightRadius, pr, w, h, 3.0);
+            if (p.light > 0.001) {
+                AnomalyLightPost.capture(w, h, AnomalyLightPost.SCENE, true, p.rect);
+                AnomalyLightPost.run(w, h, p);
+            }
         }
 
         GlStateManager.pushMatrix();

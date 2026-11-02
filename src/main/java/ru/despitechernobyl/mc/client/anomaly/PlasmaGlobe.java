@@ -67,6 +67,7 @@ public final class PlasmaGlobe {
 
     private static final Map<BlockPos, State> STATES = new HashMap<>();
     private static final FloatBuffer PROJECTION = BufferUtils.createFloatBuffer(16);
+    private static final FloatBuffer MODELVIEW = BufferUtils.createFloatBuffer(16);
 
     private PlasmaGlobe() {
     }
@@ -116,6 +117,13 @@ public final class PlasmaGlobe {
         int h = mc.displayHeight;
         PROJECTION.clear();
         GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, PROJECTION);
+        MODELVIEW.clear();
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MODELVIEW);
+        float[] mv = new float[16];
+        float[] pr = new float[16];
+        MODELVIEW.get(mv);
+        PROJECTION.get(pr);
+        PROJECTION.rewind();
         BoltDraw.setCamera(px, eyeY, pz, PROJECTION.get(5), Math.max(1, h));
         AnomalyGlow.setCamera(view, pt);
 
@@ -143,7 +151,11 @@ public final class PlasmaGlobe {
                 GlStateManager.enableDepth();
                 GlStateManager.depthMask(false);
             }
-            drawBall(mc, a, now, time, px, eyeY, pz, Math.max(0.0, Math.min(1.0, (DRAW_DISTANCE - dist) / 16.0)));
+            // шар, которого в кадре всё равно нет (за спиной или сбоку), не рисуем: вершины строить незачем; состояние нитей при этом ведём
+            double r = a.getRadius();
+            double reach = Math.max(Math.max(1.5, r) * 0.9, PlasmaRules.ballRadius(a.getRadius()) * 2.0) + PlasmaRules.zoneHeight(r) + r + 2.0;
+            boolean visible = AnomalyCull.sphereVisible(mv, pr, px, py, pz, pos.getX() + 0.5, pos.getY() + PlasmaRules.ballCenterHeight(a.getRadius()), pos.getZ() + 0.5, reach);
+            drawBall(mc, a, now, time, px, eyeY, pz, Math.max(0.0, Math.min(1.0, (DRAW_DISTANCE - dist) / 16.0)), visible);
         }
         if (started) {
             GlStateManager.depthMask(true);
@@ -182,7 +194,7 @@ public final class PlasmaGlobe {
         return found.size() > 4 ? new ArrayList<>(found.subList(0, 4)) : found;
     }
 
-    private static void drawBall(Minecraft mc, TileEntityAnomaly a, long now, double time, double px, double eyeY, double pz, double fade) {
+    private static void drawBall(Minecraft mc, TileEntityAnomaly a, long now, double time, double px, double eyeY, double pz, double fade, boolean visible) {
         BlockPos pos = a.getPos();
         State st = STATES.computeIfAbsent(pos.toImmutable(), k -> new State());
         int radius = a.getRadius();
@@ -235,6 +247,9 @@ public final class PlasmaGlobe {
             st.lean = Math.min(1.0, st.lean + PlasmaLook.LEAN_RISE * dt);
         }
         double[] tdir = st.tdir;
+        if (!visible) {
+            return;
+        }
 
         // --- земля и общее сияние (свечение добавлением; ничего не затемняет)
         double zoneR = Math.max(1.5, radius);
@@ -292,36 +307,50 @@ public final class PlasmaGlobe {
         }
     }
 
-    /** Сетка единичной сферы (строится один раз): по ней рисует шейдерная стенка. */
-    private static double[][][] unitSphere;
+    /** Готовый список рисования единичной сферы (строится один раз): шейдерная стенка рисует его, сдвинув в центр шара и растянув до его радиуса. */
+    private static int shellList = -1;
 
-    private static double[][][] unitSphere() {
-        if (unitSphere == null) {
-            double[][][] g = new double[LAT + 1][LON + 1][];
-            for (int i = 0; i <= LAT; i++) {
-                double t = Math.PI * i / LAT;
-                for (int j = 0; j <= LON; j++) {
-                    double p = Math.PI * 2.0 * j / LON;
-                    g[i][j] = new double[] {Math.sin(t) * Math.cos(p), Math.cos(t), Math.sin(t) * Math.sin(p)};
-                }
-            }
-            unitSphere = g;
+    private static void ensureShellList() {
+        if (shellList >= 0 && GL11.glIsList(shellList)) {
+            return;
         }
-        return unitSphere;
+        if (shellList < 0) {
+            shellList = GL11.glGenLists(1);
+        }
+        GL11.glNewList(shellList, GL11.GL_COMPILE);
+        GL11.glBegin(GL11.GL_QUADS);
+        for (int i = 0; i < LAT; i++) {
+            double t0 = Math.PI * i / LAT;
+            double t1 = Math.PI * (i + 1) / LAT;
+            for (int j = 0; j < LON; j++) {
+                double p0 = Math.PI * 2.0 * j / LON;
+                double p1 = Math.PI * 2.0 * (j + 1) / LON;
+                GL11.glVertex3d(Math.sin(t0) * Math.cos(p0), Math.cos(t0), Math.sin(t0) * Math.sin(p0));
+                GL11.glVertex3d(Math.sin(t1) * Math.cos(p0), Math.cos(t1), Math.sin(t1) * Math.sin(p0));
+                GL11.glVertex3d(Math.sin(t1) * Math.cos(p1), Math.cos(t1), Math.sin(t1) * Math.sin(p1));
+                GL11.glVertex3d(Math.sin(t0) * Math.cos(p1), Math.cos(t0), Math.sin(t0) * Math.sin(p1));
+            }
+        }
+        GL11.glEnd();
+        GL11.glEndList();
     }
 
     /**
      * Стенка шара шейдером ({@link PlasmaShellShader}): освещение в каждом пикселе, поэтому никаких видимых многоугольников. Два прохода: тёмно-синее
-     * стекло обычным смешиванием и светящийся край с бликом добавлением.
+     * стекло обычным смешиванием и светящийся край с бликом добавлением. Сфера лежит в готовом списке в «единичных» координатах: шейдеру
+     * центр (0, 0, 0) и глаз в единицах радиуса шара, направления получаются те же.
      */
     private static void drawShellShader(double cx, double cy, double cz, double r, double eyeX, double eyeY, double eyeZ, double glassGain, double glowGain) {
-        double[][][] g = unitSphere();
+        ensureShellList();
         org.lwjgl.opengl.GL20.glUseProgram(PlasmaShellShader.program());
-        org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uCenter, (float) cx, (float) cy, (float) cz);
-        org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uEye, (float) eyeX, (float) eyeY, (float) eyeZ);
+        org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uCenter, 0.0F, 0.0F, 0.0F);
+        org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uEye, (float) ((eyeX - cx) / r), (float) ((eyeY - cy) / r), (float) ((eyeZ - cz) / r));
         org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uLight, (float) LIGHT_X, (float) LIGHT_Y, (float) LIGHT_Z);
         org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uGlass, GLASS[0], GLASS[1], GLASS[2]);
         org.lwjgl.opengl.GL20.glUniform3f(PlasmaShellShader.uGlow, GLOW[0], GLOW[1], GLOW[2]);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(cx, cy, cz);
+        GlStateManager.scale(r, r, r);
         for (int pass = 0; pass < 2; pass++) {
             if (pass == 0) {
                 normal();
@@ -330,19 +359,9 @@ public final class PlasmaGlobe {
             }
             org.lwjgl.opengl.GL20.glUniform1f(PlasmaShellShader.uMode, pass);
             org.lwjgl.opengl.GL20.glUniform1f(PlasmaShellShader.uGain, (float) (pass == 0 ? glassGain : glowGain));
-            Tessellator tess = Tessellator.getInstance();
-            BufferBuilder buf = tess.getBuffer();
-            buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
-            for (int i = 0; i < LAT; i++) {
-                for (int j = 0; j < LON; j++) {
-                    double[][] q = {g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]};
-                    for (double[] n : q) {
-                        buf.pos(cx + n[0] * r, cy + n[1] * r, cz + n[2] * r).endVertex();
-                    }
-                }
-            }
-            tess.draw();
+            GL11.glCallList(shellList);
         }
+        GlStateManager.popMatrix();
         org.lwjgl.opengl.GL20.glUseProgram(0);
     }
 
