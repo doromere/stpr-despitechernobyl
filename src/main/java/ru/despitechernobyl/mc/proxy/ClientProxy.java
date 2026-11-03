@@ -23,6 +23,11 @@ public class ClientProxy extends CommonProxy {
         super.preInit(event);
         // Включаем загрузчик .obj для наших моделей (assets/despitechernobyl/models/block/*.obj).
         OBJLoader.INSTANCE.addDomain(Reference.MOD_ID);
+        // предметы на земле: у артефактов с 3D-моделью рисуется модель, у остальных всё как раньше (mc/client/artifact)
+        net.minecraftforge.fml.client.registry.RenderingRegistry.registerEntityRenderingHandler(net.minecraft.entity.item.EntityItem.class,
+                manager -> new ru.despitechernobyl.mc.client.artifact.RenderArtifactItem(manager, net.minecraft.client.Minecraft.getMinecraft().getRenderItem()));
+        ((net.minecraft.client.resources.IReloadableResourceManager) net.minecraft.client.Minecraft.getMinecraft().getResourceManager())
+                .registerReloadListener(resourceManager -> ru.despitechernobyl.mc.client.artifact.ArtifactModels.clear());
         net.minecraftforge.fml.client.registry.RenderingRegistry.registerEntityRenderingHandler(ru.despitechernobyl.mc.anomaly.EntityBolt.class,
                 manager -> new net.minecraft.client.renderer.entity.RenderSnowball<ru.despitechernobyl.mc.anomaly.EntityBolt>(manager,
                         ru.despitechernobyl.mc.init.ModItems.BOLT, net.minecraft.client.Minecraft.getMinecraft().getRenderItem()));
