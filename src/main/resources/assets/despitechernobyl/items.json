@@ -680,6 +680,84 @@
       "descEn": "Cooling gel injector tube. Lowers the accumulated overheating dose (thermal contamination) after a hot zone.",
       "thermalCure": 30.0,
       "useSeconds": 2.0
+    },
+    {
+      "id": "despitechernobyl:porcupine",
+      "nameRu": "Дикобраз",
+      "nameEn": "Porcupine",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.4,
+      "descRu": "Колючий шар. Появляется там, где горит жгучий пух. Выводит радиацию, но раны хуже останавливаются.",
+      "descEn": "A spiky orb found where burning fuzz grows. Removes radiation, but wounds bleed more.",
+      "slot": "ARTIFACT",
+      "personal": false
+    },
+    {
+      "id": "despitechernobyl:slug",
+      "nameRu": "Слизень",
+      "nameEn": "Slug",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.4,
+      "descRu": "Вязкий сгусток из киселя. Защищает от химии, но замедляет шаг.",
+      "descEn": "A viscous clot from kissel. Protects from chemicals, but slows you down.",
+      "slot": "ARTIFACT",
+      "personal": false
+    },
+    {
+      "id": "despitechernobyl:ember",
+      "nameRu": "Уголёк",
+      "nameEn": "Ember",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.4,
+      "descRu": "Тлеющий камень из жарки. Защищает от жара, но выматывает.",
+      "descEn": "A smouldering stone from the fry. Protects from heat, but tires you.",
+      "slot": "ARTIFACT",
+      "personal": false
+    },
+    {
+      "id": "despitechernobyl:spark",
+      "nameRu": "Искра",
+      "nameEn": "Spark",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.4,
+      "descRu": "Трескучий шарик из электры. Защищает от электричества и придаёт прыти, но тянет вес.",
+      "descEn": "A crackling bead from electra. Protects from electricity and adds speed, but weighs you down.",
+      "slot": "ARTIFACT",
+      "personal": false
+    },
+    {
+      "id": "despitechernobyl:spring",
+      "nameRu": "Пружина",
+      "nameEn": "Spring",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.4,
+      "descRu": "Сжатая энергия гравитации. Прибавляет скорость и силы, но снижает переносимый вес.",
+      "descEn": "Compressed gravity. Adds speed and stamina, but lowers carry weight.",
+      "slot": "ARTIFACT",
+      "personal": false
+    },
+    {
+      "id": "despitechernobyl:zone_heart",
+      "nameRu": "Сердце Зоны",
+      "nameEn": "Zone Heart",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.4,
+      "descRu": "Редчайший артефакт без изъянов. Прибавляет здоровья и лечит.",
+      "descEn": "A very rare flawless artifact. Adds health and heals.",
+      "slot": "ARTIFACT",
+      "personal": false
     }
   ]
 }

@@ -9,7 +9,6 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import ru.despitechernobyl.Reference;
-import ru.despitechernobyl.core.inventory.Encumbrance;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 
 /**
@@ -39,14 +38,15 @@ public final class EncumbranceHandler {
         if (inv == null) {
             return;
         }
-        apply(player, inv.encumbrance());
+        apply(player, inv.encumbrance().getSpeedMultiplier() * inv.getLoadout().artifactSpeedMultiplier());
     }
 
-    private static void apply(EntityPlayerMP player, Encumbrance state) {
+    /** Ставит скорость: перегруз (от 1 вниз) и артефакты (скорость выше или ниже обычной). */
+    private static void apply(EntityPlayerMP player, double multiplier) {
         IAttributeInstance speed = player.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED);
         AttributeModifier old = speed.getModifier(MODIFIER_ID);
-        double amount = state.getSpeedMultiplier() - 1.0; // операция 2: итоговая скорость × (1 + amount)
-        if (amount >= 0.0) {
+        double amount = multiplier - 1.0; // операция 2: итоговая скорость × (1 + amount)
+        if (Math.abs(amount) < 1.0e-6) {
             if (old != null) {
                 speed.removeModifier(MODIFIER_ID);
             }

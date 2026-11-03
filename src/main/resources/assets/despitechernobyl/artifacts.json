@@ -1,0 +1,46 @@
+{
+  "_comment": [
+    "Артефакты: свойства и где появляются. Правится без кода (после правки нужна пересборка или перезапуск игры).",
+    "containers: сколько ячеек у контейнера артефактов (1..6). Свойства действуют только у артефактов в ячейках надетого контейнера.",
+    "effects: свойство -> число. Плюс полезен, минус вреден (кроме bleedChance: там плюс вреден).",
+    "  capacity (кг), stamina (ед.), speed (%), bulletResist (%), protRadiation/protChemical/protPsionic/protThermal/protElectric (рейтинг, 100 = один уровень опасности),",
+    "  regen (здоровья в секунду), radiationRemoval (доза в секунду), maxHealth (ед., 2 = одно сердечко), bleedChance (%, пока не действует: кровотечения в игре нет).",
+    "spawn: в какой аномалии появляется -> вес (чем больше, тем чаще). Виды: springboard, vortex, whirl, pendulum, electra, plasma, fry, steam, kissel, fuzz, psi_wall, bubble.",
+    "Редкость артефакта считается по свойствам сама (core/artifact/ArtifactRarity), в предмет вписывать её не надо."
+  ],
+  "containers": {
+    "despitechernobyl:artifact_container": 3
+  },
+  "artifacts": [
+    {
+      "id": "despitechernobyl:porcupine",
+      "effects": { "radiationRemoval": 0.15, "bleedChance": 25 },
+      "spawn": { "fuzz": 3 }
+    },
+    {
+      "id": "despitechernobyl:slug",
+      "effects": { "protChemical": 150, "speed": -5 },
+      "spawn": { "kissel": 3 }
+    },
+    {
+      "id": "despitechernobyl:ember",
+      "effects": { "protThermal": 150, "stamina": -20 },
+      "spawn": { "fry": 3, "steam": 2 }
+    },
+    {
+      "id": "despitechernobyl:spark",
+      "effects": { "protElectric": 150, "speed": 5, "capacity": -5 },
+      "spawn": { "electra": 3, "plasma": 2 }
+    },
+    {
+      "id": "despitechernobyl:spring",
+      "effects": { "speed": 8, "stamina": 30, "capacity": -10 },
+      "spawn": { "springboard": 3, "vortex": 2, "whirl": 2, "pendulum": 2 }
+    },
+    {
+      "id": "despitechernobyl:zone_heart",
+      "effects": { "maxHealth": 8, "regen": 0.25 },
+      "spawn": { "psi_wall": 1, "bubble": 1 }
+    }
+  ]
+}

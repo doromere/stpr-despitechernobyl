@@ -15,6 +15,7 @@ import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
 public class CommonProxy {
 
     public void preInit(FMLPreInitializationEvent event) {
+        ru.despitechernobyl.mc.artifact.ModArtifactCatalog.install();
         GameRegistry.registerTileEntity(TileEntityLootContainer.class,
                 new ResourceLocation(Reference.MOD_ID, "loot_container"));
         PlayerInventoryHolder.register();

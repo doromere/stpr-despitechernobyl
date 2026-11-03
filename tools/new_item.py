@@ -32,7 +32,7 @@ PLACEHOLDER = os.path.join(ROOT, "tools", "samples", "item_placeholder.png")
 MARKER_FIELDS = "// [new_item.py:fields]"
 MARKER_ALL = "// [new_item.py:all]"
 RARITIES = ("common", "uncommon", "rare", "epic")
-SLOTS = ("DETECTOR", "NIGHT_VISION", "KNIFE", "PRIMARY_WEAPON", "SIDEARM", "ARMOR", "BACKPACK", "ARTIFACT_CONTAINER", "GRENADE", "DEVICE")
+SLOTS = ("DETECTOR", "NIGHT_VISION", "KNIFE", "PRIMARY_WEAPON", "SIDEARM", "ARMOR", "BACKPACK", "ARTIFACT_CONTAINER", "GRENADE", "DEVICE", "ARTIFACT")
 HAZARDS = ("RADIATION", "CHEMICAL", "PSIONIC", "THERMAL")
 
 

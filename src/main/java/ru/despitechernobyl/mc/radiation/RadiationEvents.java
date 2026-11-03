@@ -63,6 +63,10 @@ public final class RadiationEvents {
         double perSecond = RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ,
                 PlayerRadiation.SETTINGS, rating);
         state.tick(PERIOD_TICKS / 20.0, perSecond);
+        double removal = inv == null ? 0.0 : inv.getLoadout().artifactRadiationRemoval(); // артефакты в контейнере выводят радиацию
+        if (removal > 0.0) {
+            state.cure(removal * PERIOD_TICKS / 20.0);
+        }
         RadiationSync.sendIfChanged(player);
     }
 
