@@ -109,6 +109,30 @@ public class GuiGridInventory extends GuiCanvasScreen {
         }
     }
 
+    /**
+     * Ячейки артефактов: рисуются внутри карточки рюкзака, когда в ней надет контейнер артефактов (макета на это у автора нет, сделано внутри
+     * уже нарисованного слота). Две колонки по три ряда, сколько ячеек активно, решает контейнер ({@code activeArtifactSlots}).
+     * В SLOTS они не входят: попадание проверяется раньше, чем в карточку рюкзака.
+     */
+    private static final int ARTIFACT_CELL = 46;
+    private static final int ARTIFACT_GAP = 6;
+    private static final SlotView[] ARTIFACT_CELLS = new SlotView[ru.despitechernobyl.core.artifact.ArtifactCatalog.MAX_CONTAINER_SLOTS];
+
+    static {
+        int left = 495 + (143 - (2 * ARTIFACT_CELL + ARTIFACT_GAP)) / 2;
+        int top = 376 + 32;
+        for (int i = 0; i < ARTIFACT_CELLS.length; i++) {
+            int x = left + (i % 2) * (ARTIFACT_CELL + ARTIFACT_GAP);
+            int y = top + (i / 2) * (ARTIFACT_CELL + ARTIFACT_GAP);
+            ARTIFACT_CELLS[i] = new SlotView(SlotKind.ARTIFACT, i, x, y, x + ARTIFACT_CELL, y + ARTIFACT_CELL, false, null);
+        }
+    }
+
+    /** Сколько ячеек артефактов сейчас на экране (0, если контейнер не надет). */
+    private static int artifactCells(PlayerInventory inv) {
+        return Math.min(ARTIFACT_CELLS.length, inv.getLoadout().activeArtifactSlots());
+    }
+
     // --- прокрутка сетки
     private final SmoothScroll scroll = new SmoothScroll();
 
@@ -191,6 +215,14 @@ public class GuiGridInventory extends GuiCanvasScreen {
         if (in(dx, dy, SORT_BUTTON)) {
             hitType = HIT_BUTTON;
             return;
+        }
+        int cells = artifactCells(ClientInventoryState.get());
+        for (int i = 0; i < cells; i++) {
+            if (ARTIFACT_CELLS[i].contains(dx, dy)) {
+                hitType = HIT_SLOT;
+                hitSlot = ARTIFACT_CELLS[i];
+                return;
+            }
         }
         for (SlotView s : SLOTS) {
             if (s.contains(dx, dy)) {
@@ -308,7 +340,18 @@ public class GuiGridInventory extends GuiCanvasScreen {
             }
         } else if (hitType == HIT_SLOT) {
             if (heldFromGrid && !heldSplit) {
-                action = InventoryAction.equip(heldX, heldY, hitSlot.kind, hitSlot.index);
+                SlotKind kind = hitSlot.kind;
+                int index = hitSlot.index;
+                if (kind == SlotKind.BACKPACK && heldSpec.getSlotKind() == SlotKind.ARTIFACT) {
+                    // артефакт отпущен на карточку контейнера (не на ячейку): кладём в первую свободную ячейку
+                    int free = firstFreeArtifactCell(ClientInventoryState.get());
+                    if (free < 0) {
+                        return;
+                    }
+                    kind = SlotKind.ARTIFACT;
+                    index = free;
+                }
+                action = InventoryAction.equip(heldX, heldY, kind, index);
             }
         } else if (hitType == HIT_NONE && heldFromGrid) {
             action = InventoryAction.drop(heldX, heldY, heldSplit ? heldCount : 0);
@@ -320,6 +363,17 @@ public class GuiGridInventory extends GuiCanvasScreen {
             UiSounds.play(soundFor(action));
             ModNetwork.CHANNEL.sendToServer(new PacketInventoryAction(action));
         }
+    }
+
+    /** Номер первой пустой активной ячейки артефактов или -1. */
+    private static int firstFreeArtifactCell(PlayerInventory inv) {
+        int cells = artifactCells(inv);
+        for (int i = 0; i < cells; i++) {
+            if (inv.getLoadout().get(SlotKind.ARTIFACT, i) == null) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static net.minecraft.util.SoundEvent soundFor(InventoryAction action) {
@@ -514,6 +568,10 @@ public class GuiGridInventory extends GuiCanvasScreen {
         if (spec == null) {
             return;
         }
+        if (s.kind == SlotKind.BACKPACK && spec.getSlotKind() == SlotKind.ARTIFACT_CONTAINER && artifactCells(inv) > 0) {
+            drawArtifactCells(inv, s);
+            return;
+        }
         boolean dim = holding && !heldFromGrid && heldKind == s.kind && heldIndex == s.index;
         boolean tall = s.y1 - s.y0 >= 120;
         if (!tall) {
@@ -553,6 +611,26 @@ public class GuiGridInventory extends GuiCanvasScreen {
         } else {
             text(stackFor(spec, 1).getDisplayName(), left, row, 12, C_LABEL, 0.5F, false, right - left);
         }
+    }
+
+    /** Ячейки артефактов внутри карточки контейнера: рамка, артефакт (если есть) и подсветка под курсором. */
+    private void drawArtifactCells(PlayerInventory inv, SlotView card) {
+        int cells = artifactCells(inv);
+        int filled = 0;
+        for (int i = 0; i < cells; i++) {
+            SlotView c = ARTIFACT_CELLS[i];
+            box(c.x0, c.y0, c.x1, c.y1, C_CELL, C_CELL_EDGE);
+            ItemSpec artifact = inv.getLoadout().get(SlotKind.ARTIFACT, i);
+            if (artifact != null) {
+                filled++;
+                boolean dim = holding && !heldFromGrid && heldKind == SlotKind.ARTIFACT && heldIndex == i;
+                drawItem(artifact, 1, c.x0 + 3, c.y0 + 3, ARTIFACT_CELL - 6, ARTIFACT_CELL - 6, dim, 40);
+            }
+            if (hitType == HIT_SLOT && hitSlot == c && !holding) {
+                selectBox(c.x0, c.y0, c.x1, c.y1);
+            }
+        }
+        textRight(filled + " / " + cells, card.x1 - 10, card.y0 + 8, 12, C_LABEL, 0.0F, true);
     }
 
     // --- панель рюкзака (сетка и нагрузка)
@@ -651,6 +729,9 @@ public class GuiGridInventory extends GuiCanvasScreen {
             endScissor();
         } else if (hitType == HIT_SLOT) {
             boolean ok = heldFromGrid && !heldSplit && heldCount == 1 && inv.getLoadout().canEquip(heldSpec, hitSlot.kind, hitSlot.index);
+            if (!ok && heldFromGrid && !heldSplit && heldCount == 1 && hitSlot.kind == SlotKind.BACKPACK && heldSpec.getSlotKind() == SlotKind.ARTIFACT) {
+                ok = firstFreeArtifactCell(inv) >= 0; // артефакт над карточкой контейнера уйдёт в свободную ячейку
+            }
             if (hitSlot.round) {
                 fillCircleSmooth((hitSlot.x0 + hitSlot.x1) / 2.0F, (hitSlot.y0 + hitSlot.y1) / 2.0F, 36.0F, ok ? C_GOOD : C_BAD);
             } else {

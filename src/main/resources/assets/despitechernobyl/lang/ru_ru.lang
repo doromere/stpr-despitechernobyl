@@ -356,3 +356,7 @@ death.attack.anomaly_pendulum=%1$s был сбит волной маятника
 msg.despitechernobyl.anomaly.pendulum=Маятник: ось %1$s, длина %2$s, ширина %3$s блоков
 tile.despitechernobyl.anomaly_steam.name=Аномалия: Пар
 death.attack.anomaly_steam=%1$s был сварен паром
+slot.despitechernobyl.full.ARTIFACT=Ячейка артефакта (действует, пока артефакт в контейнере)
+slot.despitechernobyl.label.ARTIFACT=Артефакт
+gui.despitechernobyl.inventory.tip.artifact_works=Действует в ячейке контейнера артефактов
+gui.despitechernobyl.inventory.tip.artifact_cells=Ячеек для артефактов: %s

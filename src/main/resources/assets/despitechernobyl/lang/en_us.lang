@@ -357,3 +357,7 @@ death.attack.anomaly_pendulum=%1$s was knocked down by the pendulum wave
 msg.despitechernobyl.anomaly.pendulum=Pendulum: axis %1$s, length %2$s, width %3$s blocks
 tile.despitechernobyl.anomaly_steam.name=Anomaly: Steam
 death.attack.anomaly_steam=%1$s was scalded by the steam
+slot.despitechernobyl.full.ARTIFACT=Artifact cell (works while the artifact is in the container)
+slot.despitechernobyl.label.ARTIFACT=Artifact
+gui.despitechernobyl.inventory.tip.artifact_works=Works in an artifact container cell
+gui.despitechernobyl.inventory.tip.artifact_cells=Artifact cells: %s

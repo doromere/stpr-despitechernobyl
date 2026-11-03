@@ -24,6 +24,9 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import java.util.ArrayList;
 import java.util.List;
+import ru.despitechernobyl.core.artifact.ArtifactCatalog;
+import ru.despitechernobyl.core.artifact.ArtifactSpec;
+import ru.despitechernobyl.core.artifact.ArtifactText;
 import ru.despitechernobyl.core.inventory.Encumbrance;
 import ru.despitechernobyl.core.crafting.Repair;
 import ru.despitechernobyl.core.inventory.Condition;
@@ -810,7 +813,25 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         if (spec.getStaminaBonus() > 0.0) {
             lines.add(I18n.format("ui.despitechernobyl.pack.stamina", (int) spec.getStaminaBonus()));
         }
+        addArtifactLines(lines, spec);
         return lines;
+    }
+
+    /** Артефакт: его свойства (плюсы зелёным, минусы красным) и где они действуют; контейнер артефактов: сколько в нём ячеек. */
+    private void addArtifactLines(List<String> lines, ItemSpec spec) {
+        ArtifactCatalog catalog = ArtifactCatalog.current();
+        ArtifactSpec artifact = catalog.get(spec.getId());
+        if (artifact != null) {
+            boolean ru = mc.gameSettings.language != null && mc.gameSettings.language.toLowerCase(Locale.ROOT).startsWith("ru");
+            for (ArtifactText.Line line : ArtifactText.lines(artifact, ru)) {
+                lines.add((line.isGood() ? GOOD_MARK : BAD_MARK) + line.getText());
+            }
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.artifact_works"));
+        }
+        int cells = catalog.containerSlots(spec.getId());
+        if (cells > 0) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.artifact_cells", cells));
+        }
     }
 
     /** Что даёт модификация, строками для подсказки (пулестойкость, защита, вес, лечение). */
@@ -864,11 +885,17 @@ public abstract class GuiCanvasScreen extends GuiScreen {
     /** Метка в начале первой строки подсказки: следом цифра, номер редкости; название рисуется её цветом. */
     protected static final char RARITY_MARK = '\u0002';
 
+    /** Метка в начале строки подсказки: полезное свойство (зелёное) и вредное (красное), например у артефактов. */
+    protected static final char GOOD_MARK = '\u0003';
+    protected static final char BAD_MARK = '\u0004';
+    private static final int C_TIP_GOOD = 0xFF7BD36B;
+    private static final int C_TIP_BAD = 0xFFE5645A;
+
     private static String plain(String line) {
         if (line.isEmpty()) {
             return line;
         }
-        if (line.charAt(0) == DESCRIPTION_MARK) {
+        if (line.charAt(0) == DESCRIPTION_MARK || line.charAt(0) == GOOD_MARK || line.charAt(0) == BAD_MARK) {
             return line.substring(1);
         }
         return line.charAt(0) == RARITY_MARK && line.length() >= 2 ? line.substring(2) : line;
@@ -910,7 +937,13 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             boolean description = !line.isEmpty() && line.charAt(0) == DESCRIPTION_MARK;
-            text(plain(line), x + 12, y + 8 + i * lineH, i == 0 ? 16 : 14, i == 0 ? titleColor(line, C_TEXT) : description ? C_TEXT : C_LABEL, 0.0F, i == 0, 0.0F);
+            int color = i == 0 ? titleColor(line, C_TEXT) : description ? C_TEXT : C_LABEL;
+            if (i > 0 && !line.isEmpty() && line.charAt(0) == GOOD_MARK) {
+                color = C_TIP_GOOD;
+            } else if (i > 0 && !line.isEmpty() && line.charAt(0) == BAD_MARK) {
+                color = C_TIP_BAD;
+            }
+            text(plain(line), x + 12, y + 8 + i * lineH, i == 0 ? 16 : 14, color, 0.0F, i == 0, 0.0F);
         }
         GlStateManager.popMatrix();
     }
