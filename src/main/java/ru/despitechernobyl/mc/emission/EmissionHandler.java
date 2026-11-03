@@ -85,6 +85,12 @@ public final class EmissionHandler {
             }
         }
         sendStateToAll(world, data);
+        for (EmissionEvent e : events) {
+            if (e.getType() == EmissionEvent.Type.END) {
+                // выброс закончился: в аномалиях появляются артефакты (только после выброса, см. docs/33-artifacts-design.md)
+                ru.despitechernobyl.mc.artifact.ArtifactSpawner.onEmissionEnd(world);
+            }
+        }
     }
 
     /** Сколько секунд длится этап, который начало событие (для окна сообщения на клиенте); у удара и конца 0. */

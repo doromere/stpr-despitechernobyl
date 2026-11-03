@@ -49,6 +49,27 @@ public class GameplayConfig {
     @Config.Comment("Аномалии: «Трамплин» (подбрасывает вверх), «Воронка» (втягивает), «Электра» (бьёт током), «Жарка» (жжёт огнём).")
     public static final Anomaly anomaly = new Anomaly();
 
+    @Config.Name("artifacts")
+    @Config.Comment("Артефакты: появление в аномалиях после выброса. Какие артефакты, их свойства и где появляются: assets/despitechernobyl/artifacts.json. Проект: docs/33-artifacts-design.md.")
+    public static final Artifacts artifacts = new Artifacts();
+
+    public static class Artifacts {
+
+        @Config.Comment("Появляются ли артефакты в аномалиях, когда выброс закончился. false: не появляются (команда /dc artifact spawn всё равно работает).")
+        public boolean spawnAfterEmission = true;
+
+        @Config.Comment("Шанс, что в загруженной аномалии после выброса появится артефакт (0.5 это в половине аномалий). Артефакт подходит к виду аномалии (у жгучего пуха свои, у жарки свои).")
+        @Config.RangeDouble(min = 0.0, max = 1.0)
+        public double spawnChance = 0.5;
+
+        @Config.Comment("Сколько артефактов может появиться за один выброс во всём мире (чтобы мир не заваливало).")
+        @Config.RangeInt(min = 0, max = 500)
+        public int maxPerEmission = 12;
+
+        @Config.Comment("Убирать ли артефакты прошлого выброса, которые так и не подобрали, когда появляются новые (иначе они лежали бы вечно). Берётся только то, что лежит в загруженных частях мира.")
+        public boolean clearUnclaimed = true;
+    }
+
     public static class Wear {
 
         @Config.Comment("Изнашивается ли надетая броня от урона. false: состояние не меняется (удобно для проверок).")

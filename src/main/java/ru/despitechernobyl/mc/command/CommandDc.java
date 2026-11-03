@@ -32,6 +32,7 @@ import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
  *   /dc therm ...         термическое заражение (перегрев): доза (см. ThermalCommands)
  *   /dc emission ...      выброс: включить, запустить, остановить, узнать фазу (см. EmissionCommands)
  *   /dc notify ...        окно сообщений: показать примеры уведомлений (см. NotifyCommands)
+ *   /dc artifact ...      артефакты: список, сборка в контейнере, раздача по аномалиям (см. ArtifactCommands)
  */
 public class CommandDc extends CommandBase {
 
@@ -87,6 +88,9 @@ public class CommandDc extends CommandBase {
             case "notify":
                 ru.despitechernobyl.mc.notify.NotifyCommands.execute(player, args);
                 break;
+            case "artifact":
+                ru.despitechernobyl.mc.artifact.ArtifactCommands.execute(player, args);
+                break;
             default:
                 throw new WrongUsageException(getUsage(sender));
         }
@@ -140,7 +144,7 @@ public class CommandDc extends CommandBase {
     public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
                                           @Nullable BlockPos targetPos) {
         if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args, Arrays.asList("info", "refill", "inv", "rad", "tox", "psi", "therm", "emission", "notify"));
+            return getListOfStringsMatchingLastWord(args, Arrays.asList("info", "refill", "inv", "rad", "tox", "psi", "therm", "emission", "notify", "artifact"));
         }
         return Collections.emptyList();
     }
