@@ -26,8 +26,11 @@ import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
  * Проверка артефактов (подкоманды /dc artifact ...):
  *   /dc artifact                  список артефактов: редкость, свойства, где появляются
  *   /dc artifact build            что даёт сборка в контейнере артефактов, надетом сейчас
- *   /dc artifact spawn [шанс]     сразу раздать артефакты по загруженным аномалиям (шанс 0..1, по умолчанию 1, как после выброса)
- *   /dc artifact clear            убрать неподобранные артефакты выброса
+ *   /dc artifact status          партия после выброса: сколько осталось до исчезновения, что ждёт своего часа, что лежит
+ *   /dc artifact spawn [шанс]     сразу раздать по одному артефакту загруженным аномалиям, без задержки (шанс 0..1, по умолчанию 1)
+ *   /dc artifact batch            начать партию, как после выброса (артефакты появятся с задержкой)
+ *   /dc artifact due              дать ожидающим артефактам появиться прямо сейчас (проверка задержки)
+ *   /dc artifact clear            закончить партию и убрать неподобранные артефакты
  * Свой артефакт в сетку: /dc inv give porcupine. Проект и правила: docs/33-artifacts-design.md.
  */
 public final class ArtifactCommands {
@@ -47,11 +50,23 @@ public final class ArtifactCommands {
             case "spawn":
                 spawn(player, args);
                 return;
+            case "status":
+                status(player);
+                return;
+            case "batch":
+                ArtifactSpawner.startBatch(player.world);
+                say(player, "Партия начата, как после выброса. Артефакты появятся с задержкой (/dc artifact status, /dc artifact due)");
+                status(player);
+                return;
+            case "due":
+                say(player, "Появилось артефактов: " + ArtifactSpawner.forceDue(player.world));
+                status(player);
+                return;
             case "clear":
-                say(player, "Убрано неподобранных артефактов: " + ArtifactSpawner.clearUnclaimed(player.world));
+                say(player, "Партия закончена, убрано неподобранных артефактов: " + ArtifactSpawner.endBatch(player.world));
                 return;
             default:
-                throw new WrongUsageException("/dc artifact [list | build | spawn [шанс] | clear]");
+                throw new WrongUsageException("/dc artifact [list | build | status | spawn [шанс] | batch | due | clear]");
         }
     }
 
@@ -152,6 +167,23 @@ public final class ArtifactCommands {
         ArtifactSpawner.Result r = ArtifactSpawner.spawnAll(player.world, chance, GameplayConfig.artifacts.maxPerEmission, new Random());
         say(player, "Загруженных аномалий: " + loaded + ", убрано старых: " + r.removed + ", появилось артефактов: " + r.placed.size()
                 + (r.placed.isEmpty() ? "" : " " + r.placed));
+    }
+
+    private static void status(EntityPlayerMP player) {
+        ArtifactData data = ArtifactData.get(player.world);
+        long now = player.world.getMinecraftServer() == null ? player.world.getTotalWorldTime() : player.world.getMinecraftServer().getWorld(0).getTotalWorldTime();
+        if (!data.isActive()) {
+            say(player, "Партии артефактов нет (она начинается, когда заканчивается выброс). Неподобранных в мире: " + ArtifactSpawner.countUnclaimed(player.world));
+            return;
+        }
+        long next = Long.MAX_VALUE;
+        for (ArtifactData.Pending p : data.getPending()) {
+            next = Math.min(next, p.due);
+        }
+        say(player, String.format("Партия идёт: до исчезновения неподобранных %.1f мин, аномалий с жребием %d, назначено артефактов %d, ждут своего часа %d%s, лежит неподобранных %d",
+                (data.getExpireTick() - now) / 20.0 / 60.0, data.getRolled().size(), data.getAssigned(), data.getPending().size(),
+                data.getPending().isEmpty() ? "" : String.format(" (ближайший через %.1f мин)", Math.max(0L, next - now) / 20.0 / 60.0),
+                ArtifactSpawner.countUnclaimed(player.world)));
     }
 
     private static void say(EntityPlayerMP player, String text) {

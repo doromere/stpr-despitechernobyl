@@ -6,8 +6,16 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
+import ru.despitechernobyl.core.artifact.ArtifactCatalog;
+import ru.despitechernobyl.core.artifact.ArtifactSpec;
+import ru.despitechernobyl.core.artifact.ArtifactStat;
 
 public class DeathRuleTest {
 
@@ -66,5 +74,48 @@ public class DeathRuleTest {
     public void emptyInventoryLosesNothing() {
         assertTrue(DeathRule.applyDeath(new PlayerInventory()).isEmpty());
         assertNull(new PlayerInventory().getLoadout().get(SlotKind.ARMOR, 0));
+    }
+
+    // --- артефакты в ячейках контейнера: пока не изучены (не личные), при смерти теряются; контейнер остаётся
+
+    private ArtifactCatalog previousCatalog;
+    private static final ItemSpec CONTAINER = new ItemSpec("t:container", 2, 2, 1, 1.0, false, SlotKind.ARTIFACT_CONTAINER);
+    private static final ItemSpec UNSTUDIED = new ItemSpec("t:unstudied", 1, 1, 1, 0.4, false, SlotKind.ARTIFACT).withPersonal(false);
+    private static final ItemSpec STUDIED = new ItemSpec("t:studied", 1, 1, 1, 0.4, false, SlotKind.ARTIFACT).withPersonal(true);
+
+    @Before
+    public void setUpCatalog() {
+        previousCatalog = ArtifactCatalog.current();
+        Map<String, Integer> containers = new HashMap<>();
+        containers.put("t:container", 3);
+        Map<ArtifactStat, Double> one = new java.util.EnumMap<>(ArtifactStat.class);
+        one.put(ArtifactStat.CAPACITY, 5.0);
+        ArtifactCatalog.setCurrent(new ArtifactCatalog(java.util.Arrays.asList(
+                new ArtifactSpec("t:unstudied", one, Collections.<ArtifactSpec.SpawnRule>emptyList()),
+                new ArtifactSpec("t:studied", one, Collections.<ArtifactSpec.SpawnRule>emptyList())), containers));
+    }
+
+    @After
+    public void restoreCatalog() {
+        ArtifactCatalog.setCurrent(previousCatalog);
+    }
+
+    @Test
+    public void unstudiedArtifactsInCellsAreLostButTheContainerStays() {
+        PlayerInventory inv = new PlayerInventory();
+        assertTrue(inv.getLoadout().equip(CONTAINER, SlotKind.BACKPACK, 0));
+        assertTrue(inv.getLoadout().equip(UNSTUDIED, SlotKind.ARTIFACT, 0));
+        assertTrue(inv.getLoadout().equip(STUDIED, SlotKind.ARTIFACT, 1));
+        assertTrue(inv.getLoadout().equip(UNSTUDIED, SlotKind.ARTIFACT, 2));
+        List<PlacedItem> lost = DeathRule.applyDeath(inv);
+        assertEquals(2, lost.size());
+        for (PlacedItem p : lost) {
+            assertEquals("t:unstudied", p.getSpec().getId());
+            assertEquals(1, p.getCount());
+        }
+        assertNotNull(inv.getLoadout().get(SlotKind.BACKPACK, 0));
+        assertNull(inv.getLoadout().get(SlotKind.ARTIFACT, 0));
+        assertNotNull("a studied (personal) artifact stays", inv.getLoadout().get(SlotKind.ARTIFACT, 1));
+        assertNull(inv.getLoadout().get(SlotKind.ARTIFACT, 2));
     }
 }

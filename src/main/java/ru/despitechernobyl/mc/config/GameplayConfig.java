@@ -55,18 +55,34 @@ public class GameplayConfig {
 
     public static class Artifacts {
 
-        @Config.Comment("Появляются ли артефакты в аномалиях, когда выброс закончился. false: не появляются (команда /dc artifact spawn всё равно работает).")
+        @Config.Comment("Появляются ли артефакты в аномалиях после выброса. false: не появляются (команды /dc artifact spawn и batch всё равно работают).")
         public boolean spawnAfterEmission = true;
 
-        @Config.Comment("Шанс, что в загруженной аномалии после выброса появится артефакт (0.5 это в половине аномалий). Артефакт подходит к виду аномалии (у жгучего пуха свои, у жарки свои).")
+        @Config.Comment("Шанс в каждой попытке: у каждой аномалии до maxPerAnomaly попыток, в каждой с таким шансом появится артефакт (0.3: в среднем 1.2 артефакта на аномалию при четырёх попытках). Артефакт подходит к виду аномалии (у жгучего пуха свои, у жарки свои).")
         @Config.RangeDouble(min = 0.0, max = 1.0)
-        public double spawnChance = 0.5;
+        public double spawnChance = 0.3;
+
+        @Config.Comment("Сколько артефактов максимум у одной аномалии за выброс (решение автора: 4).")
+        @Config.RangeInt(min = 1, max = 16)
+        public int maxPerAnomaly = 4;
 
         @Config.Comment("Сколько артефактов может появиться за один выброс во всём мире (чтобы мир не заваливало).")
         @Config.RangeInt(min = 0, max = 500)
-        public int maxPerEmission = 12;
+        public int maxPerEmission = 24;
 
-        @Config.Comment("Убирать ли артефакты прошлого выброса, которые так и не подобрали, когда появляются новые (иначе они лежали бы вечно). Берётся только то, что лежит в загруженных частях мира.")
+        @Config.Comment("Артефакты появляются не сразу после выброса: самая короткая задержка, минут.")
+        @Config.RangeDouble(min = 0.0, max = 1000.0)
+        public double delayMinMinutes = 5.0;
+
+        @Config.Comment("Самая длинная задержка появления артефакта после выброса, минут (у каждого артефакта своя, случайная между короткой и длинной).")
+        @Config.RangeDouble(min = 0.0, max = 1000.0)
+        public double delayMaxMinutes = 45.0;
+
+        @Config.Comment("За сколько минут до следующего выброса (до его первого предупреждения) неподобранные артефакты исчезают (решение автора: за час).")
+        @Config.RangeDouble(min = 0.0, max = 1000.0)
+        public double vanishBeforeEmissionMinutes = 60.0;
+
+        @Config.Comment("Убирать ли неподобранные артефакты, когда выходит срок или начинается новая партия. false: лежат, пока их не подберут. Берётся то, что лежит в загруженных частях мира; в выгруженных исчезнут при загрузке, когда срок уже вышел.")
         public boolean clearUnclaimed = true;
     }
 

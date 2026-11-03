@@ -108,7 +108,11 @@ def plan(args):
         raise Problem("В ModItems.java нет строк-маркеров [new_item.py:...]. Не удаляйте их: по ним скрипт находит место для вставки.")
     if re.search(r'new ItemBase\("%s"' % re.escape(item_id), java) or re.search(r"\b%s\b" % const, java):
         raise Problem("Предмет %s уже есть в ModItems.java" % item_id)
-    field = '    public static final Item %s = new ItemBase("%s", Rarity.%s);\n' % (const, item_id, args.rarity.upper())
+    if args.slot == "ARTIFACT":
+        # артефакт: редкость из свойств в artifacts.json и без склеивания в стопки (помощник artifact в ModItems)
+        field = '    public static final Item %s = artifact("%s");\n' % (const, item_id)
+    else:
+        field = '    public static final Item %s = new ItemBase("%s", Rarity.%s);\n' % (const, item_id, args.rarity.upper())
     java = java.replace("    " + MARKER_FIELDS, field + "    " + MARKER_FIELDS, 1)
     java = java.replace("            " + MARKER_ALL, "            %s,\n            %s" % (const, MARKER_ALL), 1)
     files[MOD_ITEMS] = java

@@ -90,14 +90,19 @@ public final class ModItems {
     public static final Item MOD_CLOTTING_SYSTEM = new ItemBase("mod_clotting_system", Rarity.RARE);
     public static final Item BOLT = new ItemBase("bolt", Rarity.COMMON);
     public static final Item COOLING_GEL = new ItemBase("cooling_gel", Rarity.UNCOMMON);
-    // --- Артефакты: редкость считается из свойств в artifacts.json (core/artifact/ArtifactRarity), число справа это запасная редкость ---
-    public static final Item PORCUPINE = new ItemBase("porcupine", ModArtifactCatalog.rarityOf("porcupine", Rarity.COMMON));
-    public static final Item SLUG = new ItemBase("slug", ModArtifactCatalog.rarityOf("slug", Rarity.COMMON));
-    public static final Item EMBER = new ItemBase("ember", ModArtifactCatalog.rarityOf("ember", Rarity.COMMON));
-    public static final Item SPARK = new ItemBase("spark", ModArtifactCatalog.rarityOf("spark", Rarity.COMMON));
-    public static final Item SPRING = new ItemBase("spring", ModArtifactCatalog.rarityOf("spring", Rarity.COMMON));
-    public static final Item ZONE_HEART = new ItemBase("zone_heart", ModArtifactCatalog.rarityOf("zone_heart", Rarity.COMMON));
+    // --- Артефакты: редкость считается из свойств в artifacts.json (core/artifact/ArtifactRarity); в мире не склеиваются в стопки ---
+    public static final Item PORCUPINE = artifact("porcupine");
+    public static final Item SLUG = artifact("slug");
+    public static final Item EMBER = artifact("ember");
+    public static final Item SPARK = artifact("spark");
+    public static final Item SPRING = artifact("spring");
+    public static final Item ZONE_HEART = artifact("zone_heart");
     // [new_item.py:fields]
+
+    /** Артефакт: редкость из свойств в artifacts.json (запасная: обычный), в мире не склеивается в стопки (каждый лежит отдельно). */
+    private static Item artifact(String name) {
+        return new ItemBase(name, ModArtifactCatalog.rarityOf(name, Rarity.COMMON)).setMaxStackSize(1);
+    }
 
     private static final Item[] ALL = {
             BANDAGE, CANNED_FOOD, SCRAP_METAL, MEDKIT, ANTI_RAD, GAS_MASK_FILTER, MICROCHIP, CLASSIFIED_DOCUMENTS,

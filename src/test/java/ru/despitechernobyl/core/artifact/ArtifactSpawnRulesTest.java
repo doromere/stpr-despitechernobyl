@@ -86,4 +86,55 @@ public class ArtifactSpawnRulesTest {
         }
         assertTrue("shuffle should spread the choice, saw " + seen, seen.size() >= 4);
     }
+
+    @Test
+    public void anAnomalyCanGetUpToFourArtifactsEachWithItsOwnDelay() {
+        List<String> kinds = Arrays.asList("fuzz", "fry");
+        List<Pick> picks = ArtifactSpawnRules.plan(sample(), kinds, 1.0, 4, 100, 300.0, 2700.0, new Random(5));
+        assertEquals(8, picks.size());
+        int[] perAnomaly = new int[2];
+        for (Pick p : picks) {
+            perAnomaly[p.getAnomalyIndex()]++;
+            assertTrue("delay " + p.getDelaySeconds(), p.getDelaySeconds() >= 300.0 && p.getDelaySeconds() <= 2700.0);
+        }
+        assertEquals(4, perAnomaly[0]);
+        assertEquals(4, perAnomaly[1]);
+        Set<Double> delays = new HashSet<>();
+        for (Pick p : picks) {
+            delays.add(p.getDelaySeconds());
+        }
+        assertTrue("delays should differ so artifacts do not all appear at once", delays.size() >= 6);
+    }
+
+    @Test
+    public void neverMoreThanMaxPerAnomalyAndTotalLimitStillApplies() {
+        List<String> kinds = Arrays.asList("fuzz", "fuzz", "fuzz");
+        List<Pick> picks = ArtifactSpawnRules.plan(sample(), kinds, 1.0, 2, 5, 0.0, 0.0, new Random(9));
+        assertEquals(5, picks.size());
+        int[] perAnomaly = new int[3];
+        for (Pick p : picks) {
+            perAnomaly[p.getAnomalyIndex()]++;
+        }
+        for (int n : perAnomaly) {
+            assertTrue("anomaly got " + n, n <= 2);
+        }
+    }
+
+    @Test
+    public void chancePerAttemptGivesAboutThatManyOnAverage() {
+        String[] many = new String[1000];
+        Arrays.fill(many, "fuzz");
+        int count = ArtifactSpawnRules.plan(sample(), Arrays.asList(many), 0.25, 4, 100000, 0.0, 0.0, new Random(11)).size();
+        // 1000 аномалий по 4 попытки с шансом 0.25: около 1000
+        assertTrue("expected about 1000, got " + count, count > 900 && count < 1100);
+    }
+
+    @Test
+    public void noDelayRangeMeansTheDelayIsTheMinimum() {
+        List<Pick> picks = ArtifactSpawnRules.plan(sample(), Arrays.asList("fuzz"), 1.0, 3, 10, 120.0, 60.0, new Random(1));
+        assertEquals(3, picks.size());
+        for (Pick p : picks) {
+            assertEquals(120.0, p.getDelaySeconds(), 1e-9);
+        }
+    }
 }
