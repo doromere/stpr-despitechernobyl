@@ -378,6 +378,24 @@ def constant(frames_data, eps=1e-6):
     return all(all(abs(a - b) <= eps for a, b in zip(first, f)) for f in frames_data[1:])
 
 
+def closes_loop(model, parts):
+    """Совпадает ли поза в последнем ключе анимации с позой в первом (тогда последний кадр лишний: он повторял бы первый)."""
+    a = model.world_all(0.0)
+    b = model.world_all(model.duration)
+    for i in a:
+        for r in range(4):
+            for c in range(4):
+                if abs(a[i][r][c] - b[i][r][c]) > 1e-4:
+                    return False
+    for p in parts:
+        if p.targets:
+            wa = model.morph_weights(p.node, p.mesh, 0.0)
+            wb = model.morph_weights(p.node, p.mesh, model.duration)
+            if any(abs(x - y) > 1e-4 for x, y in zip(wa, wb)):
+                return False
+    return True
+
+
 def build(args):
     try:
         import PIL  # noqa: F401
@@ -401,8 +419,14 @@ def build(args):
 
     # --- анимация: сколько кадров
     frames = 1
+    loop_note = ""
     if model.channels and model.duration > 0:
         frames = max(1, int(round(model.duration * args.fps)))
+        if closes_loop(model, parts):
+            loop_note = "последний ключ равен первому, повтор отброшен"
+        else:
+            frames += 1  # последний ключ другой: он тоже кадр, цикл возвращается от него к первому
+            loop_note = "последний ключ отличается от первого, цикл переходит от него к началу"
         if frames > MAX_FRAMES:
             raise Problem("анимация слишком длинная: %d кадров при %g к/с (допустимо до %d). Уменьшите --fps или укоротите анимацию" % (frames, args.fps, MAX_FRAMES))
     times = [f / args.fps for f in range(frames)]
@@ -485,6 +509,7 @@ def build(args):
         "bob": not args.no_bob, "glow": bool(args.glow),
         "textures": tex_names, "parts": parts_json,
     }
+    model.loop_note = loop_note
     return model, out, {"triangles": triangles, "vertices": vertices, "parts": len(parts), "animated": animated, "frames": frames,
                         "size": ext, "textures": len(tex_names)}
 
@@ -514,7 +539,7 @@ def main():
     if model.anim_names:
         print("  анимации в файле: %s; взята: %s" % (", ".join(model.anim_names), model.anim_used))
     if info["animated"]:
-        print("  анимация: %d кадров при %g к/с (%.2f с), зациклена" % (info["frames"], args.fps, info["frames"] / args.fps))
+        print("  анимация: %d кадров при %g к/с (%.2f с), зациклена (%s)" % (info["frames"], args.fps, info["frames"] / args.fps, model.loop_note))
     else:
         print("  анимации нет (или она ничего не двигает): модель статичная, будет медленно вращаться")
     for w in dict.fromkeys(model.warnings):
