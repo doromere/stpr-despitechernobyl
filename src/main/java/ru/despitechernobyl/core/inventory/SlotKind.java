@@ -13,5 +13,10 @@ public enum SlotKind {
     ARTIFACT_CONTAINER,
     GRENADE,
     /** Приборы и улучшения: бронеплита, титановая сетка и т.п. */
-    DEVICE
+    DEVICE,
+    /**
+     * Ячейка контейнера артефактов: артефакт надевается сюда, только пока надет контейнер, и ячеек столько, сколько у контейнера
+     * ({@link ru.despitechernobyl.core.artifact.ArtifactCatalog#containerSlots}). Стоит после рюкзака, чтобы при загрузке сохранения контейнер был надет раньше артефактов.
+     */
+    ARTIFACT
 }

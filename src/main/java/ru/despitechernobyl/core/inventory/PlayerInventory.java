@@ -1,5 +1,8 @@
 package ru.despitechernobyl.core.inventory;
 
+import java.util.ArrayList;
+import java.util.List;
+import ru.despitechernobyl.core.artifact.ArtifactBuild;
 import ru.despitechernobyl.core.radiation.HazardType;
 
 /**
@@ -97,10 +100,38 @@ public final class PlayerInventory {
         return loadout.equip(placed.getSpec(), kind, slotIndex, placed.getState());
     }
 
-    /** Снимает предмет в сетку. Если в сетке нет места, остаётся надетым (false). */
+    /**
+     * Снимает предмет в сетку. Если в сетке нет места, остаётся надетым (false). Контейнер артефактов снимается вместе с артефактами: сначала они
+     * уходят в сетку (ячеек у снятого контейнера нет), и если места не хватает хотя бы для одного, всё остаётся как было.
+     */
     public boolean unequipToGrid(SlotKind kind, int slotIndex) {
         ItemSpec spec = loadout.get(kind, slotIndex);
-        if (spec == null || grid.findSpace(spec) == null) {
+        if (spec == null) {
+            return false;
+        }
+        List<int[]> movedCells = new ArrayList<>(); // куда в сетку ушли артефакты: x, y, номер ячейки
+        List<ItemState> movedStates = new ArrayList<>();
+        List<ItemSpec> movedSpecs = new ArrayList<>();
+        if (kind == SlotKind.BACKPACK && spec.getSlotKind() == SlotKind.ARTIFACT_CONTAINER) {
+            for (int i = 0; i < loadout.slotCount(SlotKind.ARTIFACT); i++) {
+                ItemSpec artifact = loadout.get(SlotKind.ARTIFACT, i);
+                if (artifact == null) {
+                    continue;
+                }
+                ItemState state = loadout.getState(SlotKind.ARTIFACT, i);
+                Placement place = grid.findSpace(artifact);
+                if (place == null || !grid.place(artifact, 1, place.x, place.y, place.rotated, state)) {
+                    rollbackArtifacts(movedCells, movedSpecs, movedStates);
+                    return false;
+                }
+                loadout.unequip(SlotKind.ARTIFACT, i);
+                movedCells.add(new int[] {place.x, place.y, i});
+                movedSpecs.add(artifact);
+                movedStates.add(state);
+            }
+        }
+        if (grid.findSpace(spec) == null) {
+            rollbackArtifacts(movedCells, movedSpecs, movedStates);
             return false;
         }
         ItemState state = loadout.getState(kind, slotIndex);
@@ -108,11 +139,30 @@ public final class PlayerInventory {
         return grid.add(spec, 1, state) == 0;
     }
 
-    /** Вместимость и выносливость: тело плюс бонусы всей надетой экипировки (рюкзак, модули). */
-    public CarryProfile carryProfile() {
-        return CarryProfile.of(InventoryDefaults.BASE_CAPACITY, InventoryDefaults.BASE_STAMINA,
-                loadout.totalCapacityBonus(), loadout.totalStaminaBonus());
+    /** Возвращает артефакты из сетки в ячейки, если снять контейнер не удалось. */
+    private void rollbackArtifacts(List<int[]> cells, List<ItemSpec> specs, List<ItemState> states) {
+        for (int k = cells.size() - 1; k >= 0; k--) {
+            int[] c = cells.get(k);
+            grid.remove(c[0], c[1], 1);
+            loadout.equip(specs.get(k), SlotKind.ARTIFACT, c[2], states.get(k));
+        }
     }
+
+    /**
+     * Вместимость и выносливость: тело плюс бонусы всей надетой экипировки (рюкзак, модули) плюс артефакты (у них бонус может быть и отрицательным,
+     * но вместимость не падает ниже {@link #MIN_CAPACITY}, а выносливость ниже {@link #MIN_STAMINA}).
+     */
+    public CarryProfile carryProfile() {
+        ArtifactBuild artifacts = loadout.artifactBuild();
+        double capacity = InventoryDefaults.BASE_CAPACITY + Math.max(0.0, loadout.totalCapacityBonus()) + artifacts.capacityBonus();
+        double stamina = InventoryDefaults.BASE_STAMINA + Math.max(0.0, loadout.totalStaminaBonus()) + artifacts.staminaBonus();
+        return new CarryProfile(Math.max(MIN_CAPACITY, capacity), Math.max(MIN_STAMINA, stamina));
+    }
+
+    /** Меньше этой вместимости (кг) игрока не сделать никакими минусами. */
+    public static final double MIN_CAPACITY = 20.0;
+    /** Меньше этого запаса выносливости не сделать никакими минусами. */
+    public static final double MIN_STAMINA = 20.0;
 
     /** Вес сетки и надетого. */
     public double totalWeight() {

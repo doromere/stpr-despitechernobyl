@@ -1,7 +1,12 @@
 package ru.despitechernobyl.core.inventory;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
+import ru.despitechernobyl.core.artifact.ArtifactBuild;
+import ru.despitechernobyl.core.artifact.ArtifactCatalog;
+import ru.despitechernobyl.core.artifact.ArtifactSpec;
 import ru.despitechernobyl.core.radiation.HazardType;
 import ru.despitechernobyl.core.upgrade.ArmorStats;
 
@@ -28,7 +33,7 @@ public final class EquipmentLoadout {
         }
         for (SlotKind kind : SlotKind.values()) {
             if (kind != SlotKind.ARTIFACT_CONTAINER) { // делит слот с рюкзаком
-                int n = kind == SlotKind.DEVICE ? deviceSlots : 1;
+                int n = kind == SlotKind.DEVICE ? deviceSlots : kind == SlotKind.ARTIFACT ? ArtifactCatalog.MAX_CONTAINER_SLOTS : 1;
                 slots.put(kind, new ItemSpec[n]);
                 states.put(kind, new ItemState[n]);
             }
@@ -40,9 +45,42 @@ public final class EquipmentLoadout {
         return itemKind == SlotKind.ARTIFACT_CONTAINER ? SlotKind.BACKPACK : itemKind;
     }
 
+    /** Сколько мест под предметы вида {@code kind} есть вообще (для сохранения: у артефактов столько, сколько влезает в самый большой контейнер). */
     public int slotCount(SlotKind kind) {
         ItemSpec[] arr = slots.get(kind);
         return arr == null ? 0 : arr.length;
+    }
+
+    /** Сколько мест вида {@code kind} доступно сейчас: у артефактов это число ячеек надетого контейнера (0, если контейнера нет), у остальных то же, что {@link #slotCount}. */
+    public int activeSlotCount(SlotKind kind) {
+        return kind == SlotKind.ARTIFACT ? activeArtifactSlots() : slotCount(kind);
+    }
+
+    /** Сколько ячеек у надетого контейнера артефактов (0, если надет не контейнер или слот рюкзака пуст). */
+    public int activeArtifactSlots() {
+        ItemSpec container = get(SlotKind.BACKPACK, 0);
+        if (container == null || container.getSlotKind() != SlotKind.ARTIFACT_CONTAINER) {
+            return 0;
+        }
+        return Math.min(ArtifactCatalog.MAX_CONTAINER_SLOTS, ArtifactCatalog.current().containerSlots(container.getId()));
+    }
+
+    /** Сборка свойств артефактов, лежащих сейчас в ячейках контейнера. */
+    public ArtifactBuild artifactBuild() {
+        int n = activeArtifactSlots();
+        if (n == 0) {
+            return ArtifactBuild.EMPTY;
+        }
+        List<ArtifactSpec> worn = new ArrayList<>();
+        ArtifactCatalog catalog = ArtifactCatalog.current();
+        for (int i = 0; i < n; i++) {
+            ItemSpec spec = get(SlotKind.ARTIFACT, i);
+            ArtifactSpec artifact = spec == null ? null : catalog.get(spec.getId());
+            if (artifact != null) {
+                worn.add(artifact);
+            }
+        }
+        return ArtifactBuild.of(worn);
     }
 
     /** Предмет в слоте или null (в том числе при неверном номере слота). */
@@ -83,6 +121,9 @@ public final class EquipmentLoadout {
 
     public boolean canEquip(ItemSpec spec, SlotKind kind, int index) {
         ItemSpec[] arr = slots.get(kind);
+        if (kind == SlotKind.ARTIFACT && (index >= activeArtifactSlots() || spec == null || !ArtifactCatalog.current().isArtifact(spec.getId()))) {
+            return false; // ячейка есть только у надетого контейнера, и класть можно только артефакт
+        }
         return arr != null && spec != null && spec.getSlotKind() != null && slotFor(spec.getSlotKind()) == kind
                 && index >= 0 && index < arr.length && arr[index] == null;
     }
@@ -112,9 +153,11 @@ public final class EquipmentLoadout {
         if (spec == null || spec.getSlotKind() == null) {
             return -1;
         }
-        ItemSpec[] arr = slots.get(slotFor(spec.getSlotKind()));
-        for (int i = 0; i < arr.length; i++) {
-            if (arr[i] == null) {
+        SlotKind target = slotFor(spec.getSlotKind());
+        ItemSpec[] arr = slots.get(target);
+        int limit = target == SlotKind.ARTIFACT ? Math.min(arr.length, activeArtifactSlots()) : arr.length;
+        for (int i = 0; i < limit; i++) {
+            if (arr[i] == null && (target != SlotKind.ARTIFACT || ArtifactCatalog.current().isArtifact(spec.getId()))) {
                 arr[i] = spec;
                 states.get(slotFor(spec.getSlotKind()))[i] = ItemState.NEW;
                 return i;
@@ -172,7 +215,7 @@ public final class EquipmentLoadout {
                 }
             }
         }
-        return sum;
+        return Math.max(0.0, sum + artifactBuild().protection(type)); // артефакт со знаком «минус» ослабляет защиту, но ниже нуля она не падает
     }
 
     /** Суммарная пулестойкость надетого в процентах (не больше {@link ArmorStats#MAX_BULLET_RESIST}). */
@@ -186,7 +229,7 @@ public final class EquipmentLoadout {
                 }
             }
         }
-        return Math.min(ArmorStats.MAX_BULLET_RESIST, sum);
+        return Math.max(0.0, Math.min(ArmorStats.MAX_BULLET_RESIST, sum + artifactBuild().bulletResist()));
     }
 
     /** Сколько здоровья в секунду возвращает надетое (модификации вроде стимуляции свёртывания крови). */
@@ -200,7 +243,27 @@ public final class EquipmentLoadout {
                 }
             }
         }
-        return sum;
+        return sum + artifactBuild().regenPerSecond();
+    }
+
+    /** Множитель скорости от артефактов (1 без них). */
+    public double artifactSpeedMultiplier() {
+        return artifactBuild().speedMultiplier();
+    }
+
+    /** Сколько единиц дозы радиации в секунду выводят артефакты. */
+    public double artifactRadiationRemoval() {
+        return artifactBuild().radiationRemovalPerSecond();
+    }
+
+    /** Прибавка артефактов к запасу здоровья (может быть отрицательной). */
+    public double artifactMaxHealthBonus() {
+        return artifactBuild().maxHealthBonus();
+    }
+
+    /** Шанс кровотечения от артефактов, проценты. */
+    public double artifactBleedChance() {
+        return artifactBuild().bleedChance();
     }
 
     /** Вес надетого (экипировка тоже тяжёлая). */
