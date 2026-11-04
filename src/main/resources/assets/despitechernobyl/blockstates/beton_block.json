@@ -1,0 +1,37 @@
+{
+  "forge_marker": 1,
+  "defaults": {
+    "model": "despitechernobyl:beton_block.obj",
+    "textures": {
+      "#Mat": "despitechernobyl:blocks/beton_block",
+      "particle": "despitechernobyl:blocks/beton_block"
+    },
+    "custom": {
+      "flip-v": true
+    },
+    "transform": "forge:default-block"
+  },
+  "variants": {
+    "facing": {
+      "south": {},
+      "west": {
+        "y": 90
+      },
+      "north": {
+        "y": 180
+      },
+      "east": {
+        "y": 270
+      }
+    },
+    "edited": {
+      "false": {},
+      "true": {
+        "model": "despitechernobyl:empty"
+      }
+    },
+    "inventory": [
+      {}
+    ]
+  }
+}
