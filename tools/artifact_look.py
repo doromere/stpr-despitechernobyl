@@ -17,6 +17,7 @@
   aura      свечение вместе с искрами
   none      убрать эффекты
 Параметры эффектов: --fx-color RRGGBB (цвет), --fx-power 1.5 (сила: 1 обычная, 0.5 слабее, 2 сильнее).
+Подсветка самой модели: --fx-emissive 0.1 (0 выключить, 0.3 как в наборе glow, больше ярче; хорошо ослабить, если свечение «забивает» цвет текстуры).
 Остальное: --scale, --lift (поднять над землёй), --spin, --bob / --no-bob (покачивание), --glow / --no-glow (модель светится без затенения).
 Подробно и с картинками шагов: docs/34-artifact-models-guide.md. Тонкая настройка чисел: прямо в файле модели, блок "fx" (см. гайд).
 """
@@ -64,7 +65,14 @@ def apply(name, args):
         d["glow"] = bool(args.glow)
         changed = True
     if args.fx:
-        block = pam.compose_fx(args.fx, args.fx_color, args.fx_power)
+        block = pam.apply_emissive(pam.compose_fx(args.fx, args.fx_color, args.fx_power), args.fx_emissive)
+        if block:
+            d["fx"] = block
+        else:
+            d.pop("fx", None)
+        changed = True
+    elif args.fx_emissive is not None and not args.fx_color and args.fx_power is None:
+        block = pam.apply_emissive(d.get("fx") or {}, args.fx_emissive)
         if block:
             d["fx"] = block
         else:
@@ -88,6 +96,7 @@ def main():
     ap.add_argument("--fx", action="append", default=[], choices=pam.FX_NAMES)
     ap.add_argument("--fx-color", default=None)
     ap.add_argument("--fx-power", type=float, default=None)
+    ap.add_argument("--fx-emissive", type=float, default=None)
     ap.add_argument("--scale", type=float, default=None)
     ap.add_argument("--lift", type=float, default=None)
     ap.add_argument("--spin", type=float, default=None)

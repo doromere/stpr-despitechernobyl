@@ -29,6 +29,8 @@
   --glow            рисовать без затенения (светится в темноте, как будто сама излучает свет)
   --lift 0.0        на сколько блоков поднять модель над землёй
   --fit all         по чему подгонять размер: по всем кадрам анимации (all, по умолчанию) или по первому (first)
+  --tint 362518     перекрасить текстуру в этот оттенок (рисунок и прозрачность сохраняются); none вернёт цвета из .glb
+  --texture путь.png  взять свою текстуру вместо текстуры из .glb (остаётся при повторных запусках)
   --tex-width 512   самая большая ширина текстуры после сжатия
   --dry-run         только показать, что получится
 """
@@ -340,8 +342,42 @@ def image_for_material(model, mat_index):
     raise Problem("текстура лежит отдельным файлом (%s). Экспортируйте .glb так, чтобы текстуры были внутри (формат glTF Binary)" % uri)
 
 
-def make_textures(model, parts, name, tex_width, dry):
-    """Возвращает (список имён файлов текстур, номер текстуры для каждого материала). Одинаковые картинки не дублируются. Файлы пишет, если не dry."""
+def recolor(img, tint_hex):
+    """Перекрашивает картинку в оттенок tint_hex, сохраняя рисунок: яркость и насыщенность каждой точки пересчитываются так, чтобы средний цвет стал
+    заданным (тёмное остаётся тёмным, светлое светлым, серое серым), прозрачность не меняется."""
+    import colorsys
+    import numpy as np
+    from PIL import Image
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", tint_hex):
+        raise Problem("--tint: шесть символов 0-9 и a-f, например 362518")
+    target = tuple(int(tint_hex[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+    th, ts, tv = colorsys.rgb_to_hsv(*target)
+    arr = np.asarray(img.convert("RGBA")).astype(np.float32) / 255.0
+    rgb, alpha = arr[..., :3], arr[..., 3]
+    mx = rgb.max(-1)
+    mn = rgb.min(-1)
+    sat = np.where(mx > 1e-6, (mx - mn) / np.maximum(mx, 1e-6), 0.0)
+    opaque = alpha > 0.5
+    if not opaque.any():
+        return img
+    v_mean = float(mx[opaque].mean()) or 1.0
+    s_mean = float(sat[opaque].mean()) or 1.0
+    v = np.clip(mx * (tv / v_mean), 0.0, 1.0)
+    sv = np.clip(sat * (ts / s_mean), 0.0, 1.0)
+    h6 = (th % 1.0) * 6.0
+    k = int(h6) % 6
+    f = h6 - int(h6)
+    p = v * (1.0 - sv)
+    q = v * (1.0 - sv * f)
+    t = v * (1.0 - sv * (1.0 - f))
+    r, g, b = [(v, t, p), (q, v, p), (p, v, t), (p, q, v), (t, p, v), (v, p, q)][k]
+    out = np.stack([r, g, b, alpha], axis=-1)
+    return Image.fromarray((np.clip(out, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8), "RGBA")
+
+
+def make_textures(model, parts, name, tex_width, dry, tint=None, custom=None, keep_custom=False):
+    """Возвращает (список имён файлов текстур, номер текстуры для каждого материала). Одинаковые картинки не дублируются. Файлы пишет, если не dry.
+    tint: перекрасить текстуры из .glb в этот оттенок; custom: путь к своему PNG вместо текстуры из .glb; keep_custom: оставить уже лежащий свой файл."""
     from PIL import Image
     used = []
     for p in parts:
@@ -349,6 +385,23 @@ def make_textures(model, parts, name, tex_width, dry):
             used.append(p.material)
     names = []
     index_of = {}
+    if custom is not None or keep_custom:
+        # одна текстура на всю модель: свой PNG (новый или уже лежащий в папке текстур)
+        fname = "%s_0.png" % name
+        if custom is not None:
+            img = Image.open(custom).convert("RGBA")
+            if img.width > tex_width:
+                img = img.resize((tex_width, max(1, round(img.height * tex_width / img.width))), Image.LANCZOS)
+            if tint:
+                img = recolor(img, tint)
+            if not dry:
+                os.makedirs(TEX_DIR, exist_ok=True)
+                img.save(os.path.join(TEX_DIR, fname), "PNG")
+        elif not os.path.isfile(os.path.join(TEX_DIR, fname)):
+            raise Problem("в модели отмечена своя текстура, но файла %s нет. Подставьте её: --texture путь.png" % fname)
+        for mat in used:
+            index_of[mat] = 0
+        return ["artifact_models/" + fname], index_of
     seen = {}  # ключ картинки (хэш байтов или цвет) -> номер текстуры
     for mat in used:
         data = image_for_material(model, mat)
@@ -368,6 +421,8 @@ def make_textures(model, parts, name, tex_width, dry):
             img = Image.open(io.BytesIO(data)).convert("RGBA")
             if img.width > tex_width:
                 img = img.resize((tex_width, max(1, round(img.height * tex_width / img.width))), Image.LANCZOS)
+            if tint:
+                img = recolor(img, tint)
         else:
             img = Image.new("RGBA", (4, 4), tuple(int(round(max(0.0, min(1.0, c)) * 255)) for c in color))
         if not dry:
@@ -466,6 +521,21 @@ def compose_fx(names, color_hex, power):
     return block
 
 
+def apply_emissive(block, value):
+    """Сила подсветки самой модели (число добавляется к её текстуре): 0 выключает, 0.3 как в наборе glow, больше ярче. Меняет блок fx на месте."""
+    if value is None:
+        return block
+    if value < 0:
+        raise Problem("--fx-emissive не может быть отрицательным")
+    block = dict(block or {})
+    if value == 0:
+        block.pop("emissive", None)
+    else:
+        old = block.get("emissive", {})
+        block["emissive"] = {"gain": round(value, 3), "pulse": old.get("pulse", 0.3), "speed": old.get("speed", 0.5)}
+    return block
+
+
 def existing_model(name):
     path = os.path.join(MODEL_DIR, name + ".json")
     if os.path.isfile(path):
@@ -502,10 +572,20 @@ def build(args):
         glow = False
     else:
         glow = old.get("glow", False)
+    tint_arg = getattr(args, "tint", None)
+    if tint_arg is None:
+        tint = old.get("tint")
+    else:
+        tint = None if tint_arg.lower() == "none" else tint_arg.lower()
+    custom_path = getattr(args, "texture", None)
+    if custom_path and not os.path.isfile(custom_path):
+        raise Problem("не нашёл файл текстуры " + custom_path)
+    keep_custom = bool(old.get("customTexture")) and not custom_path and tint_arg is None
     fx_names = getattr(args, "fx", None) or []
     fx_block = compose_fx(fx_names, getattr(args, "fx_color", None), getattr(args, "fx_power", 1.0) or 1.0)
     if fx_block is None:
         fx_block = old.get("fx")  # наборов не задано: прежние эффекты остаются
+    fx_block = apply_emissive(fx_block, getattr(args, "fx_emissive", None))
     js, blob = pg.load_glb(args.glb)
     model = Model(js, blob, args.anim)
     parts = collect_parts(model)
@@ -557,7 +637,9 @@ def build(args):
 
     # --- запекание
     worlds = [model.world_all(t) for t in times]
-    tex_names, tex_index = make_textures(model, parts, args.name, args.tex_width, args.dry_run)
+    if old.get("customTexture") and not custom_path and tint_arg is not None:
+        raise Problem("у этого артефакта своя текстура (--texture): перекрасить её нельзя, перекрасьте свой файл или подставьте новый вместе с --tint")
+    tex_names, tex_index = make_textures(model, parts, args.name, args.tex_width, args.dry_run, tint=tint, custom=custom_path, keep_custom=keep_custom)
     parts_json = []
     animated_parts = 0
     for p in parts:
@@ -620,6 +702,10 @@ def build(args):
     }
     if fx_block:
         out["fx"] = fx_block
+    if tint:
+        out["tint"] = tint
+    if custom_path or keep_custom:
+        out["customTexture"] = True
     model.loop_note = loop_note
     model.display_scale = scale
     return model, out, {"triangles": triangles, "vertices": vertices, "parts": len(parts), "animated": animated, "frames": frames,
@@ -643,6 +729,9 @@ def main():
     ap.add_argument("--fx", action="append", default=[], choices=FX_NAMES, help="эффекты: glow, sparks, electric, ghost, aura (можно несколько), none убирает")
     ap.add_argument("--fx-color", default=None, help="цвет эффектов, шесть символов, например 5aa0ff")
     ap.add_argument("--fx-power", type=float, default=1.0, help="сила эффектов (1 обычная)")
+    ap.add_argument("--fx-emissive", type=float, default=None, help="сила подсветки самой модели: 0 выключить, 0.3 как в наборе glow, больше ярче")
+    ap.add_argument("--tint", default=None, help="перекрасить текстуру в оттенок (шесть символов, например 362518); none возвращает цвета из .glb")
+    ap.add_argument("--texture", default=None, help="своя текстура PNG вместо текстуры из .glb")
     ap.add_argument("--tex-width", type=int, default=512)
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()

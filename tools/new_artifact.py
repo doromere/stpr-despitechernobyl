@@ -72,9 +72,12 @@ def parse_args():
     p.add_argument("--glow", action="store_true", help="модель светится (рисуется без затенения)")
     p.add_argument("--no-glow", action="store_true", help="выключить свечение модели без затенения")
     p.add_argument("--lift", type=float, default=None, help="поднять модель над землёй, блоков")
+    p.add_argument("--tint", default=None, help="перекрасить текстуру модели в оттенок, шесть символов, например 362518 (none вернёт цвета из .glb)")
+    p.add_argument("--texture", default=None, help="своя текстура PNG вместо текстуры из .glb")
     p.add_argument("--fx", action="append", default=[], choices=("glow", "sparks", "electric", "ghost", "aura", "none"),
                    help="эффекты для красоты (можно несколько): glow свечение, sparks искры, electric электрические дуги, ghost прозрачность, aura свечение с искрами, none убрать")
     p.add_argument("--fx-color", default=None, help="цвет эффектов, шесть символов, например 5aa0ff")
+    p.add_argument("--fx-emissive", type=float, default=None, help="сила подсветки самой модели: 0 выключить, 0.3 как в наборе glow, больше ярче")
     p.add_argument("--fx-power", type=float, default=None, help="сила эффектов (1 обычная, 0.5 слабее, 2 сильнее)")
     p.add_argument("--icon", help="ваша картинка PNG для значка в инвентаре (лучше квадратная, с прозрачным фоном)")
     p.add_argument("--trim", action="store_true", help="обрезать пустые поля вокруг вашей картинки (--icon)")
@@ -224,8 +227,8 @@ def main():
         data, created_entry = updated_artifacts(raw, full_id, effects, spawn)
         if not item_exists and (not args.ru or not args.en):
             raise Problem("для нового артефакта нужны названия: --ru \"Название\" --en \"Name\"")
-        look = bool(args.fx or args.fx_color or args.fx_power is not None or args.scale is not None or args.lift is not None or args.spin is not None
-                    or args.bob or args.no_bob or args.glow or args.no_glow)
+        look = bool(args.fx or args.fx_color or args.fx_power is not None or args.fx_emissive is not None or args.scale is not None or args.lift is not None or args.spin is not None
+                    or args.bob or args.no_bob or args.glow or args.no_glow or args.tint is not None or args.texture)
         if item_exists and not created_entry and not any((args.model, args.icon, effects, spawn, look)):
             raise Problem("артефакт %s уже есть; укажите, что обновить: --model, --icon, --effect, --spawn или вид (--fx, --scale, --glow...)" % args.name)
         if look and not args.model and (created_entry or not os.path.isfile(os.path.join(ASSETS, "artifact_models", args.name + ".json"))):
@@ -238,7 +241,8 @@ def main():
             import prepare_artifact_model as pam
             ns = argparse.Namespace(glb=args.model, name=args.name, anim=args.anim, fps=args.fps, scale=args.scale, spin=args.spin,
                                     no_bob=args.no_bob, bob=args.bob, glow=args.glow, no_glow=args.no_glow, lift=args.lift, tex_width=512, dry_run=True,
-                                    fx=args.fx, fx_color=args.fx_color, fx_power=args.fx_power if args.fx_power is not None else 1.0)
+                                    fx=args.fx, fx_color=args.fx_color, fx_power=args.fx_power if args.fx_power is not None else 1.0,
+                                    fx_emissive=args.fx_emissive, tint=args.tint, texture=args.texture)
             try:
                 pam.build(ns)  # пробный разбор модели до любых записей: если с моделью беда, ничего не изменится
             except pam.Problem as e:
@@ -310,6 +314,12 @@ def main():
             look_flags += ["--fx-color", args.fx_color]
         if args.fx_power is not None:
             look_flags += ["--fx-power", str(args.fx_power)]
+        if args.fx_emissive is not None:
+            look_flags += ["--fx-emissive", str(args.fx_emissive)]
+        if args.tint is not None:
+            look_flags += ["--tint", args.tint]
+        if args.texture:
+            look_flags += ["--texture", args.texture]
         if args.model:
             cmd = [sys.executable, os.path.join(HERE, "prepare_artifact_model.py"), args.model, args.name] + look_flags
             if args.fps is not None:
@@ -318,6 +328,8 @@ def main():
                 cmd += ["--anim", args.anim]
             run(cmd)
         elif look_flags:
+            if args.tint is not None or args.texture:
+                raise Problem("цвет и текстура меняются при конвертации модели: добавьте --model путь.glb (для Пустышки art/artifacts/prusin.glb)")
             run([sys.executable, os.path.join(HERE, "artifact_look.py"), args.name] + look_flags)
     except Problem as e:
         print("ОШИБКА:", e)
