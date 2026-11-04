@@ -46,7 +46,7 @@
     {
       "id": "despitechernobyl:pustyshka",
       "effects": { "ruptureResist": 8, "radiation": 5 },
-      "spawn": { "whirl": 2, "vortex": 2 }
+      "spawn": { "electra": 3 }
     }
   ]
 }
