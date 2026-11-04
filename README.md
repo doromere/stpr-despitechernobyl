@@ -31,6 +31,11 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 | [docs/01-decisions.md](docs/01-decisions.md) | Принятые технические решения и почему |
 | [docs/02-roadmap.md](docs/02-roadmap.md) | Этапы разработки от MVP до релиза |
 | [docs/03-setup-guide.md](docs/03-setup-guide.md) | **Начни отсюда**: установка и первый запуск (пошагово) |
+| [docs/35-git-guide.md](docs/35-git-guide.md) | **Как сохранить свои изменения в репозиторий** (git для начинающих, пять команд) |
+| [docs/17-adding-items.md](docs/17-adding-items.md) | Как создать свой предмет |
+| [docs/25-item-appearance-guide.md](docs/25-item-appearance-guide.md) | Как сменить текстуру, иконку и описание предмета |
+| [docs/23-recipes-guide.md](docs/23-recipes-guide.md) | Как добавлять крафты (рецепты) |
+| [docs/34-artifact-models-guide.md](docs/34-artifact-models-guide.md) | Как добавить свой артефакт (модель, анимация, эффекты) |
 | [docs/04-architecture.md](docs/04-architecture.md) | Карта кода: что где лежит |
 | [docs/05-how-to-add-content.md](docs/05-how-to-add-content.md) | Как добавить предмет, контейнер, таблицу лута |
 | [docs/06-assets-pipeline.md](docs/06-assets-pipeline.md) | Blender, модели, текстуры, заглушки |

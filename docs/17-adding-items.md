@@ -290,6 +290,8 @@ python tools/item_texture.py ballon C:\art\bidon_text.png
 6. **Отправка:** коммит и `git push` в ветку `claude/ecstatic-rubin-vxwvit`.
 7. **У вас:** `git pull --no-rebase --no-edit origin claude/ecstatic-rubin-vxwvit`, потом `gradlew build`, `runClient`, в игре `/dc inv give <имя>`.
 
+Если вы добавили или поменяли что-то сами (предмет, текстуру, модель), чтобы это не осталось только у вас на компьютере, отправьте это на GitHub: подробный гайд для новичков [35-git-guide.md](35-git-guide.md).
+
 Если вы меняли `items.json` у себя, а я тоже, сначала закоммитьте свои правки (`git add -A`, `git commit`), потом `pull`. Если появился конфликт, найдите `<<<<<<<` во всём проекте (Ctrl+Shift+F) и уберите маркеры. Размер, вес, стопку и описания можно менять прямо в `items.json` без пересборки кода.
 
 ## 11. Выброс предметов
