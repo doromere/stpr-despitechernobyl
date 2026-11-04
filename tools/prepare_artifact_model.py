@@ -10,7 +10,7 @@
 
 Что делает:
   1. Читает сетки, развёртку, материалы и (если есть) анимацию из .glb.
-  2. Подгоняет размер: самая большая сторона модели в первом кадре становится единицей, модель ставится по центру, низ на нулевой высоте.
+  2. Подгоняет размер: самая большая сторона модели (по всем кадрам анимации) становится единицей, модель ставится по центру, низ на нулевой высоте.
      Настоящий размер в мире задаётся параметром --scale (в блоках, по умолчанию 0.35: модель с самой большой стороной 35 см).
   3. Анимация (по желанию): запекаются покадровые положения. Поддерживается всё, что умеет Blender при экспорте в glTF:
        - анимация объектов (поворот, перемещение, масштаб, в том числе иерархия объектов);
@@ -28,11 +28,13 @@
   --no-bob          не покачивать модель вверх-вниз, когда она лежит на земле
   --glow            рисовать без затенения (светится в темноте, как будто сама излучает свет)
   --lift 0.0        на сколько блоков поднять модель над землёй
+  --fit all         по чему подгонять размер: по всем кадрам анимации (all, по умолчанию) или по первому (first)
   --tex-width 512   самая большая ширина текстуры после сжатия
   --dry-run         только показать, что получится
 """
 import argparse
 import base64
+import hashlib
 import io
 import json
 import math
@@ -339,7 +341,7 @@ def image_for_material(model, mat_index):
 
 
 def make_textures(model, parts, name, tex_width, dry):
-    """Возвращает (список имён файлов текстур, номер текстуры для каждого материала). Файлы пишет, если не dry."""
+    """Возвращает (список имён файлов текстур, номер текстуры для каждого материала). Одинаковые картинки не дублируются. Файлы пишет, если не dry."""
     from PIL import Image
     used = []
     for p in parts:
@@ -347,22 +349,32 @@ def make_textures(model, parts, name, tex_width, dry):
             used.append(p.material)
     names = []
     index_of = {}
-    for k, mat in enumerate(used):
-        fname = "%s_%d.png" % (name, k)
+    seen = {}  # ключ картинки (хэш байтов или цвет) -> номер текстуры
+    for mat in used:
         data = image_for_material(model, mat)
+        if data is not None:
+            key = hashlib.md5(data).hexdigest()
+        else:
+            color = (1.0, 1.0, 1.0, 1.0)
+            if mat is not None:
+                color = model.js["materials"][mat].get("pbrMetallicRoughness", {}).get("baseColorFactor", color)
+            key = "color%r" % (tuple(color),)
+        if key in seen:
+            index_of[mat] = seen[key]
+            continue
+        k = len(names)
+        fname = "%s_%d.png" % (name, k)
         if data is not None:
             img = Image.open(io.BytesIO(data)).convert("RGBA")
             if img.width > tex_width:
                 img = img.resize((tex_width, max(1, round(img.height * tex_width / img.width))), Image.LANCZOS)
         else:
-            color = (1.0, 1.0, 1.0, 1.0)
-            if mat is not None:
-                color = model.js["materials"][mat].get("pbrMetallicRoughness", {}).get("baseColorFactor", color)
             img = Image.new("RGBA", (4, 4), tuple(int(round(max(0.0, min(1.0, c)) * 255)) for c in color))
         if not dry:
             os.makedirs(TEX_DIR, exist_ok=True)
             img.save(os.path.join(TEX_DIR, fname), "PNG")
         names.append("artifact_models/" + fname)
+        seen[key] = k
         index_of[mat] = k
     return names, index_of
 
@@ -396,6 +408,75 @@ def closes_loop(model, parts):
     return True
 
 
+# ---------------------------------------------------------------------------------------------------- эффекты (красота)
+
+FX_NAMES = ("glow", "sparks", "electric", "ghost", "aura", "none")
+FX_COLORS = {"glow": (0.55, 0.75, 1.0), "sparks": (1.0, 0.85, 0.5), "electric": (0.5, 0.7, 1.0), "ghost": (0.6, 0.8, 1.0), "aura": (0.55, 0.85, 1.0)}
+
+
+def fx_preset(name, p):
+    """Готовые наборы эффектов; p это общая сила (1 обычная). Размеры в размерах модели (1 это самая большая сторона модели)."""
+    a = lambda v: round(min(1.0, v * p), 3)
+    if name == "glow":
+        return {"halo": {"size": 2.2, "alpha": a(0.4), "pulse": 0.25, "speed": 0.5},
+                "ground": {"size": 2.6, "alpha": a(0.35)},
+                "emissive": {"gain": round(0.3 * p, 3), "pulse": 0.3, "speed": 0.5}}
+    if name == "sparks":
+        return {"sparks": {"count": max(1, int(round(8 * p))), "size": 0.06, "rise": 0.8, "spread": 0.45, "life": 1.5}}
+    if name == "electric":
+        return {"arcs": {"count": max(1, int(round(3 * p))), "length": 0.6, "period": 0.9, "alpha": 0.9},
+                "halo": {"size": 1.6, "alpha": a(0.25), "pulse": 0.5, "speed": 1.3},
+                "sparks": {"count": max(1, int(round(4 * p))), "size": 0.04, "rise": 0.5, "spread": 0.35, "life": 0.9}}
+    if name == "ghost":
+        return {"opacity": {"value": round(max(0.2, 1.0 - 0.35 * p), 3), "pulse": 0.15, "speed": 0.4, "additive": False},
+                "emissive": {"gain": round(0.3 * p, 3), "pulse": 0.3, "speed": 0.4}}
+    if name == "aura":
+        out = fx_preset("glow", p)
+        out.update(fx_preset("sparks", p))
+        return out
+    raise Problem("нет такого набора эффектов «%s». Есть: %s" % (name, ", ".join(FX_NAMES)))
+
+
+def compose_fx(names, color_hex, power):
+    """Складывает наборы эффектов в один блок fx для файла модели. Возвращает None, если наборов нет."""
+    if not names:
+        return None
+    if "none" in names:
+        return {}
+    block = {}
+    for n in names:
+        for section, values in fx_preset(n, power).items():
+            if section not in block:
+                block[section] = dict(values)
+            else:  # два набора задали одно и то же: берём сильнее (у прозрачности наоборот, прозрачнее)
+                for k, v in values.items():
+                    if isinstance(v, bool):
+                        block[section][k] = block[section].get(k, False) or v
+                    elif k == "value":
+                        block[section][k] = min(block[section].get(k, v), v)
+                    else:
+                        block[section][k] = max(block[section].get(k, v), v)
+    if color_hex:
+        if not re.fullmatch(r"[0-9a-fA-F]{6}", color_hex):
+            raise Problem("--fx-color: шесть символов 0-9 и a-f, например 5aa0ff")
+        color = tuple(int(color_hex[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+    else:
+        color = FX_COLORS[names[0]]
+    block["color"] = [round(c, 3) for c in color]
+    return block
+
+
+def existing_model(name):
+    path = os.path.join(MODEL_DIR, name + ".json")
+    if os.path.isfile(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+    return {}
+
+
 def build(args):
     try:
         import PIL  # noqa: F401
@@ -405,6 +486,26 @@ def build(args):
         raise Problem("имя артефакта: маленькие латинские буквы, цифры и _, начинается с буквы (например porcupine)")
     if not os.path.isfile(args.glb):
         raise Problem("не нашёл файл " + args.glb)
+    old = existing_model(args.name)  # прежние настройки вида сохраняются, пока вы не задали новые
+    args.fps = args.fps if args.fps is not None else 30.0
+    scale = args.scale if args.scale is not None else old.get("scale", 0.35)
+    lift = args.lift if args.lift is not None else old.get("lift", 0.0)
+    if getattr(args, "no_bob", False):
+        bob = False
+    elif getattr(args, "bob", False):
+        bob = True
+    else:
+        bob = old.get("bob", True)
+    if getattr(args, "glow", False):
+        glow = True
+    elif getattr(args, "no_glow", False):
+        glow = False
+    else:
+        glow = old.get("glow", False)
+    fx_names = getattr(args, "fx", None) or []
+    fx_block = compose_fx(fx_names, getattr(args, "fx_color", None), getattr(args, "fx_power", 1.0) or 1.0)
+    if fx_block is None:
+        fx_block = old.get("fx")  # наборов не задано: прежние эффекты остаются
     js, blob = pg.load_glb(args.glb)
     model = Model(js, blob, args.anim)
     parts = collect_parts(model)
@@ -431,15 +532,22 @@ def build(args):
             raise Problem("анимация слишком длинная: %d кадров при %g к/с (допустимо до %d). Уменьшите --fps или укоротите анимацию" % (frames, args.fps, MAX_FRAMES))
     times = [f / args.fps for f in range(frames)]
 
-    # --- нормализация размера по первому кадру
-    world0 = model.world_all(0.0)
+    # --- нормализация размера: по всем кадрам анимации (модель не вылезет за заданный размер и не уйдёт под землю),
+    #     или только по первому кадру (--fit first)
+    if getattr(args, "fit", "all") == "first" or len(times) == 1:
+        fit_times = [0.0]
+    else:
+        step = max(1, len(times) // 48)
+        fit_times = [times[i] for i in range(0, len(times), step)]
     mn = [1e30] * 3
     mx = [-1e30] * 3
-    for p in parts:
-        for v in posed_positions(model, p, 0.0, world0):
-            for i in range(3):
-                mn[i] = min(mn[i], v[i])
-                mx[i] = max(mx[i], v[i])
+    for t in fit_times:
+        world_t = model.world_all(t)
+        for p in parts:
+            for v in posed_positions(model, p, t, world_t):
+                for i in range(3):
+                    mn[i] = min(mn[i], v[i])
+                    mx[i] = max(mx[i], v[i])
     ext = [mx[i] - mn[i] for i in range(3)]
     biggest = max(ext)
     if biggest <= 1e-9:
@@ -504,12 +612,16 @@ def build(args):
     out = {
         "format": FORMAT, "version": 1, "name": args.name,
         "fps": args.fps, "frames": frames if animated else 1,
-        "scale": args.scale, "lift": args.lift,
+        "scale": scale, "lift": lift,
         "spin": args.spin if args.spin is not None else (0.0 if animated else 25.0),
-        "bob": not args.no_bob, "glow": bool(args.glow),
+        "bob": bob, "glow": bool(glow),
+        "size": [round(e * s, 4) for e in ext],
         "textures": tex_names, "parts": parts_json,
     }
+    if fx_block:
+        out["fx"] = fx_block
     model.loop_note = loop_note
+    model.display_scale = scale
     return model, out, {"triangles": triangles, "vertices": vertices, "parts": len(parts), "animated": animated, "frames": frames,
                         "size": ext, "textures": len(tex_names)}
 
@@ -519,12 +631,18 @@ def main():
     ap.add_argument("glb", help="файл .glb из Blender")
     ap.add_argument("name", help="имя артефакта, например porcupine")
     ap.add_argument("--anim", default=None, help="имя анимации (по умолчанию первая)")
-    ap.add_argument("--fps", type=float, default=30.0)
-    ap.add_argument("--scale", type=float, default=0.35, help="размер самой большой стороны в мире, блоков")
+    ap.add_argument("--fps", type=float, default=None)
+    ap.add_argument("--scale", type=float, default=None, help="размер самой большой стороны в мире, блоков")
     ap.add_argument("--spin", type=float, default=None, help="вращение, градусов в секунду")
     ap.add_argument("--no-bob", action="store_true")
+    ap.add_argument("--bob", action="store_true")
     ap.add_argument("--glow", action="store_true")
-    ap.add_argument("--lift", type=float, default=0.0)
+    ap.add_argument("--no-glow", action="store_true")
+    ap.add_argument("--lift", type=float, default=None)
+    ap.add_argument("--fit", choices=("all", "first"), default="all")
+    ap.add_argument("--fx", action="append", default=[], choices=FX_NAMES, help="эффекты: glow, sparks, electric, ghost, aura (можно несколько), none убирает")
+    ap.add_argument("--fx-color", default=None, help="цвет эффектов, шесть символов, например 5aa0ff")
+    ap.add_argument("--fx-power", type=float, default=1.0, help="сила эффектов (1 обычная)")
     ap.add_argument("--tex-width", type=int, default=512)
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -535,7 +653,7 @@ def main():
         return 1
     print("Модель %s%s:" % (args.name, " (пробный запуск, ничего не пишется)" if args.dry_run else ""))
     print("  частей сетки: %d, вершин: %d, треугольников: %d, текстур: %d" % (info["parts"], info["vertices"], info["triangles"], info["textures"]))
-    print("  размер в исходных единицах: %.3f x %.3f x %.3f (после подгонки самая большая сторона = %g блока)" % (info["size"][0], info["size"][1], info["size"][2], args.scale))
+    print("  размер в исходных единицах: %.3f x %.3f x %.3f (после подгонки самая большая сторона = %g блока)" % (info["size"][0], info["size"][1], info["size"][2], model.display_scale))
     if model.anim_names:
         print("  анимации в файле: %s; взята: %s" % (", ".join(model.anim_names), model.anim_used))
     if info["animated"]:

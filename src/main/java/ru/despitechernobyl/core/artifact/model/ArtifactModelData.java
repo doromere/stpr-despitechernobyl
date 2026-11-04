@@ -21,9 +21,16 @@ public final class ArtifactModelData {
     private final boolean glow;
     private final List<String> textures;
     private final List<ArtifactModelPart> parts;
+    private final double[] size;
+    private final ArtifactFx fx;
 
     public ArtifactModelData(String name, double fps, int frames, double scale, double lift, double spin, boolean bob, boolean glow,
                              List<String> textures, List<ArtifactModelPart> parts) {
+        this(name, fps, frames, scale, lift, spin, bob, glow, textures, parts, new double[] {1.0, 1.0, 1.0}, ArtifactFx.NONE);
+    }
+
+    public ArtifactModelData(String name, double fps, int frames, double scale, double lift, double spin, boolean bob, boolean glow,
+                             List<String> textures, List<ArtifactModelPart> parts, double[] size, ArtifactFx fx) {
         if (parts.isEmpty()) {
             throw new IllegalArgumentException("model has no parts");
         }
@@ -42,6 +49,26 @@ public final class ArtifactModelData {
         this.glow = glow;
         this.textures = Collections.unmodifiableList(new ArrayList<>(textures));
         this.parts = Collections.unmodifiableList(new ArrayList<>(parts));
+        if (size == null || size.length != 3) {
+            throw new IllegalArgumentException("size must have 3 numbers");
+        }
+        this.size = new double[] {Math.max(0.01, size[0]), Math.max(0.01, size[1]), Math.max(0.01, size[2])};
+        this.fx = fx == null ? ArtifactFx.NONE : fx;
+    }
+
+    /** Размеры модели (ширина, высота, глубина) в размерах модели: самая большая сторона 1. Нужны, чтобы поставить эффекты в середину модели. */
+    public double[] getSize() {
+        return size.clone();
+    }
+
+    /** Высота модели в размерах модели. */
+    public double getHeight() {
+        return size[1];
+    }
+
+    /** Эффекты вокруг артефакта (свечение, искры, дуги, прозрачность); пустые, если не заданы. */
+    public ArtifactFx getFx() {
+        return fx;
     }
 
     public String getName() {

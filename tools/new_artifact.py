@@ -10,7 +10,8 @@
   1. предмет (tools/new_item.py): ModItems.java, items.json, модель предмета, текстура 32x32;
   2. значок в инвентарь: из вашей картинки (--icon) или нарисованный шар вашего цвета (--color), если картинки нет;
   3. запись в assets/despitechernobyl/artifacts.json: свойства (--effect) и где появляется (--spawn);
-  4. 3D-модель (tools/prepare_artifact_model.py), если дан --model: модель лежит на земле вместо значка и играет анимацию.
+  4. 3D-модель (tools/prepare_artifact_model.py), если дан --model: модель лежит на земле вместо значка и играет анимацию;
+  5. эффекты для красоты (--fx glow|sparks|electric|ghost|aura, --fx-color, --fx-power): свечение, искры, электрические дуги, прозрачность.
 Редкость считается из свойств сама. Если артефакт уже есть, повторный запуск обновит только то, что вы указали
 (например, только --model, чтобы подменить модель, или только --effect, чтобы поменять свойства).
 
@@ -61,12 +62,18 @@ def parse_args():
     p.add_argument("--weight", type=float, default=0.4, help="вес в кг (по умолчанию 0.4)")
     p.add_argument("--model", help="3D-модель .glb из Blender (с анимацией или без)")
     p.add_argument("--anim", help="имя анимации в .glb (по умолчанию первая)")
-    p.add_argument("--fps", type=float, default=30.0, help="кадров в секунду при запекании анимации")
-    p.add_argument("--scale", type=float, default=0.35, help="размер модели в мире, блоков (самая большая сторона)")
+    p.add_argument("--fps", type=float, default=None, help="кадров в секунду при запекании анимации (по умолчанию 30)")
+    p.add_argument("--scale", type=float, default=None, help="размер модели в мире, блоков (самая большая сторона; по умолчанию 0.35, при обновлении остаётся прежний)")
     p.add_argument("--spin", type=float, help="вращение модели, градусов в секунду (у статичной по умолчанию 25, у анимированной 0)")
     p.add_argument("--no-bob", action="store_true", help="не покачивать модель над землёй")
+    p.add_argument("--bob", action="store_true", help="снова включить покачивание")
     p.add_argument("--glow", action="store_true", help="модель светится (рисуется без затенения)")
-    p.add_argument("--lift", type=float, default=0.0, help="поднять модель над землёй, блоков")
+    p.add_argument("--no-glow", action="store_true", help="выключить свечение модели без затенения")
+    p.add_argument("--lift", type=float, default=None, help="поднять модель над землёй, блоков")
+    p.add_argument("--fx", action="append", default=[], choices=("glow", "sparks", "electric", "ghost", "aura", "none"),
+                   help="эффекты для красоты (можно несколько): glow свечение, sparks искры, electric электрические дуги, ghost прозрачность, aura свечение с искрами, none убрать")
+    p.add_argument("--fx-color", default=None, help="цвет эффектов, шесть символов, например 5aa0ff")
+    p.add_argument("--fx-power", type=float, default=None, help="сила эффектов (1 обычная, 0.5 слабее, 2 сильнее)")
     p.add_argument("--icon", help="ваша картинка PNG для значка в инвентаре (лучше квадратная, с прозрачным фоном)")
     p.add_argument("--trim", action="store_true", help="обрезать пустые поля вокруг вашей картинки (--icon)")
     p.add_argument("--color", help="цвет нарисованного значка, если картинки нет: шесть символов, например 7a4cc8")
@@ -215,8 +222,12 @@ def main():
         data, created_entry = updated_artifacts(raw, full_id, effects, spawn)
         if not item_exists and (not args.ru or not args.en):
             raise Problem("для нового артефакта нужны названия: --ru \"Название\" --en \"Name\"")
-        if item_exists and not created_entry and not any((args.model, args.icon, effects, spawn)):
-            raise Problem("артефакт %s уже есть; укажите, что обновить: --model, --icon, --effect или --spawn" % args.name)
+        look = bool(args.fx or args.fx_color or args.fx_power is not None or args.scale is not None or args.lift is not None or args.spin is not None
+                    or args.bob or args.no_bob or args.glow or args.no_glow)
+        if item_exists and not created_entry and not any((args.model, args.icon, effects, spawn, look)):
+            raise Problem("артефакт %s уже есть; укажите, что обновить: --model, --icon, --effect, --spawn или вид (--fx, --scale, --glow...)" % args.name)
+        if look and not args.model and (created_entry or not os.path.isfile(os.path.join(ASSETS, "artifact_models", args.name + ".json"))):
+            raise Problem("вид и эффекты настраиваются у 3D-модели, а у артефакта %s её ещё нет: добавьте --model путь.glb" % args.name)
         if item_exists and created_entry:
             raise Problem("предмет %s уже есть в items.json, но не записан в artifacts.json (это не артефакт). Выберите другое имя" % args.name)
         if not item_exists and not created_entry:
@@ -224,7 +235,8 @@ def main():
         if args.model:
             import prepare_artifact_model as pam
             ns = argparse.Namespace(glb=args.model, name=args.name, anim=args.anim, fps=args.fps, scale=args.scale, spin=args.spin,
-                                    no_bob=args.no_bob, glow=args.glow, lift=args.lift, tex_width=512, dry_run=True)
+                                    no_bob=args.no_bob, bob=args.bob, glow=args.glow, no_glow=args.no_glow, lift=args.lift, tex_width=512, dry_run=True,
+                                    fx=args.fx, fx_color=args.fx_color, fx_power=args.fx_power if args.fx_power is not None else 1.0)
             try:
                 pam.build(ns)  # пробный разбор модели до любых записей: если с моделью беда, ничего не изменится
             except pam.Problem as e:
@@ -242,6 +254,8 @@ def main():
         print("  появляется:", ", ".join("%s (вес %s)" % kv for kv in spawn.items()))
     if args.model:
         print("  3D-модель: %s" % args.model)
+    if args.fx:
+        print("  эффекты: %s%s" % (", ".join(args.fx), (", цвет " + args.fx_color) if args.fx_color else ""))
     if args.icon:
         print("  значок: ваша картинка %s" % args.icon)
     elif created_entry:
@@ -278,18 +292,31 @@ def main():
         with open(ARTIFACTS_JSON, "w", encoding="utf-8", newline="\n") as f:
             f.write(new_text)
         print("  записано: %s" % os.path.relpath(ARTIFACTS_JSON, ROOT))
+        look_flags = []
+        if args.scale is not None:
+            look_flags += ["--scale", str(args.scale)]
+        if args.lift is not None:
+            look_flags += ["--lift", str(args.lift)]
+        if args.spin is not None:
+            look_flags += ["--spin", str(args.spin)]
+        for flag, on in (("--no-bob", args.no_bob), ("--bob", args.bob), ("--glow", args.glow), ("--no-glow", args.no_glow)):
+            if on:
+                look_flags.append(flag)
+        for name in args.fx:
+            look_flags += ["--fx", name]
+        if args.fx_color:
+            look_flags += ["--fx-color", args.fx_color]
+        if args.fx_power is not None:
+            look_flags += ["--fx-power", str(args.fx_power)]
         if args.model:
-            cmd = [sys.executable, os.path.join(HERE, "prepare_artifact_model.py"), args.model, args.name, "--fps", str(args.fps),
-                   "--scale", str(args.scale), "--lift", str(args.lift)]
+            cmd = [sys.executable, os.path.join(HERE, "prepare_artifact_model.py"), args.model, args.name] + look_flags
+            if args.fps is not None:
+                cmd += ["--fps", str(args.fps)]
             if args.anim:
                 cmd += ["--anim", args.anim]
-            if args.spin is not None:
-                cmd += ["--spin", str(args.spin)]
-            if args.no_bob:
-                cmd.append("--no-bob")
-            if args.glow:
-                cmd.append("--glow")
             run(cmd)
+        elif look_flags:
+            run([sys.executable, os.path.join(HERE, "artifact_look.py"), args.name] + look_flags)
     except Problem as e:
         print("ОШИБКА:", e)
         return 1

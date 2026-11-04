@@ -17,6 +17,8 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+import ru.despitechernobyl.core.artifact.model.ArtifactFx;
+import ru.despitechernobyl.core.artifact.model.ArtifactFxMath;
 import ru.despitechernobyl.core.artifact.model.ArtifactModelData;
 import ru.despitechernobyl.core.artifact.model.ArtifactModelPart;
 
@@ -45,15 +47,36 @@ public final class RenderArtifactItem extends RenderEntityItem {
             return;
         }
         ArtifactModelData data = model.data;
+        ArtifactFx fx = data.getFx();
         double ticks = entity.ticksExisted + partialTicks;
         double bob = data.isBob() ? 0.1 + Math.sin(ticks / 10.0 + entity.hoverStart) * 0.1 : 0.0;
-        // у разных артефактов анимация идёт с разной фазой, чтобы стопка одинаковых не двигалась строем
-        int frame = data.frameAt(ticks / 20.0 + (entity.getEntityId() % 17) * 0.37);
+        // у разных артефактов анимация и эффекты идут с разной фазой, чтобы стопка одинаковых не двигалась строем
+        double seconds = ticks / 20.0 + (entity.getEntityId() % 17) * 0.37;
+        long seed = entity.getEntityId() * 7919L + 13L;
+        int frame = data.frameAt(seconds);
+        float s = (float) data.getScale();
+        double distance2 = x * x + y * y + z * z;
+        boolean near = distance2 < ArtifactFxRenderer.DETAIL_DISTANCE * ArtifactFxRenderer.DETAIL_DISTANCE;
+        boolean seen = distance2 < ArtifactFxRenderer.FAR_DISTANCE * ArtifactFxRenderer.FAR_DISTANCE;
+        int brightness = entity.getBrightnessForRender();
+
+        if (seen && fx.hasGround()) {
+            GlStateManager.pushMatrix();
+            GlStateManager.translate((float) x, (float) (y + 0.02), (float) z);
+            GlStateManager.scale(s, s, s);
+            ArtifactFxRenderer.begin();
+            ArtifactFxRenderer.ground(fx, seconds, seed);
+            ArtifactFxRenderer.end(brightness);
+            GlStateManager.popMatrix();
+        }
+
+        // прозрачность и пульсация яркости модели
+        float alpha = (float) (fx.getOpacity() * (fx.getOpacityPulse() > 0.0 ? ArtifactFxMath.breathe(fx.getOpacityPulse(), fx.getOpacitySpeed(), seconds, seed + 1) : 1.0));
+        float emissive = fx.hasEmissive() ? (float) (fx.getEmissiveGain() * ArtifactFxMath.breathe(fx.getEmissivePulse(), fx.getEmissiveSpeed(), seconds, seed + 2)) : 0.0F;
 
         GlStateManager.pushMatrix();
         GlStateManager.translate((float) x, (float) (y + data.getLift() + bob), (float) z);
         GlStateManager.rotate((float) (data.getSpin() * ticks / 20.0 + Math.toDegrees(entity.hoverStart)), 0.0F, 1.0F, 0.0F);
-        float s = (float) data.getScale();
         GlStateManager.scale(s, s, s);
         GlStateManager.enableRescaleNormal();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
@@ -65,63 +88,117 @@ public final class RenderArtifactItem extends RenderEntityItem {
         }
         List<ArtifactModelPart> parts = data.getParts();
         for (int i = 0; i < parts.size(); i++) {
-            drawPart(model, i, parts.get(i), frame);
+            drawPart(model, i, parts.get(i), frame, alpha, fx, emissive);
         }
+        GlStateManager.depthMask(true);
         if (glow) {
-            int b = entity.getBrightnessForRender();
-            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, b % 65536, b / 65536);
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, brightness % 65536, brightness / 65536);
             GlStateManager.enableLighting();
         }
         GlStateManager.enableCull();
         GlStateManager.disableBlend();
         GlStateManager.disableRescaleNormal();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
+
+        boolean haloOn = seen && fx.hasHalo();
+        boolean detailOn = near && (fx.hasSparks() || fx.hasArcs());
+        if (haloOn || detailOn) {
+            // эффекты рисуются без вращения модели: они стоят в мире, а к камере поворачиваются сами
+            GlStateManager.pushMatrix();
+            GlStateManager.translate((float) x, (float) (y + data.getLift() + bob), (float) z);
+            GlStateManager.scale(s, s, s);
+            ArtifactFxRenderer.begin();
+            double height = data.getHeight();
+            if (haloOn) {
+                ArtifactFxRenderer.halo(fx, renderManager, height * 0.5, seconds, seed);
+            }
+            if (detailOn && fx.hasSparks()) {
+                ArtifactFxRenderer.sparks(fx, renderManager, height, seconds, seed);
+            }
+            if (detailOn && fx.hasArcs()) {
+                ArtifactFxRenderer.arcs(fx, renderManager, height * 0.5, seconds, seed);
+            }
+            ArtifactFxRenderer.end(brightness);
+            GlStateManager.popMatrix();
+        }
     }
 
-    private void drawPart(ArtifactModels.Loaded model, int index, ArtifactModelPart part, int frame) {
+    private void drawPart(ArtifactModels.Loaded model, int index, ArtifactModelPart part, int frame, float alpha, ArtifactFx fx, float emissive) {
         Minecraft.getMinecraft().getTextureManager().bindTexture(model.textures.get(part.getTexture()));
         if (part.isDoubleSided()) {
             GlStateManager.disableCull();
         } else {
             GlStateManager.enableCull();
         }
-        if (part.isBlend()) {
+        boolean deforming = part.isSkinned() || part.deformsOverTime();
+        boolean includesNode = false;
+        float[] pos = null;
+        float[] nrm = null;
+        if (deforming) {
+            if (model.positions[index] == null) {
+                model.positions[index] = new float[part.vertexCount() * 3];
+                model.normals[index] = new float[part.vertexCount() * 3];
+            }
+            pos = model.positions[index];
+            nrm = model.normals[index];
+            includesNode = part.deform(frame, pos, nrm); // форма считается один раз и идёт в оба прохода
+        }
+
+        // проход 1: сама модель (обычная, полупрозрачная или «световая»)
+        if (fx.isAdditive()) {
+            GlStateManager.enableBlend();
+            GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+            GlStateManager.depthMask(false);
+        } else if (alpha < 0.999F || part.isBlend()) {
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                     GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+            GlStateManager.depthMask(alpha >= 0.999F);
         } else {
             GlStateManager.disableBlend();
+            GlStateManager.depthMask(true);
         }
-        if (part.isSkinned() || part.deformsOverTime()) {
-            drawDeforming(model, index, part, frame);
-            return;
+        GlStateManager.color(1.0F, 1.0F, 1.0F, alpha);
+        drawGeometry(model, index, part, frame, deforming, includesNode, pos, nrm);
+
+        // проход 2: свечение самой модели (к цвету текстуры добавляется цвет эффектов, тёмные места подсвечиваются, прозрачные остаются прозрачными)
+        if (emissive > 0.004F) {
+            float[] c = fx.getColor();
+            GlStateManager.disableLighting();
+            GlStateManager.enableBlend();
+            GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+            GlStateManager.depthMask(false);
+            GlStateManager.alphaFunc(GL11.GL_GREATER, 0.004F);
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
+            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_ADD);
+            GlStateManager.color(c[0], c[1], c[2], Math.min(1.0F, emissive) * alpha);
+            drawGeometry(model, index, part, frame, deforming, includesNode, pos, nrm);
+            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
+            GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1F);
+            GlStateManager.depthMask(true);
+            GlStateManager.enableLighting();
+            // яркость карты света для следующих частей вернёт вызывающий (у части без свечения она не менялась)
         }
-        // форма не меняется: список рисования собирается один раз, во времени меняется только матрица узла
-        GlStateManager.pushMatrix();
-        applyMatrix(part, frame);
-        if (model.lists[index] == 0) {
-            model.lists[index] = GLAllocation.generateDisplayLists(1);
-            GL11.glNewList(model.lists[index], GL11.GL_COMPILE);
-            emit(part, part.basePositions(), part.baseNormals());
-            GL11.glEndList();
-        }
-        GlStateManager.callList(model.lists[index]);
-        GlStateManager.popMatrix();
     }
 
-    private void drawDeforming(ArtifactModels.Loaded model, int index, ArtifactModelPart part, int frame) {
-        if (model.positions[index] == null) {
-            model.positions[index] = new float[part.vertexCount() * 3];
-            model.normals[index] = new float[part.vertexCount() * 3];
-        }
-        float[] pos = model.positions[index];
-        float[] nrm = model.normals[index];
-        boolean includesNode = part.deform(frame, pos, nrm);
+    private void drawGeometry(ArtifactModels.Loaded model, int index, ArtifactModelPart part, int frame, boolean deforming, boolean includesNode,
+                              float[] pos, float[] nrm) {
         GlStateManager.pushMatrix();
         if (!includesNode) {
             applyMatrix(part, frame);
         }
-        emit(part, pos, nrm);
+        if (deforming) {
+            emit(part, pos, nrm);
+        } else {
+            if (model.lists[index] == 0) {
+                model.lists[index] = GLAllocation.generateDisplayLists(1);
+                GL11.glNewList(model.lists[index], GL11.GL_COMPILE);
+                emit(part, part.basePositions(), part.baseNormals());
+                GL11.glEndList();
+            }
+            GlStateManager.callList(model.lists[index]);
+        }
         GlStateManager.popMatrix();
     }
 

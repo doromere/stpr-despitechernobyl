@@ -10,6 +10,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import ru.despitechernobyl.core.artifact.model.ArtifactFx;
 import ru.despitechernobyl.core.artifact.model.ArtifactModelData;
 import ru.despitechernobyl.core.artifact.model.ArtifactModelPart;
 
@@ -49,9 +50,49 @@ public final class ArtifactModelJson {
         for (JsonElement e : root.getAsJsonArray("parts")) {
             parts.add(parsePart(e.getAsJsonObject()));
         }
+        double[] size = {1.0, 1.0, 1.0};
+        if (root.has("size")) {
+            JsonArray a = root.getAsJsonArray("size");
+            size = new double[] {a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble()};
+        }
         return new ArtifactModelData(root.get("name").getAsString(), number(root, "fps", 30.0), (int) number(root, "frames", 1.0),
                 number(root, "scale", 0.35), number(root, "lift", 0.0), number(root, "spin", 0.0),
-                !root.has("bob") || root.get("bob").getAsBoolean(), root.has("glow") && root.get("glow").getAsBoolean(), textures, parts);
+                !root.has("bob") || root.get("bob").getAsBoolean(), root.has("glow") && root.get("glow").getAsBoolean(), textures, parts,
+                size, root.has("fx") ? parseFx(root.getAsJsonObject("fx")) : ArtifactFx.NONE);
+    }
+
+    /** Блок {@code fx}: все части необязательны, чего нет, того нет. Числа и цвет проверяет {@link ArtifactFx} (лишнее обрезает). */
+    static ArtifactFx parseFx(JsonObject o) {
+        ArtifactFx.Builder b = new ArtifactFx.Builder();
+        if (o.has("color")) {
+            JsonArray c = o.getAsJsonArray("color");
+            b.color(c.get(0).getAsFloat(), c.get(1).getAsFloat(), c.get(2).getAsFloat());
+        }
+        if (o.has("halo")) {
+            JsonObject h = o.getAsJsonObject("halo");
+            b.halo(number(h, "size", 0.0), number(h, "alpha", 0.0), number(h, "pulse", 0.0), number(h, "speed", 0.5));
+        }
+        if (o.has("ground")) {
+            JsonObject g = o.getAsJsonObject("ground");
+            b.ground(number(g, "size", 0.0), number(g, "alpha", 0.0));
+        }
+        if (o.has("emissive")) {
+            JsonObject e = o.getAsJsonObject("emissive");
+            b.emissive(number(e, "gain", 0.0), number(e, "pulse", 0.0), number(e, "speed", 0.5));
+        }
+        if (o.has("sparks")) {
+            JsonObject s = o.getAsJsonObject("sparks");
+            b.sparks((int) number(s, "count", 0.0), number(s, "size", 0.05), number(s, "rise", 0.8), number(s, "spread", 0.45), number(s, "life", 1.5));
+        }
+        if (o.has("arcs")) {
+            JsonObject a = o.getAsJsonObject("arcs");
+            b.arcs((int) number(a, "count", 0.0), number(a, "length", 0.7), number(a, "period", 1.0), number(a, "alpha", 1.0));
+        }
+        if (o.has("opacity")) {
+            JsonObject p = o.getAsJsonObject("opacity");
+            b.opacity(number(p, "value", 1.0), number(p, "pulse", 0.0), number(p, "speed", 0.4), p.has("additive") && p.get("additive").getAsBoolean());
+        }
+        return b.build();
     }
 
     private static ArtifactModelPart parsePart(JsonObject o) {

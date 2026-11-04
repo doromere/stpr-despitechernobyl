@@ -9,6 +9,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import org.junit.Test;
+import ru.despitechernobyl.core.artifact.model.ArtifactFx;
 import ru.despitechernobyl.core.artifact.model.ArtifactModelData;
 import ru.despitechernobyl.core.artifact.model.ArtifactModelPart;
 import ru.despitechernobyl.mc.artifact.model.ArtifactModelJson;
@@ -133,5 +134,41 @@ public class ArtifactModelJsonTest {
     @Test(expected = IllegalArgumentException.class)
     public void brokenJsonIsRejected() throws IOException {
         ArtifactModelJson.parse(new ByteArrayInputStream("{\"format\":\"despitechernobyl-artifact-model\",\"version\":1,\"name\":\"x\"".getBytes("UTF-8")));
+    }
+
+    private static final String TINY = "{\"format\":\"despitechernobyl-artifact-model\",\"version\":1,\"name\":\"tiny\",\"fps\":30,\"frames\":1,"
+            + "\"scale\":0.5,\"lift\":0.1,\"spin\":10,\"bob\":false,\"glow\":true,\"size\":[0.7,1.0,0.7],%FX%\"textures\":[\"artifact_models/tiny_0.png\"],"
+            + "\"parts\":[{\"tex\":0,\"blend\":false,\"double\":false,\"pos\":[0,0,0,1,0,0,0,1,0],\"nrm\":[0,0,1,0,0,1,0,0,1],\"uv\":[0,0,1,0,0,1],"
+            + "\"idx\":[0,1,2],\"mat\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}]}";
+
+    private static ArtifactModelData tiny(String fxJson) throws IOException {
+        return ArtifactModelJson.parse(new ByteArrayInputStream(TINY.replace("%FX%", fxJson).getBytes("UTF-8")));
+    }
+
+    @Test
+    public void effectsBlockIsReadWithAllItsParts() throws IOException {
+        ArtifactModelData m = tiny("\"fx\":{\"color\":[0.2,0.4,1.0],\"halo\":{\"size\":2.2,\"alpha\":0.45,\"pulse\":0.25,\"speed\":0.5},"
+                + "\"ground\":{\"size\":2.6,\"alpha\":0.35},\"emissive\":{\"gain\":0.5,\"pulse\":0.3,\"speed\":0.5},"
+                + "\"sparks\":{\"count\":8,\"size\":0.06,\"rise\":0.8,\"spread\":0.45,\"life\":1.5},"
+                + "\"arcs\":{\"count\":3,\"length\":0.75,\"period\":0.9,\"alpha\":0.9},"
+                + "\"opacity\":{\"value\":0.7,\"pulse\":0.1,\"speed\":0.4,\"additive\":true}},");
+        ArtifactFx fx = m.getFx();
+        assertTrue(fx.hasHalo() && fx.hasGround() && fx.hasEmissive() && fx.hasSparks() && fx.hasArcs() && fx.hasTranslucency() && fx.isAdditive());
+        assertEquals(0.4f, fx.getColor()[1], 1e-6f);
+        assertEquals(2.2, fx.getHaloSize(), 1e-9);
+        assertEquals(8, fx.getSparkCount());
+        assertEquals(3, fx.getArcCount());
+        assertEquals(0.7, fx.getOpacity(), 1e-9);
+        assertEquals(0.7, m.getSize()[0], 1e-9);
+        assertEquals(1.0, m.getHeight(), 1e-9);
+        assertFalse(m.isBob());
+        assertTrue(m.isGlow());
+    }
+
+    @Test
+    public void modelWithoutEffectsHasEmptyOnes() throws IOException {
+        assertTrue(tiny("").getFx().isEmpty());
+        assertTrue(sample().getFx().isEmpty()); // старый файл (без блока fx и размера) читается как раньше
+        assertEquals(1.0, sample().getHeight(), 1e-9);
     }
 }
