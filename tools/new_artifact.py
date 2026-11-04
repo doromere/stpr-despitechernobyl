@@ -80,6 +80,7 @@ def parse_args():
     p.add_argument("--fx-emissive", type=float, default=None, help="сила подсветки самой модели: 0 выключить, 0.3 как в наборе glow, больше ярче")
     p.add_argument("--fx-power", type=float, default=None, help="сила эффектов (1 обычная, 0.5 слабее, 2 сильнее)")
     p.add_argument("--icon", help="ваша картинка PNG для значка в инвентаре (лучше квадратная, с прозрачным фоном)")
+    p.add_argument("--icon-tint", default=None, help="перекрасить вашу картинку значка (--icon) в оттенок, шесть символов, например 1f2838: рисунок и прозрачность сохраняются")
     p.add_argument("--trim", action="store_true", help="обрезать пустые поля вокруг вашей картинки (--icon)")
     p.add_argument("--color", help="цвет нарисованного значка, если картинки нет: шесть символов, например 7a4cc8")
     p.add_argument("--dry-run", action="store_true", help="только показать, что будет сделано")
@@ -123,6 +124,10 @@ def check(args):
         raise Problem("не нашёл файл модели " + args.model)
     if args.icon and not os.path.isfile(args.icon):
         raise Problem("не нашёл файл значка " + args.icon)
+    if args.icon_tint and not args.icon:
+        raise Problem("--icon-tint перекрашивает вашу картинку: добавьте --icon путь.png")
+    if args.icon_tint and not re.fullmatch(r"[0-9a-fA-F]{6}", args.icon_tint):
+        raise Problem("--icon-tint: шесть символов 0-9 и a-f, например 1f2838")
     if args.color and not re.fullmatch(r"[0-9a-fA-F]{6}", args.color):
         raise Problem("--color: шесть символов 0-9 и a-f, например 7a4cc8")
     if args.weight < 0:
@@ -263,7 +268,7 @@ def main():
     if args.fx:
         print("  эффекты: %s%s" % (", ".join(args.fx), (", цвет " + args.fx_color) if args.fx_color else ""))
     if args.icon:
-        print("  значок: ваша картинка %s" % args.icon)
+        print("  значок: ваша картинка %s%s" % (args.icon, (", перекрашена в " + args.icon_tint) if args.icon_tint else ""))
     elif created_entry:
         print("  значок: нарисованный шар (позже замените своим: --icon путь.png)")
     if args.dry_run:
@@ -285,10 +290,22 @@ def main():
                 cmd += ["--texture", tmp]
             run(cmd)
         if args.icon:
-            cmd = [sys.executable, os.path.join(HERE, "item_texture.py"), args.name, args.icon]
+            icon_path = args.icon
+            icon_tmp = None
+            if args.icon_tint:
+                import prepare_artifact_model as pam
+                from PIL import Image
+                icon_tmp = os.path.join(HERE, "_new_artifact_icon_tmp.png")
+                pam.recolor(Image.open(args.icon).convert("RGBA"), args.icon_tint).save(icon_tmp, "PNG")
+                icon_path = icon_tmp
+            cmd = [sys.executable, os.path.join(HERE, "item_texture.py"), args.name, icon_path]
             if args.trim:
                 cmd.append("--trim")
-            run(cmd)
+            try:
+                run(cmd)
+            finally:
+                if icon_tmp and os.path.exists(icon_tmp):
+                    os.remove(icon_tmp)
         if generated_gui is not None:
             icon_dir = os.path.join(ASSETS, "textures", "gui", "icons")
             os.makedirs(icon_dir, exist_ok=True)
