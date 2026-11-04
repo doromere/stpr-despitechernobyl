@@ -17,6 +17,10 @@ public final class ArtifactBuild {
 
     public static final double MIN_SPEED = 0.6;
     public static final double MAX_SPEED = 1.3;
+    /** Предел защиты от разрыва от артефактов, проценты. */
+    public static final double MAX_RUPTURE_RESIST = 90.0;
+    /** Сколько дозы радиации в секунду даёт одна единица свойства «радиация» (5 единиц это 0.025 дозы в секунду, чуть больше естественного вывода). */
+    public static final double RADIATION_UNIT = 0.005;
 
     private final Map<ArtifactStat, Double> totals;
 
@@ -80,6 +84,16 @@ public final class ArtifactBuild {
     /** Снижение дозы радиации в секунду (не меньше нуля). */
     public double radiationRemovalPerSecond() {
         return Math.max(0.0, get(ArtifactStat.RADIATION_REMOVAL));
+    }
+
+    /** Защита от разрыва от артефактов, 0..{@link #MAX_RUPTURE_RESIST} процентов. */
+    public double ruptureResist() {
+        return Math.max(0.0, Math.min(MAX_RUPTURE_RESIST, get(ArtifactStat.RUPTURE_RESIST)));
+    }
+
+    /** Сколько дозы радиации в секунду «фонят» сами артефакты (не меньше нуля; защита от радиации на это не действует). */
+    public double radiationPerSecond() {
+        return Math.max(0.0, get(ArtifactStat.RADIATION)) * RADIATION_UNIT;
     }
 
     /** Прибавка к запасу здоровья (может быть отрицательной). */

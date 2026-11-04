@@ -758,6 +758,17 @@
       "descEn": "A very rare flawless artifact. Adds health and heals.",
       "slot": "ARTIFACT",
       "personal": false
+    },
+    {
+      "id": "despitechernobyl:pustyshka",
+      "nameRu": "Пустышка",
+      "nameEn": "Pustyshka",
+      "width": 1,
+      "height": 1,
+      "maxStack": 1,
+      "weight": 0.4,
+      "slot": "ARTIFACT",
+      "personal": false
     }
   ]
 }

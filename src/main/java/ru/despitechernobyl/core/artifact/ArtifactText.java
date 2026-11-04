@@ -62,6 +62,10 @@ public final class ArtifactText {
                 return ru ? "Здоровье" : "Health";
             case BLEED_CHANCE:
                 return ru ? "Шанс кровотечения" : "Bleeding chance";
+            case RUPTURE_RESIST:
+                return ru ? "Защита от разрыва" : "Rupture protection";
+            case RADIATION:
+                return ru ? "Радиация" : "Radiation";
             default:
                 return stat.getKey();
         }
@@ -76,6 +80,7 @@ public final class ArtifactText {
                 return sign + number + (ru ? " кг" : " kg");
             case SPEED:
             case BULLET_RESIST:
+            case RUPTURE_RESIST:
             case BLEED_CHANCE:
                 return sign + number + "%";
             case REGEN:

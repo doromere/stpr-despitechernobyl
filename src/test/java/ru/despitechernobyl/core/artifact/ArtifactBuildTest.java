@@ -69,4 +69,27 @@ public class ArtifactBuildTest {
         }
         assertEquals(null, ArtifactStat.byKey("nope"));
     }
+
+    @Test
+    public void ruptureResistIsCappedAndRadiationIsConvertedFromUnits() {
+        ArtifactBuild b = ArtifactBuild.of(Arrays.asList(
+                artifact("a", ArtifactStat.RUPTURE_RESIST, 8, ArtifactStat.RADIATION, 5),
+                artifact("b", ArtifactStat.RUPTURE_RESIST, 100, ArtifactStat.RADIATION, 5)));
+        assertEquals(ArtifactBuild.MAX_RUPTURE_RESIST, b.ruptureResist(), 1e-9);
+        assertEquals(10 * ArtifactBuild.RADIATION_UNIT, b.radiationPerSecond(), 1e-12);
+        ArtifactBuild one = ArtifactBuild.of(Arrays.asList(artifact("a", ArtifactStat.RUPTURE_RESIST, 8, ArtifactStat.RADIATION, 5)));
+        assertEquals(8.0, one.ruptureResist(), 1e-9);
+        assertEquals("5 units are a little above the natural 0.02 per second", 0.025, one.radiationPerSecond(), 1e-12);
+        // отрицательные значения не дают ни защиты, ни «отрицательного фона»
+        ArtifactBuild bad = ArtifactBuild.of(Arrays.asList(artifact("x", ArtifactStat.RUPTURE_RESIST, -20, ArtifactStat.RADIATION, -5)));
+        assertEquals(0.0, bad.ruptureResist(), 0.0);
+        assertEquals(0.0, bad.radiationPerSecond(), 0.0);
+    }
+
+    @Test
+    public void radiationIsAMinusAndRuptureAPlusForRarity() {
+        assertTrue(ArtifactStat.RADIATION.benefit(5) < 0.0);
+        assertTrue(ArtifactStat.RADIATION.benefit(-5) > 0.0);
+        assertTrue(ArtifactStat.RUPTURE_RESIST.benefit(8) > 0.0);
+    }
 }

@@ -2,9 +2,10 @@
   "_comment": [
     "Артефакты: свойства и где появляются. Правится без кода (после правки нужна пересборка или перезапуск игры).",
     "containers: сколько ячеек у контейнера артефактов (1..6). Свойства действуют только у артефактов в ячейках надетого контейнера.",
-    "effects: свойство -> число. Плюс полезен, минус вреден (кроме bleedChance: там плюс вреден).",
+    "effects: свойство -> число. Плюс полезен, минус вреден (кроме bleedChance и radiation: там плюс вреден).",
     "  capacity (кг), stamina (ед.), speed (%), bulletResist (%), protRadiation/protChemical/protPsionic/protThermal/protElectric (рейтинг, 100 = один уровень опасности),",
-    "  regen (здоровья в секунду), radiationRemoval (доза в секунду), maxHealth (ед., 2 = одно сердечко), bleedChance (%, пока не действует: кровотечения в игре нет).",
+    "  regen (здоровья в секунду), radiationRemoval (доза в секунду), maxHealth (ед., 2 = одно сердечко), bleedChance (%, пока не действует: кровотечения в игре нет),",
+    "  ruptureResist (защита от разрыва, %: меньше урона от ударов мобов вблизи), radiation (радиация самого артефакта, плюс вреден; 1 = 0.005 дозы в секунду).",
     "spawn: в какой аномалии появляется -> вес (чем больше, тем чаще). Виды: springboard, vortex, whirl, pendulum, electra, plasma, fry, steam, kissel, fuzz, psi_wall, bubble.",
     "Редкость артефакта считается по свойствам сама (core/artifact/ArtifactRarity), в предмет вписывать её не надо."
   ],
@@ -41,6 +42,11 @@
       "id": "despitechernobyl:zone_heart",
       "effects": { "maxHealth": 8, "regen": 0.25 },
       "spawn": { "psi_wall": 1, "bubble": 1 }
+    },
+    {
+      "id": "despitechernobyl:pustyshka",
+      "effects": { "ruptureResist": 8, "radiation": 5 },
+      "spawn": { "whirl": 2, "vortex": 2 }
     }
   ]
 }

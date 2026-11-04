@@ -133,8 +133,9 @@ public final class ArtifactCommands {
                 say(player, "  " + ArtifactText.label(stat, true) + ": " + ArtifactText.value(stat, v, true));
             }
         }
-        say(player, String.format("Итог: переносимый вес %+.1f кг, выносливость %+.1f, скорость x%.2f, пулестойкость %.0f%%, регенерация %.2f/с, вывод радиации %.2f/с, здоровье %+.1f",
-                b.capacityBonus(), b.staminaBonus(), b.speedMultiplier(), b.bulletResist(), b.regenPerSecond(), b.radiationRemovalPerSecond(), b.maxHealthBonus()));
+        say(player, String.format("Итог: переносимый вес %+.1f кг, выносливость %+.1f, скорость x%.2f, пулестойкость %.0f%%, регенерация %.2f/с, вывод радиации %.2f/с, здоровье %+.1f, защита от разрыва %.0f%%, радиация артефактов %.3f/с",
+                b.capacityBonus(), b.staminaBonus(), b.speedMultiplier(), b.bulletResist(), b.regenPerSecond(), b.radiationRemovalPerSecond(), b.maxHealthBonus(),
+                b.ruptureResist(), b.radiationPerSecond()));
         StringBuilder prot = new StringBuilder();
         for (HazardType type : HazardType.values()) {
             if (b.protection(type) != 0.0) {

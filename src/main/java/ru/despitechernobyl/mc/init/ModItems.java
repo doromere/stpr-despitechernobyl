@@ -97,6 +97,7 @@ public final class ModItems {
     public static final Item SPARK = artifact("spark");
     public static final Item SPRING = artifact("spring");
     public static final Item ZONE_HEART = artifact("zone_heart");
+    public static final Item PUSTYSHKA = artifact("pustyshka");
     // [new_item.py:fields]
 
     /** Артефакт: редкость из свойств в artifacts.json (запасная: обычный), в мире не склеивается в стопки (каждый лежит отдельно). */
@@ -158,6 +159,7 @@ public final class ModItems {
             SPARK,
             SPRING,
             ZONE_HEART,
+            PUSTYSHKA,
             // [new_item.py:all]
     };
 

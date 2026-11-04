@@ -59,4 +59,17 @@ public class ArtifactTextTest {
         assertEquals("Speed: -5%", lines.get(1).getText());
         assertFalse(lines.get(1).isGood());
     }
+
+    @Test
+    public void ruptureAndRadiationTexts() {
+        ArtifactSpec dummy = artifact("mod:dummy", ArtifactStat.RUPTURE_RESIST, 8, ArtifactStat.RADIATION, 5);
+        List<ArtifactText.Line> lines = ArtifactText.lines(dummy, true);
+        assertEquals("Защита от разрыва: +8%", lines.get(0).getText());
+        assertTrue(lines.get(0).isGood());
+        assertEquals("Радиация: +5", lines.get(1).getText());
+        assertFalse("radiation of the artifact itself is a minus", lines.get(1).isGood());
+        List<ArtifactText.Line> en = ArtifactText.lines(dummy, false);
+        assertEquals("Rupture protection: +8%", en.get(0).getText());
+        assertEquals("Radiation: +5", en.get(1).getText());
+    }
 }

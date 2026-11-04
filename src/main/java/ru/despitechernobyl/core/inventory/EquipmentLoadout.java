@@ -261,6 +261,16 @@ public final class EquipmentLoadout {
         return artifactBuild().maxHealthBonus();
     }
 
+    /** Защита от разрыва от артефактов (удары мобов), проценты. */
+    public double artifactRuptureResist() {
+        return artifactBuild().ruptureResist();
+    }
+
+    /** Сколько дозы радиации в секунду «фонят» артефакты. */
+    public double artifactRadiation() {
+        return artifactBuild().radiationPerSecond();
+    }
+
     /** Шанс кровотечения от артефактов, проценты. */
     public double artifactBleedChance() {
         return artifactBuild().bleedChance();

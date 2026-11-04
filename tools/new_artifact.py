@@ -19,7 +19,9 @@
   capacity (кг переносимого веса), stamina (запас выносливости), speed (скорость, %), bulletResist (пулестойкость, %),
   protRadiation, protChemical, protPsionic, protThermal, protElectric (защита, 100 закрывает один уровень опасности),
   regen (здоровье в секунду), radiationRemoval (вывод радиации в секунду), maxHealth (здоровье, 2 это сердце),
-  bleedChance (шанс кровотечения, %; плюс вреден; кровотечения в игре пока нет).
+  bleedChance (шанс кровотечения, %; плюс вреден; кровотечения в игре пока нет),
+  ruptureResist (защита от разрыва, %: меньше урона от ударов мобов вблизи),
+  radiation (радиация самого артефакта, плюс вреден: артефакт «фонит»; единица это 0.005 дозы в секунду, то есть 5 это 0.025).
 Где появляется (--spawn вид=вес, чем больше вес, тем чаще; можно несколько раз):
   springboard, vortex, whirl, pendulum, electra, plasma, fry, steam, kissel, fuzz, psi_wall, bubble.
 """
@@ -41,7 +43,7 @@ ITEMS_JSON = os.path.join(ASSETS, "items.json")
 MOD = "despitechernobyl"
 
 EFFECT_KEYS = ("capacity", "stamina", "speed", "bulletResist", "protRadiation", "protChemical", "protPsionic", "protThermal", "protElectric",
-               "regen", "radiationRemoval", "maxHealth", "bleedChance")
+               "regen", "radiationRemoval", "maxHealth", "bleedChance", "ruptureResist", "radiation")
 SPAWN_KINDS = ("springboard", "vortex", "whirl", "pendulum", "electra", "plasma", "fry", "steam", "kissel", "fuzz", "psi_wall", "bubble")
 
 

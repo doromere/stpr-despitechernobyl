@@ -62,7 +62,8 @@ public final class RadiationEvents {
         double rating = inv == null ? 0.0 : inv.protectionRating(HazardType.RADIATION);
         double perSecond = RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ,
                 PlayerRadiation.SETTINGS, rating);
-        state.tick(PERIOD_TICKS / 20.0, perSecond);
+        double emission = inv == null ? 0.0 : inv.getLoadout().artifactRadiation(); // сами артефакты в контейнере «фонят»; защита на это не действует
+        state.tick(PERIOD_TICKS / 20.0, perSecond + emission);
         double removal = inv == null ? 0.0 : inv.getLoadout().artifactRadiationRemoval(); // артефакты в контейнере выводят радиацию
         if (removal > 0.0) {
             state.cure(removal * PERIOD_TICKS / 20.0);

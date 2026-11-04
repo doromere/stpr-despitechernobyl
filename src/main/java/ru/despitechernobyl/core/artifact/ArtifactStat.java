@@ -30,7 +30,14 @@ public enum ArtifactStat {
     /** Запас здоровья, единицы (2 это одно сердечко). */
     MAX_HEALTH("maxHealth", 4.0, false),
     /** Шанс кровотечения от удара, проценты (вредное: чем больше, тем хуже). Действует, когда в игре появится кровотечение. */
-    BLEED_CHANCE("bleedChance", 20.0, true);
+    BLEED_CHANCE("bleedChance", 20.0, true),
+    /** Защита от разрыва, проценты: меньше урона от ударов мобов (когти, зубы, как «разрыв» в S.T.A.L.K.E.R.). */
+    RUPTURE_RESIST("ruptureResist", 15.0, false),
+    /**
+     * Радиация артефакта (вредное): сам артефакт «фонит». Число в условных единицах, как в подсказке («Радиация: +5»); одна единица это
+     * {@link ArtifactBuild#RADIATION_UNIT} дозы в секунду. Организм сам выводит около 0.02 дозы в секунду.
+     */
+    RADIATION("radiation", 10.0, true);
 
     private final String key;
     private final double scale;
