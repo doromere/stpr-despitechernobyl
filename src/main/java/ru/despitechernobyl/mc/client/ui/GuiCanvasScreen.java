@@ -412,10 +412,15 @@ public abstract class GuiCanvasScreen extends GuiScreen {
      * правым краем, промежутки и шрифт слегка уменьшаются. Выключается настройкой ui.showKeyHints.
      */
     protected void drawKeyHints(String langKey, int midY, int minX) {
+        drawKeyHintsText(I18n.format(langKey), midY, minX);
+    }
+
+    /** То же, но строка уже готова (в ней подставлены значения, например название действия клавиши Enter). */
+    protected void drawKeyHintsText(String hints, int midY, int minX) {
         if (!ModConfig.ui.showKeyHints) {
             return;
         }
-        String[] parts = I18n.format(langKey).trim().split("\\s*·\\s*");
+        String[] parts = hints.trim().split("\\s*·\\s*");
         String[][] items = new String[parts.length][];
         for (int i = 0; i < parts.length; i++) {
             String[] kv = parts[i].split("\\s+—\\s+", 2);
