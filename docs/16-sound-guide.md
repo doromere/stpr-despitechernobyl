@@ -100,3 +100,11 @@ python tools/prepare_sound.py
 4. Положите файл в `art/audio/` и запустите `python tools/prepare_sound.py`.
 
 Звуки верстака (`workbench_*`) описаны в [22-crafting-design.md](22-crafting-design.md).
+
+## Музыка главного меню (2026-11-07)
+Трек автора `main_menu.ogg` (OGG Vorbis, стерео, 44.1 кГц, 3:05) играет в главном меню Minecraft вместо ванильной музыки. Пока это временное решение: своё главное меню будет позже.
+- **Как устроено.** Мод подменяет ванильное звуковое событие `music.menu` файлом `src/main/resources/assets/minecraft/sounds.json` (`"replace": true`, категория `music`, `"stream": true`). Файл трека лежит в `src/main/resources/assets/despitechernobyl/sounds/music/main_menu.ogg`. Весь остальной порядок игры остаётся ванильным: музыка начинается через несколько секунд после появления меню, после конца паузу выдерживает игра, громкость регулируется ползунком «Музыка» в настройках звука, при входе в мир меню-музыка останавливается.
+- **Это не событие мода.** `tools/prepare_sound.py` и `sounds.json` мода этот трек не трогают (скрипт смотрит только файлы прямо в `art/audio/` и в `sounds/`, подпапку `music/` он пропускает). Копии в `art/audio/` нет, чтобы не хранить 5 МБ дважды.
+- **Как заменить трек.** Положите новый файл `.ogg` на место `sounds/music/main_menu.ogg` (то же имя) и сделайте `gradlew runClient`. Если файл не OGG, сначала `ffmpeg -i трек.mp3 -c:a libvorbis -q:a 6 main_menu.ogg`. Несколько треков: положите рядом ещё файлы и добавьте их строкой в список `sounds` в `assets/minecraft/sounds.json`, игра выберет случайный.
+- **Как вернуть ванильную музыку.** Удалите `assets/minecraft/sounds.json`, а тест `MenuMusicResourcesTest` вместе с ним.
+- Тест `MenuMusicResourcesTest` проверяет, что подмена на месте (`replace`, категория `music`) и файл трека есть и это OGG.
