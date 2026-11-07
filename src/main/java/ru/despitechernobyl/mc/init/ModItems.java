@@ -98,6 +98,15 @@ public final class ModItems {
     public static final Item SPRING = artifact("spring");
     public static final Item ZONE_HEART = artifact("zone_heart");
     public static final Item PUSTYSHKA = artifact("pustyshka");
+    public static final Item BATTERY = new ItemBase("battery", Rarity.COMMON);
+    public static final Item BANKA_KANIFOL = new ItemBase("banka_kanifol", Rarity.COMMON);
+    public static final Item TECT_OSNOV = new ItemBase("tect_osnov", Rarity.COMMON);
+    public static final Item STAL_PRAZ = new ItemBase("stal_praz", Rarity.COMMON);
+    public static final Item BLACK_BOX = new ItemBase("black_box", Rarity.EPIC);
+    public static final Item MOBILE_WORK = new ItemBase("mobile_work", Rarity.EPIC);
+    public static final Item NOTEBOOK_PRISE = new ItemBase("notebook_prise", Rarity.RARE);
+    public static final Item VEREVKA = new ItemBase("verevka", Rarity.UNCOMMON);
+    public static final Item MOTOK_MEDNOY = new ItemBase("motok_mednoy", Rarity.UNCOMMON);
     // [new_item.py:fields]
 
     /** Артефакт: редкость из свойств в artifacts.json (запасная: обычный), в мире не склеивается в стопки (каждый лежит отдельно). */
@@ -160,6 +169,15 @@ public final class ModItems {
             SPRING,
             ZONE_HEART,
             PUSTYSHKA,
+            BATTERY,
+            BANKA_KANIFOL,
+            TECT_OSNOV,
+            STAL_PRAZ,
+            BLACK_BOX,
+            MOBILE_WORK,
+            NOTEBOOK_PRISE,
+            VEREVKA,
+            MOTOK_MEDNOY,
             // [new_item.py:all]
     };
 

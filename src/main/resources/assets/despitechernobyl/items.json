@@ -769,6 +769,87 @@
       "weight": 0.4,
       "slot": "ARTIFACT",
       "personal": false
+    },
+    {
+      "id": "despitechernobyl:battery",
+      "nameRu": "Банка канифоли",
+      "nameEn": "canifol_bamla",
+      "width": 1,
+      "height": 1,
+      "maxStack": 5,
+      "weight": 0.1
+    },
+    {
+      "id": "despitechernobyl:banka_kanifol",
+      "nameRu": "Банка канифоли",
+      "nameEn": "canifol_bamla",
+      "width": 1,
+      "height": 1,
+      "maxStack": 5,
+      "weight": 0.1
+    },
+    {
+      "id": "despitechernobyl:tect_osnov",
+      "nameRu": "Текстолитовые основы",
+      "nameEn": "tect_osnov",
+      "width": 1,
+      "height": 1,
+      "maxStack": 5,
+      "weight": 0.2
+    },
+    {
+      "id": "despitechernobyl:stal_praz",
+      "nameRu": "Cтальная пряжа",
+      "nameEn": "stal_praz_n",
+      "width": 1,
+      "height": 1,
+      "maxStack": 5,
+      "weight": 0.3
+    },
+    {
+      "id": "despitechernobyl:black_box",
+      "nameRu": "Чёрный ящик",
+      "nameEn": "Black box",
+      "width": 4,
+      "height": 4,
+      "maxStack": 1,
+      "weight": 10.0
+    },
+    {
+      "id": "despitechernobyl:mobile_work",
+      "nameRu": "Мобильная станция",
+      "nameEn": "Mobile workstation",
+      "width": 2,
+      "height": 2,
+      "maxStack": 1,
+      "weight": 5.0
+    },
+    {
+      "id": "despitechernobyl:notebook_prise",
+      "nameRu": "Ноутбук",
+      "nameEn": "Notebook",
+      "width": 2,
+      "height": 2,
+      "maxStack": 1,
+      "weight": 2.0
+    },
+    {
+      "id": "despitechernobyl:verevka",
+      "nameRu": "Верёвка",
+      "nameEn": "Verevka",
+      "width": 1,
+      "height": 1,
+      "maxStack": 15,
+      "weight": 0.3
+    },
+    {
+      "id": "despitechernobyl:motok_mednoy",
+      "nameRu": "Моток медной проволоки",
+      "nameEn": "Motok mednou",
+      "width": 1,
+      "height": 1,
+      "maxStack": 10,
+      "weight": 0.3
     }
   ]
 }
