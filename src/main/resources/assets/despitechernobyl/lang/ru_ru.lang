@@ -223,6 +223,7 @@ tile.despitechernobyl.workbench.name=Верстак
 tile.despitechernobyl.workbench_part.name=Верстак (вторая половина)
 msg.despitechernobyl.workbench.no_space=Для верстака нужно свободное место справа от него
 key.despitechernobyl.craft=Простой крафт (без верстака)
+key.despitechernobyl.hide_hand=Скрыть руку и оружие (после F1)
 ui.despitechernobyl.workbench.title=Верстак
 ui.despitechernobyl.workbench.title_portable=Простой крафт
 ui.despitechernobyl.workbench.tab_craft=Создание

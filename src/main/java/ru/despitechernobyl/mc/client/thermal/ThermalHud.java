@@ -20,6 +20,7 @@ import ru.despitechernobyl.core.ui.SlidePanel;
 import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
 import ru.despitechernobyl.mc.client.hud.ZoneHudV2;
 import ru.despitechernobyl.mc.client.ui.UiText;
+import ru.despitechernobyl.mc.client.hud.HudVisibility;
 import ru.despitechernobyl.mc.config.ModConfig;
 import ru.despitechernobyl.core.radiation.ThermalEffects;
 import ru.despitechernobyl.mc.client.radiation.RadiationHud;
@@ -104,7 +105,7 @@ public final class ThermalHud {
 
         // в зоне показания считаются по месту игрока; вне зоны (окно ещё уезжает или квадрат) излучение 0, доза актуальная
         lastReadout = RadiationReadout.compute(PlayerThermal.SETTINGS, inZone ? env.level : 0, inZone ? env.falloff : 0.0, dose, rating);
-        if (mc.gameSettings.hideGUI) {
+        if (HudVisibility.isHidden()) {
             return;
         }
         // квадрат рисуем первым: окно, выезжая, закрывает его, а не наоборот

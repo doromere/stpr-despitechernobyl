@@ -224,6 +224,7 @@ tile.despitechernobyl.workbench.name=Workbench
 tile.despitechernobyl.workbench_part.name=Workbench (second half)
 msg.despitechernobyl.workbench.no_space=The workbench needs free space to its right
 key.despitechernobyl.craft=Simple crafting (no workbench)
+key.despitechernobyl.hide_hand=Hide hand and weapon (after F1)
 ui.despitechernobyl.workbench.title=Workbench
 ui.despitechernobyl.workbench.title_portable=Simple crafting
 ui.despitechernobyl.workbench.tab_craft=Crafting

@@ -62,7 +62,7 @@ public final class PickupFeedHud {
         if (!mc.isGamePaused()) {
             FEED.update(dt);
         }
-        if (FEED.entries().isEmpty() || mc.gameSettings.hideGUI || mc.player == null) {
+        if (FEED.entries().isEmpty() || HudVisibility.isHidden() || mc.player == null) {
             return;
         }
         ScaledResolution sr = new ScaledResolution(mc);
