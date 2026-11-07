@@ -275,34 +275,30 @@
       "despitechernobyl:anomaly_bubble_arrive"
     ]
   },
-  "emission_siren": {
+  "emission_intro": {
     "category": "player",
     "sounds": [
-      "despitechernobyl:emission_siren__ph1"
+      "despitechernobyl:emission_intro"
     ]
   },
   "emission_wave": {
     "category": "player",
     "sounds": [
-      "despitechernobyl:emission_wave__ph1"
+      "despitechernobyl:emission_wave"
     ]
   },
   "emission_hit": {
     "category": "player",
     "sounds": [
-      "despitechernobyl:emission_hit__ph1"
-    ]
-  },
-  "emission_end": {
-    "category": "player",
-    "sounds": [
-      "despitechernobyl:emission_end__ph1"
+      "despitechernobyl:emission_hit"
     ]
   },
   "emission_thunder": {
     "category": "player",
     "sounds": [
-      "despitechernobyl:emission_thunder__ph1"
+      "despitechernobyl:emission_thunder",
+      "despitechernobyl:emission_thunder_2",
+      "despitechernobyl:emission_thunder_3"
     ]
   },
   "anomaly_vortex_discharge": {

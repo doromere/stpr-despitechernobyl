@@ -64,6 +64,7 @@ public final class ModSounds {
     public static final SoundEvent ANOMALY_ELECTRA_CHARGE = create("anomaly_electra_charge");
     public static final SoundEvent ANOMALY_ELECTRA_DISCHARGE = create("anomaly_electra_discharge");
     public static final SoundEvent EMISSION_SIREN = create("emission_siren");
+    public static final SoundEvent EMISSION_INTRO = create("emission_intro");
     public static final SoundEvent EMISSION_WAVE = create("emission_wave");
     public static final SoundEvent EMISSION_HIT = create("emission_hit");
     public static final SoundEvent EMISSION_END = create("emission_end");
@@ -78,7 +79,7 @@ public final class ModSounds {
             ANOMALY_PLASMA_IDLE, ANOMALY_PLASMA_ZAP, ANOMALY_PENDULUM_WAVE,
             ANOMALY_KISSEL_IDLE, ANOMALY_KISSEL_HIT, ANOMALY_FUZZ_TOUCH,
             ANOMALY_BUBBLE_IDLE, ANOMALY_BUBBLE_DEPART, ANOMALY_BUBBLE_ARRIVE,
-            EMISSION_SIREN, EMISSION_WAVE, EMISSION_HIT, EMISSION_END, EMISSION_THUNDER
+            EMISSION_SIREN, EMISSION_INTRO, EMISSION_WAVE, EMISSION_HIT, EMISSION_END, EMISSION_THUNDER
     };
 
     private ModSounds() {

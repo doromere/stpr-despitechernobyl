@@ -92,61 +92,10 @@ def bell():
     return x
 
 
-def siren():
-    """Сирена: протяжный вой, тон плавно ходит вверх-вниз (период 2.5 с), 5 секунд с мягкими краями."""
-    sec = 5.0
-    tt = t(sec)
-    f = 640.0 + 260.0 * np.sin(2 * np.pi * tt / 2.5 - np.pi / 2)
-    phase = 2 * np.pi * np.cumsum(f) / SR
-    x = np.sin(phase) + 0.35 * np.sin(2 * phase) + 0.2 * np.sin(3 * phase)
-    fade = np.minimum(1.0, tt / 0.25) * np.minimum(1.0, (sec - tt) / 0.6)
-    return x * fade * 0.6
 
 
-def rumble_loop():
-    """Гул волны для зацикливания: низкий шум и два низких тона с медленным дрожанием, концы сведены вместе (8 секунд)."""
-    sec = 8.0
-    n = int(SR * sec)
-    fade = int(SR * 0.6)
-    noise = lowpass(rng.randn(n + fade), 0.02) * 6.0
-    tt = t(sec + fade / SR)
-    tone = np.sin(2 * np.pi * 38 * tt) * 0.5 + np.sin(2 * np.pi * 57 * tt) * 0.3
-    x = (noise + tone) * (0.75 + 0.25 * np.sin(2 * np.pi * tt / sec * 3))
-    ramp = np.linspace(0.0, 1.0, fade)
-    body = x[:n].copy()
-    body[:fade] = body[:fade] * ramp + x[n:n + fade] * (1.0 - ramp)  # хвост подмешан в начало: конец бесшовно переходит в начало
-    return body
 
 
-def boom():
-    """Удар выброса: низкий «бум» с падающим тоном и шумовой вспышкой, 2.4 секунды."""
-    sec = 2.4
-    tt = t(sec)
-    f = 46.0 + 70.0 * np.exp(-tt * 9.0)
-    thump = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 2.2)
-    burst = lowpass(rng.randn(len(tt)), 0.12) * np.exp(-tt * 5.0) * 0.8
-    return (thump + burst) * np.minimum(1.0, tt / 0.004)
-
-
-def end_tone():
-    """Конец выброса: тихий гул затихает, поверх две мягкие падающие ноты, 4 секунды."""
-    sec = 4.0
-    tt = t(sec)
-    hum = lowpass(rng.randn(len(tt)), 0.03) * 4.0 * np.exp(-tt * 0.9)
-    n1 = np.sin(2 * np.pi * 392 * tt) * np.exp(-tt * 1.6) * np.minimum(1.0, tt / 0.05)
-    n2 = np.sin(2 * np.pi * 294 * np.clip(tt - 0.5, 0.0, None)) * np.exp(-np.clip(tt - 0.5, 0.0, None) * 1.4) * (tt > 0.5)
-    return hum * 0.5 + n1 * 0.45 + n2 * 0.55
-
-
-def thunder():
-    """Раскат грома: низкий шум нарастает и перекатывается несколькими волнами, затухает за 4 секунды."""
-    sec = 4.2
-    tt = t(sec)
-    n = lowpass(rng.randn(len(tt)), 0.05) * 5.0 + lowpass(rng.randn(len(tt)), 0.01) * 12.0
-    rolls = 0.55 + 0.45 * np.sin(2 * np.pi * (1.3 * tt + 0.8 * np.sin(2 * np.pi * 0.4 * tt)))
-    env_ = np.minimum(1.0, tt / 0.12) * np.exp(-tt * 0.85)
-    crack = lowpass(rng.randn(len(tt)), 0.4) * np.exp(-tt * 40.0) * 0.8
-    return n * rolls * env_ + crack
 
 
 SOUNDS = {
@@ -171,12 +120,7 @@ SOUNDS = {
                                                metal(20), beep(1760, 0.18, 0.4)]), 2),
     # срыв улучшения: хруст и падающий тон
     "workbench_upgrade_fail__ph1": (np.concatenate([metal(30) * 0.9, thud(0.06, 90, 0.6), sweep(520, 140, 0.35, 0.45)]), 2),
-    # выброс (заглушки, настоящие звуки автор положит в art/audio)
-    "emission_siren__ph1": (siren(), 2),
-    "emission_wave__ph1": (rumble_loop(), 2),
-    "emission_hit__ph1": (boom(), 2),
-    "emission_end__ph1": (end_tone(), 2),
-    "emission_thunder__ph1": (thunder(), 2),
+    # звуков выброса здесь больше нет: они нарезаны из записи автора (tools/cut_emission.py), сирена и конец без звука по решению автора
 }
 
 

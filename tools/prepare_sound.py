@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from sound_events import EVENTS, LOOPS, GAIN_DB, PEAK_TARGET_DB  # noqa: E402
+from sound_events import EVENTS, LOOPS, GAIN_DB, PEAK_TARGET_DB, LOOP_FADE_SECONDS  # noqa: E402
 
 SRC = "art/audio"
 DST = "src/main/resources/assets/despitechernobyl/sounds"
@@ -141,7 +141,7 @@ def convert():
             continue
         src = os.path.join(SRC, name)
         if event in LOOPS:
-            make_loop(src, out, mono)
+            make_loop(src, out, mono, fade_seconds=LOOP_FADE_SECONDS.get(event, 0.15))
             print("OK %s -> %s (петля, %s)" % (name, out, "моно" if mono else "стерео"))
             done.append(stem)
             continue
