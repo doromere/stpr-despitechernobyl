@@ -155,7 +155,7 @@ public final class StatusHud {
                 NEED_FADE[i] += Math.max(-NEED_FADE_PER_SECOND * dt, Math.min(NEED_FADE_PER_SECOND * dt, goal - NEED_FADE[i]));
             }
         }
-        if (mc.gameSettings.hideGUI) {
+        if (HudVisibility.isHidden()) {
             return;
         }
         int health = (int) Math.ceil(healthShare * 100.0 - 1.0e-9);

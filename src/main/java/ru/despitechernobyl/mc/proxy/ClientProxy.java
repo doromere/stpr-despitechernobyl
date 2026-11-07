@@ -60,6 +60,7 @@ public class ClientProxy extends CommonProxy {
         CameraHandler.registerKeys();
         PdaHandler.init();
         ru.despitechernobyl.mc.client.crafting.CraftKey.init();
+        ru.despitechernobyl.mc.client.hud.HudVisibility.init();
         ru.despitechernobyl.mc.client.anomaly.BoltKey.init();
         net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntitySpecialRenderer(ru.despitechernobyl.mc.tile.TileEntityLootContainer.class,
                 new ru.despitechernobyl.mc.client.editor.TesrLootContainer());

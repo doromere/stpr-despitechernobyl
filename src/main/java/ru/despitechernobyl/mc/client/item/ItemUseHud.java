@@ -11,6 +11,7 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
+import ru.despitechernobyl.mc.client.hud.HudVisibility;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.mc.client.ui.UiFont;
 
@@ -33,7 +34,7 @@ public final class ItemUseHud {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.gameSettings.hideGUI || mc.currentScreen != null) {
+        if (HudVisibility.isHidden() || mc.currentScreen != null) {
             return;
         }
         ScaledResolution sr = new ScaledResolution(mc);

@@ -19,6 +19,7 @@ import ru.despitechernobyl.core.ui.NotificationKind;
 import ru.despitechernobyl.core.ui.NotificationQueue;
 import ru.despitechernobyl.mc.client.ui.UiDraw;
 import ru.despitechernobyl.mc.client.ui.UiFont;
+import ru.despitechernobyl.mc.client.hud.HudVisibility;
 import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
@@ -115,7 +116,7 @@ public final class NotificationHud {
         if (!mc.isGamePaused()) {
             queue.update(dt);
         }
-        if (queue.isEmpty() || mc.gameSettings.hideGUI || !ModConfig.ui.showNotifications) {
+        if (queue.isEmpty() || HudVisibility.isHidden() || !ModConfig.ui.showNotifications) {
             return;
         }
 
