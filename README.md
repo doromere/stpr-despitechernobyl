@@ -32,6 +32,7 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 | [docs/02-roadmap.md](docs/02-roadmap.md) | Этапы разработки от MVP до релиза |
 | [docs/03-setup-guide.md](docs/03-setup-guide.md) | **Начни отсюда**: установка и первый запуск (пошагово) |
 | [docs/35-git-guide.md](docs/35-git-guide.md) | **Как сохранить свои изменения в репозиторий** (git для начинающих, пять команд) |
+| [docs/36-blocky-hands.md](docs/36-blocky-hands.md) | Блочные руки: заменить реалистичные руки в .glb на кубики (скрипт) |
 | [docs/17-adding-items.md](docs/17-adding-items.md) | Как создать свой предмет |
 | [docs/25-item-appearance-guide.md](docs/25-item-appearance-guide.md) | Как сменить текстуру, иконку и описание предмета |
 | [docs/23-recipes-guide.md](docs/23-recipes-guide.md) | Как добавлять крафты (рецепты) |
