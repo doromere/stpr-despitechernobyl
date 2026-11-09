@@ -99,8 +99,9 @@ class Channel:
         return tuple(x + (y - x) * f for x, y in zip(a, b))
 
 
-def track_json(matrices, scale, round_t=6):
-    """Список матриц по кадрам в дорожку t, r, s. scale множит положение и масштаб (общий масштаб сцены)."""
+def track_json(matrices, scale, round_t=6, scale_linear=True):
+    """Список матриц по кадрам в дорожку t, r, s. scale множит положение и (если scale_linear) масштаб: общий масштаб сцены.
+    Для поправок вида (дыхание) масштаб самой матрицы не трогаем: scale_linear=False."""
     tt, rr, ss = [], [], []
     prev = None
     for m in matrices:
@@ -110,7 +111,7 @@ def track_json(matrices, scale, round_t=6):
         prev = q
         tt.append([round(c * scale, round_t) for c in t])
         rr.append([round(c, 6) for c in q])
-        ss.append([round(c * scale, round_t) for c in s])
+        ss.append([round(c * (scale if scale_linear else 1.0), round_t) for c in s])
     return collapse({"t": tt, "r": rr, "s": ss})
 
 
@@ -296,22 +297,30 @@ def main():
     print("камера: вертикальное поле зрения %.2f градуса" % camera["fovY"])
 
     # --- дыхание: поправка к виду, петля по времени ---
+    # Значения записи дыхания лежат в системе кости с её поворотом покоя (у кости VM_Breath он 90 градусов вокруг X), а не в
+    # системе родителя: запись у первого ключа близка к «нулю», а узел в файле повёрнут. Поэтому берём не B(t) * B0^-1, а
+    # движение относительно первого ключа, переведённое в систему родителя поворотом покоя: Rest * (B(t) * B(0)^-1) * Rest^-1.
     breath_json = None
     bnode = [i for i, n in enumerate(nodes) if n.get("name") == cfg.get("breathNode")]
     if breath and bnode:
         bi = bnode[0]
-        b0 = pg.trs_matrix(tuple(nodes[bi].get("translation", (0, 0, 0))), tuple(nodes[bi].get("rotation", (0, 0, 0, 1))),
-                           tuple(nodes[bi].get("scale", (1, 1, 1))))
-        b0_inv = inv_affine(b0)
+        rest = pg.trs_matrix((0, 0, 0), tuple(nodes[bi].get("rotation", (0, 0, 0, 1))), (1, 1, 1))
+        rest_inv = [[rest[j][i] for j in range(4)] for i in range(4)]  # для чистого поворота обратная это транспонированная
         count = int(round(max(c.times[-1] for c in breath.values()) * fps)) + 1
-        mats = []
-        for f in range(count):
+
+        def breath_matrix(f):
             parts = []
             for path, default in (("translation", (0, 0, 0)), ("rotation", (0, 0, 0, 1)), ("scale", (1, 1, 1))):
                 c = breath.get((bi, path))
                 parts.append(c.at(path, f / fps) if c else tuple(nodes[bi].get(path, default)))
-            mats.append(pg.mat_mul(pg.trs_matrix(*parts), b0_inv))
-        breath_json = track_json(mats, S)
+            return pg.trs_matrix(*parts)
+
+        first_inv = inv_affine(breath_matrix(0))
+        mats = []
+        for f in range(count):
+            delta = pg.mat_mul(breath_matrix(f), first_inv)
+            mats.append(pg.mat_mul(pg.mat_mul(rest, delta), rest_inv))
+        breath_json = track_json(mats, S, scale_linear=False)
         breath_json["frames"] = count
         print("дыхание: %d кадров (%.2f с)" % (count, count / fps))
 

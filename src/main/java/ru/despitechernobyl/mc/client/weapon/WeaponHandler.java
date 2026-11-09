@@ -72,6 +72,7 @@ public final class WeaponHandler {
     /** Достано командой, а не из слота экипировки (тогда предмета в слоте не требуется). */
     private static boolean forced;
     private static boolean virtualTrigger;
+    private static boolean hotbarKeyFreed;
     private static double frozenFrame = Double.NaN;
     private static double breathTime;
     private static long lastNanos = -1L;
@@ -140,12 +141,32 @@ public final class WeaponHandler {
 
     // --- события ---
 
+    /**
+     * Клавиша 2 отдана оружию: ванильная клавиша выбора второй ячейки хотбара на неё же отнимала бы нажатие (две привязки на одну
+     * клавишу, срабатывает одна). Хотбар в этом моде не нужен (предметы лежат в сетке, оружие выбирают клавиши 1 и 2),
+     * поэтому его вторая клавиша снимается, если игрок её не менял. Так же нужно будет поступить с клавишей 1 вместе с пистолетом.
+     */
+    private static void freeHotbarKey(Minecraft mc) {
+        if (mc.gameSettings == null || mc.gameSettings.keyBindsHotbar.length < 2) {
+            return;
+        }
+        KeyBinding hotbar = mc.gameSettings.keyBindsHotbar[1];
+        if (hotbar.getKeyCode() == DRAW.getKeyCode() && hotbar.getKeyCode() == Keyboard.KEY_2) {
+            hotbar.setKeyCode(Keyboard.KEY_NONE);
+            KeyBinding.resetKeyBindingArrayAndHash();
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
+        if (!hotbarKeyFreed) {
+            hotbarKeyFreed = true;
+            freeHotbarKey(mc);
+        }
         while (DRAW.isPressed()) {
             toggleDraw(mc);
         }
@@ -174,7 +195,8 @@ public final class WeaponHandler {
         }
     }
 
-    private static void toggleDraw(Minecraft mc) {
+    /** Достать оружие из слота основного оружия или убрать (то же, что нажатие клавиши). */
+    public static void toggleDraw(Minecraft mc) {
         if (mc.player == null || mc.world == null) {
             return;
         }

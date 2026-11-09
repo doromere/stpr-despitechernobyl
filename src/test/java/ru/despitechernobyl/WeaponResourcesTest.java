@@ -121,6 +121,34 @@ public class WeaponResourcesTest {
         assertTrue(animated);
     }
 
+    /** Поправка вида от дыхания не должна менять размер сцены (ошибка: масштаб сцены попал и в неё, оружие уменьшалось в 10 раз). */
+    @Test
+    public void breathCorrectionKeepsSizeAndStaysSmall() {
+        WeaponModelData model = WeaponModelLoader.load("hk416");
+        float[] m = new float[16];
+        for (int f = 0; f < model.breathFrames; f += 17) {
+            model.breath.sampleMatrix(f, m);
+            for (int c = 0; c < 3; c++) {
+                double len = Math.sqrt(m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2]);
+                assertEquals("столбец " + c + " кадра " + f, 1.0, len, 1e-3);
+            }
+            double shift = Math.sqrt(m[12] * m[12] + m[13] * m[13] + m[14] * m[14]);
+            assertTrue("сдвиг дыхания " + shift, shift < 0.2);
+        }
+    }
+
+    /** Дыхание начинается с нуля: у первого кадра поправка равна единичной матрице (ошибка: поправка поворачивала оружие на 90 градусов, оно пропадало). */
+    @Test
+    public void breathStartsFromNoCorrection() {
+        WeaponModelData model = WeaponModelLoader.load("hk416");
+        float[] m = new float[16];
+        model.breath.sampleMatrix(0, m);
+        for (int i = 0; i < 16; i++) {
+            double identity = (i % 5 == 0) ? 1.0 : 0.0;
+            assertEquals("элемент " + i, identity, m[i], 1e-3);
+        }
+    }
+
     @Test
     public void everyTextureFileExistsAndNoLeftovers() {
         WeaponModelData model = WeaponModelLoader.load("hk416");
