@@ -1,0 +1,46 @@
+{
+  "_comment": "Настройки подготовки оружия: python tools/prepare_weapon.py art/weapons/hk416.weapon.json. Кадры (clips) это номера кадров из Blender (60 кадров в секунду). groups: имя куска (меша) в .glb -> группа показа; кусок, которого тут нет, это основа (base, видна всегда). Обвесы и их места: assets/despitechernobyl/weapons.json. Подробно: docs/38-weapon-animation-hk416.md",
+  "id": "hk416",
+  "glb": "art/weapons/HK416_MODEL_animation.glb",
+  "scale": 0.1,
+  "fps": 60,
+  "textureSize": 1024,
+  "textureSizeByImage": { "wpn_l85a2": 512 },
+  "skipMeshes": ["Character", "2nd Layer", "Steve_Hat", "HUD_Crosshair"],
+  "weaponRoot": "Общая",
+  "groups": {
+    "Глушитель": "suppressor",
+    "Подствольник": "launcher",
+    "Граната": "launcher",
+    "Прицел_для_подствола": "launcher",
+    "Ручка": "foregrip",
+    "Тактический_блок": "laser",
+    "Свет для тактического блока": "laser_beam",
+    "Магаз_30_патр": "mag30",
+    "Магаз_40_патр": "mag45",
+    "Магаз_60_патр": "mag60"
+  },
+  "additiveGroups": ["laser_beam"],
+  "channels": {
+    "bolt": ["Затвор"],
+    "casing": ["Гильза"]
+  },
+  "arms": {
+    "meshes": ["MC_Arm_L", "MC_Arm_R"],
+    "texture": "minecraft:textures/entity/steve"
+  },
+  "breathAnimation": "VM_BreathAction",
+  "breathNode": "VM_Breath",
+  "ignoreAnimations": ["FPS_Camera_Kick"],
+  "cameraNode": "FPS_Camera",
+  "clips": {
+    "idle": [0, 159],
+    "fire": [160, 205],
+    "reload": [248, 458],
+    "inspect": [491, 720],
+    "shot": [166, 174],
+    "casing": [160, 205]
+  },
+  "idleFrame": 100,
+  "boltBackFrame": 170
+}

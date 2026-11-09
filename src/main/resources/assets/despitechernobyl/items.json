@@ -850,6 +850,19 @@
       "height": 1,
       "maxStack": 10,
       "weight": 0.3
+    },
+    {
+      "id": "despitechernobyl:hk416",
+      "nameRu": "HK416",
+      "nameEn": "HK416",
+      "width": 5,
+      "height": 2,
+      "maxStack": 1,
+      "weight": 3.5,
+      "descRu": "Штурмовая винтовка HK416 под патрон 5,56×45 мм.",
+      "descEn": "HK416 assault rifle chambered in 5.56×45 mm.",
+      "slot": "PRIMARY_WEAPON",
+      "repairClass": "rifle"
     }
   ]
 }

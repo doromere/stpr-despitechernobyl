@@ -66,8 +66,10 @@ public class ClientProxy extends CommonProxy {
                 new ru.despitechernobyl.mc.client.editor.TesrLootContainer());
         InventoryScreenHandler.init();
         ru.despitechernobyl.mc.client.quickuse.QuickUseKey.init();
+        ru.despitechernobyl.mc.client.weapon.WeaponHandler.init();
         ClientCommandHandler.instance.registerCommand(new CommandPda());
         ClientCommandHandler.instance.registerCommand(new CommandSky());
         ClientCommandHandler.instance.registerCommand(new CommandWeaponTest()); // временный тест оружия
+        ClientCommandHandler.instance.registerCommand(new ru.despitechernobyl.mc.client.weapon.CommandWeapon());
     }
 }

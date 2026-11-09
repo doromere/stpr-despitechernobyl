@@ -215,13 +215,16 @@ public final class StatusHud {
             }
         }
 
-        // слот калибра и патроны (пока заглушки, оружия нет)
+        // слот калибра и патроны (патроны из оружия в руках; калибр пока заглушка)
         Gui.drawRect(438, 176, 530, 214, 0xFF383838);
         Gui.drawRect(440, 178, 528, 212, 0xFF202020);
         String ammoType = UiText.sentenceCase(I18n.format("ui.despitechernobyl.hud.ammo_type"));
         bold.drawMiddle(ammoType, 484, 195, 18, 0xFF9A9A9A, 1.5F);
-        text(bold, "0", 556, 220, 66, 0xFFC64A3C, 0.0F);
-        String total = "/ 30";
+        ru.despitechernobyl.mc.client.weapon.WeaponHandler.Instance weapon = ru.despitechernobyl.mc.client.weapon.WeaponHandler.drawn();
+        int ammoNow = weapon == null ? 0 : weapon.animator.getAmmo();
+        int ammoMax = weapon == null ? 30 : weapon.animator.getCapacity();
+        text(bold, String.valueOf(ammoNow), 556, 220, 66, ammoNow == 0 ? 0xFFC64A3C : C_TEXT, 0.0F);
+        String total = "/ " + ammoMax;
         UiFont regular = UiFont.regular();
         text(regular, total, 646 - regular.width(total, 24, 1.0F), 220, 24, C_LABEL, 1.0F);
 

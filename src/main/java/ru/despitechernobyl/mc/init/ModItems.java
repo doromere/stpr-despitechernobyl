@@ -107,6 +107,7 @@ public final class ModItems {
     public static final Item NOTEBOOK_PRISE = new ItemBase("notebook_prise", Rarity.RARE);
     public static final Item VEREVKA = new ItemBase("verevka", Rarity.UNCOMMON);
     public static final Item MOTOK_MEDNOY = new ItemBase("motok_mednoy", Rarity.UNCOMMON);
+    public static final Item HK416 = new ItemBase("hk416", Rarity.RARE);
     // [new_item.py:fields]
 
     /** Артефакт: редкость из свойств в artifacts.json (запасная: обычный), в мире не склеивается в стопки (каждый лежит отдельно). */
@@ -178,6 +179,7 @@ public final class ModItems {
             NOTEBOOK_PRISE,
             VEREVKA,
             MOTOK_MEDNOY,
+            HK416,
             // [new_item.py:all]
     };
 

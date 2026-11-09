@@ -362,3 +362,6 @@ slot.despitechernobyl.full.ARTIFACT=Ячейка артефакта (дейст�
 slot.despitechernobyl.label.ARTIFACT=Артефакт
 gui.despitechernobyl.inventory.tip.artifact_works=Действует в ячейке контейнера артефактов
 gui.despitechernobyl.inventory.tip.artifact_cells=Ячеек для артефактов: %s
+key.despitechernobyl.weapon_primary=Основное оружие (достать / убрать)
+key.despitechernobyl.weapon_reload=Перезарядка
+key.despitechernobyl.weapon_inspect=Осмотр оружия

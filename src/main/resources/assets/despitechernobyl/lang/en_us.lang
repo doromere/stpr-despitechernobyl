@@ -363,3 +363,6 @@ slot.despitechernobyl.full.ARTIFACT=Artifact cell (works while the artifact is i
 slot.despitechernobyl.label.ARTIFACT=Artifact
 gui.despitechernobyl.inventory.tip.artifact_works=Works in an artifact container cell
 gui.despitechernobyl.inventory.tip.artifact_cells=Artifact cells: %s
+key.despitechernobyl.weapon_primary=Primary weapon (draw / holster)
+key.despitechernobyl.weapon_reload=Reload
+key.despitechernobyl.weapon_inspect=Inspect weapon

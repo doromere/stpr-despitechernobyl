@@ -1,0 +1,23 @@
+{
+  "_comment": "Оружие. Модель, кадры анимации и текстуры: weapons/<id>/weapon.json (делает tools/prepare_weapon.py). rpm: выстрелов в минуту. auto: true очередью, false по одному на нажатие. reloadSeconds: сколько секунд длится перезарядка (0: как в записи анимации, сейчас 3.5 с). itemId: предмет из items.json (с приставкой despitechernobyl:), которым оружие надевается в слот основного оружия. attachments: обвесы; slot: место (обвесы одного места вместе не ставятся); groups: какие части модели показать (имена групп из настроек art/weapons/<id>.weapon.json); toggleGroups: части, которые видны, только пока обвес включён (луч лазера); capacity: для магазина число патронов; default: стоит на новом оружии. slots: штатное в месте, пока обвеса нет (магазин на 30). Пока работают только эти числа; вес, скорость передвижения, падение урона, разброс и отдача добавим вместе со стрельбой (docs/38-weapon-animation-hk416.md).",
+  "weapons": {
+    "hk416": {
+      "itemId": "despitechernobyl:hk416",
+      "rpm": 450,
+      "auto": true,
+      "reloadSeconds": 0,
+      "alwaysGroups": ["base", "arms"],
+      "slots": {
+        "magazine": { "group": "mag30", "capacity": 30 }
+      },
+      "attachments": {
+        "suppressor": { "slot": "muzzle", "groups": ["suppressor"] },
+        "grenade_launcher": { "slot": "underbarrel", "groups": ["launcher"] },
+        "foregrip": { "slot": "underbarrel", "groups": ["foregrip"] },
+        "tactical_block": { "slot": "rail", "groups": ["laser"], "toggleGroups": ["laser_beam"], "default": true },
+        "mag_45": { "slot": "magazine", "groups": ["mag45"], "capacity": 45 },
+        "mag_60": { "slot": "magazine", "groups": ["mag60"], "capacity": 60 }
+      }
+    }
+  }
+}

@@ -123,7 +123,8 @@ public final class PdaRenderer {
         GlStateManager.glLightModel(LIGHT_MODEL_AMBIENT, AMBIENT);
     }
 
-    private static void bind(PdaPart part, String textureDir) {
+    /** Подключает текстуру части (другим сценам, например оружию, тоже нужна). */
+    public static void bind(PdaPart part, String textureDir) {
         // Имя с двоеточием это текстура из другого мода или самого Minecraft (например, "minecraft:textures/entity/steve"):
         // она рисуется как есть, без наших настроек сглаживания.
         boolean foreign = part.texture.contains(":");
@@ -142,7 +143,8 @@ public final class PdaRenderer {
         }
     }
 
-    private static int list(PdaPart part) {
+    /** Готовый список команд OpenGL для сетки части (строится один раз). */
+    public static int list(PdaPart part) {
         Integer id = LISTS.get(part);
         if (id != null) {
             return id;
