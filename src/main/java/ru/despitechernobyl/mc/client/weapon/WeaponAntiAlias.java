@@ -1,11 +1,13 @@
 package ru.despitechernobyl.mc.client.weapon;
 
 import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL30;
@@ -36,6 +38,7 @@ final class WeaponAntiAlias {
     private static int previousFbo;
     private static boolean broken;
     private static boolean active;
+    private static final FloatBuffer CLEAR = BufferUtils.createFloatBuffer(16);
 
     /** Начать рисовать оружие в буфер сглаживания. false: сглаживание не работает, рисовать как обычно (end() вызывать не нужно). */
     static boolean begin(Minecraft mc, int wantSamples) {
@@ -63,9 +66,16 @@ final class WeaponAntiAlias {
             }
             previousFbo = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
             GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, msFbo);
+            // Цвет очистки игра запоминает сама (GlStateManager) и больше не задаёт, пока туман не сменит цвет. Поэтому прежний цвет
+            // читаем у видеокарты и возвращаем сразу после очистки: иначе фон мира (полоса у горизонта, куда ничего не рисуется)
+            // остаётся чёрным и мигает мусором. Эту ошибку в первой версии сглаживания нашёл автор.
+            CLEAR.clear();
+            GL11.glGetFloat(GL11.GL_COLOR_CLEAR_VALUE, CLEAR);
+            float cr = CLEAR.get(0), cg = CLEAR.get(1), cb = CLEAR.get(2), ca = CLEAR.get(3);
             GL11.glClearColor(0.0F, 0.0F, 0.0F, 0.0F);
             GlStateManager.clearDepth(1.0D);
             GlStateManager.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+            GL11.glClearColor(cr, cg, cb, ca);
             GlStateManager.colorMask(true, true, true, false); // альфа считается после, по глубине
             active = true;
             return true;
@@ -105,6 +115,9 @@ final class WeaponAntiAlias {
             fail(t.toString());
         } finally {
             restoreFramebuffer();
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.depthFunc(GL11.GL_LEQUAL);
+            GlStateManager.depthMask(true);
         }
         if (broken) {
             return;
