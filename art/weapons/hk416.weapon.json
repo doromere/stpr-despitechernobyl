@@ -4,8 +4,8 @@
   "glb": "art/weapons/HK416_MODEL_animation.glb",
   "scale": 0.1,
   "fps": 60,
-  "textureSize": 1024,
-  "textureSizeByImage": { "wpn_l85a2": 512 },
+  "textureSize": 2048,
+  "textureSizeByImage": { "wpn_l85a2": 1024 },
   "skipMeshes": ["Character", "2nd Layer", "Steve_Hat", "HUD_Crosshair"],
   "weaponRoot": "Общая",
   "groups": {

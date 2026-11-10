@@ -14,6 +14,7 @@ import ru.despitechernobyl.core.pda.PdaPart;
 import ru.despitechernobyl.core.weapon.AttachmentSet;
 import ru.despitechernobyl.core.weapon.WeaponModelData;
 import ru.despitechernobyl.mc.client.pda.PdaRenderer;
+import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
  * Рисует оружие с руками от первого лица вместо ванильной руки, глазами камеры из Blender (как ПДА).
@@ -43,6 +44,7 @@ public final class WeaponRenderer {
         if (player == null || mc.world == null) {
             return;
         }
+        boolean smooth = WeaponAntiAlias.begin(mc, ModConfig.weapon.antialiasSamples);
         mc.entityRenderer.enableLightmap();
         int light = mc.world.getCombinedLight(new BlockPos(player.posX, player.posY + player.getEyeHeight(), player.posZ), 0);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, (float) (light & 65535), (float) (light >> 16));
@@ -124,6 +126,9 @@ public final class WeaponRenderer {
         GlStateManager.popMatrix();
         GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         mc.entityRenderer.disableLightmap();
+        if (smooth) {
+            WeaponAntiAlias.end(mc);
+        }
     }
 
     private static void multiply(float[] m) {

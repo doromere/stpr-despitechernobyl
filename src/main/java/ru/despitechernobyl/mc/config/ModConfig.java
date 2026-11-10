@@ -29,6 +29,21 @@ public class ModConfig {
     @Config.Comment("Внешний вид экранов мода (инвентарь и другие).")
     public static final Ui ui = new Ui();
 
+    @Config.Name("weapon")
+    @Config.Comment("Оружие в руках от первого лица: качество картинки.")
+    public static final Weapon weapon = new Weapon();
+
+    public static class Weapon {
+
+        @Config.Comment("Сглаживание краёв оружия (MSAA): число выборок, 0 выключено, 4 по умолчанию, до 8. Уменьшите или выключите, если упала скорость кадров или видеокарта не поддерживает (тогда игра сама отключит сглаживание и напишет в журнал).")
+        @Config.RangeInt(min = 0, max = 8)
+        public int antialiasSamples = 4;
+
+        @Config.Comment("Анизотропная фильтрация текстур оружия и ПДА (чётче под острым углом): 1 выключена, до 16. Выше чётче, нагрузка небольшая.")
+        @Config.RangeInt(min = 1, max = 16)
+        public int anisotropy = 8;
+    }
+
     public static class Sky {
 
         @Config.Comment("Включить своё небо (скайбокс). По умолчанию выключено: автор пока разбирается со скайбоксами. Включить: true здесь или команда /dcsky on.")

@@ -15,7 +15,9 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.EXTTextureFilterAnisotropic;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GLContext;
 import org.lwjgl.util.glu.Project;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.pda.PdaPart;
@@ -140,6 +142,22 @@ public final class PdaRenderer {
             } catch (Throwable ignored) {
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
             }
+            applyAnisotropy();
+        }
+    }
+
+    /** Анизотропная фильтрация (чётче под острым углом): уровень из настроек, но не выше возможностей видеокарты. */
+    private static void applyAnisotropy() {
+        try {
+            if (GLContext.getCapabilities().GL_EXT_texture_filter_anisotropic) {
+                float max = GL11.glGetFloat(EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+                float want = Math.min(max, ModConfig.weapon.anisotropy);
+                if (want > 1.0F) {
+                    GL11.glTexParameterf(GL11.GL_TEXTURE_2D, EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT, want);
+                }
+            }
+        } catch (Throwable ignored) {
+            // видеокарта не поддерживает: остаётся обычная фильтрация
         }
     }
 
