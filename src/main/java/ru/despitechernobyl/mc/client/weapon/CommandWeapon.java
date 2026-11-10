@@ -16,9 +16,9 @@ import ru.despitechernobyl.core.weapon.Attachment;
 /**
  * Клиентская команда оружия (только у вас), пока нет предметов-обвесов и окна установки:
  *
- *   /dcwpn draw [имя]      достать оружие (по умолчанию hk416), даже если его нет в слоте
+ *   /dcwpn draw [имя]      достать оружие (по умолчанию первое из weapons.json), даже если его нет в слоте
  *   /dcwpn holster         убрать
- *   /dcwpn attach <обвес>  поставить обвес (suppressor, grenade_launcher, foregrip, tactical_block, mag_45, mag_60)
+ *   /dcwpn attach <обвес>  поставить обвес (имена из weapons.json)
  *   /dcwpn detach <обвес>  снять обвес
  *   /dcwpn clear           снять все обвесы
  *   /dcwpn laser on|off    включить или выключить лазер (у поставленного тактического блока)
@@ -54,7 +54,12 @@ public class CommandWeapon extends CommandBase {
         WeaponHandler.Instance cur = WeaponHandler.drawn();
         switch (args[0]) {
             case "draw": {
-                String id = args.length > 1 ? args[1] : "hk416";
+                java.util.Collection<String> known = ru.despitechernobyl.mc.weapon.WeaponCatalog.all().keySet();
+                String id = args.length > 1 ? args[1] : (known.isEmpty() ? "" : known.iterator().next());
+                if (id.isEmpty()) {
+                    say(sender, "В игре пока нет оружия (weapons.json пуст)");
+                    return;
+                }
                 if (!WeaponHandler.draw(id, true)) {
                     say(sender, "Нет оружия или модели: " + id + " (см. latest.log)");
                 } else {
@@ -148,8 +153,14 @@ public class CommandWeapon extends CommandBase {
                     "reload", "inspect", "ammo", "fire", "frame", "info"));
         }
         if (args.length == 2 && ("attach".equals(args[0]) || "detach".equals(args[0]))) {
-            return getListOfStringsMatchingLastWord(args, Arrays.asList("suppressor", "grenade_launcher", "foregrip",
-                    "tactical_block", "mag_45", "mag_60"));
+            WeaponHandler.Instance cur = WeaponHandler.drawn();
+            List<String> ids = new java.util.ArrayList<>();
+            if (cur != null) {
+                for (Attachment a : cur.spec.layout.attachments()) {
+                    ids.add(a.id);
+                }
+            }
+            return getListOfStringsMatchingLastWord(args, ids);
         }
         return Collections.emptyList();
     }

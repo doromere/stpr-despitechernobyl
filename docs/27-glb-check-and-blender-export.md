@@ -39,4 +39,4 @@ python tools/check_glb.py путь/к/модели.glb
 4. Проверьте файл `tools/check_glb.py`.
 
 ## Куда дальше
-Декор: `python tools/glb_to_block_model.py art/props/модель.glb имя --prop` (см. `docs/20-model-editor-and-import.md`). Контейнеры с лутом: тот же гайд. ПДА и оружие: `docs/15-pda-animation-notes.md`, `docs/19-weapon-test.md`.
+Декор: `python tools/glb_to_block_model.py art/props/модель.glb имя --prop` (см. `docs/20-model-editor-and-import.md`). Контейнеры с лутом: тот же гайд. ПДА и оружие: `docs/15-pda-animation-notes.md`, `docs/38-weapon-animation-hk416.md` (разбор оружейного .glb).

@@ -1,7 +1,7 @@
 {
-  "_comment": "Настройки подготовки оружия: python tools/prepare_weapon.py art/weapons/hk416.weapon.json. Кадры (clips) это номера кадров из Blender (60 кадров в секунду). groups: имя куска (меша) в .glb -> группа показа; кусок, которого тут нет, это основа (base, видна всегда). Обвесы и их места: assets/despitechernobyl/weapons.json. Подробно: docs/38-weapon-animation-hk416.md",
-  "id": "hk416",
-  "glb": "art/weapons/HK416_MODEL_animation.glb",
+  "_comment": "ОБРАЗЕЦ настроек подготовки оружия (от удалённой модели HK416, 2026-11-10; имена мешей в groups и channels относятся к тому файлу, подставьте свои): python tools/prepare_weapon.py art/weapons/<имя>.weapon.json. Кадры (clips) это номера кадров из Blender (60 кадров в секунду). groups: имя куска (меша) в .glb -> группа показа; кусок, которого тут нет, это основа (base, видна всегда). Обвесы и их места: assets/despitechernobyl/weapons.json. Подробно: docs/38-weapon-animation-hk416.md",
+  "id": "example",
+  "glb": "art/weapons/example.glb",
   "scale": 0.1,
   "fps": 60,
   "textureSize": 2048,

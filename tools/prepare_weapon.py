@@ -3,7 +3,7 @@
 Подготовка оружия от первого лица из .glb: куски по группам (основа и обвесы), покадровые дорожки, руки, камера, дыхание, текстуры.
 
 Запуск из корня проекта (нужен Pillow: pip install pillow):
-    python tools/prepare_weapon.py art/weapons/hk416.weapon.json
+    python tools/prepare_weapon.py art/weapons/<имя>.weapon.json   (образец настроек: art/weapons/example.weapon.json)
 
 Что делает (подробно: docs/38-weapon-animation-hk416.md):
   1. Читает настройки (какой .glb, какие куски пропустить, какой кусок к какой группе относится, какие кадры какое действие).
@@ -130,7 +130,7 @@ def collapse(track):
 
 def main():
     ap = argparse.ArgumentParser(description="Подготовка оружия от первого лица из .glb")
-    ap.add_argument("config", help="файл настроек, например art/weapons/hk416.weapon.json")
+    ap.add_argument("config", help="файл настроек, например art/weapons/<имя>.weapon.json, образец art/weapons/example.weapon.json")
     ap.add_argument("--tex-size", type=int, default=0, help="наибольший размер текстуры (по умолчанию из настроек)")
     args = ap.parse_args()
     try:

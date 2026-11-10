@@ -34,7 +34,7 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 | [docs/35-git-guide.md](docs/35-git-guide.md) | **Как сохранить свои изменения в репозиторий** (git для начинающих, пять команд) |
 | [docs/36-blocky-hands.md](docs/36-blocky-hands.md) | Блочные руки: заменить реалистичные руки в .glb на кубики (скрипт) |
 | [docs/39-blender-in-the-cloud-and-weapon-quality.md](docs/39-blender-in-the-cloud-and-weapon-quality.md) | Blender в облаке (bpy, `tools/blender_preview.py`) и что можно улучшить в качестве оружия |
-| [docs/38-weapon-animation-hk416.md](docs/38-weapon-animation-hk416.md) | Анимация первого оружия (HK416): что в файле, границы действий, что нужно для игры, черновик таблицы настроек |
+| [docs/38-weapon-animation-hk416.md](docs/38-weapon-animation-hk416.md) | Как подключали оружие с анимациями (HK416, модель удалена 2026-11-10): что в файле, границы действий, обвесы, как устроено, таблица настроек |
 | [docs/17-adding-items.md](docs/17-adding-items.md) | Как создать свой предмет |
 | [docs/25-item-appearance-guide.md](docs/25-item-appearance-guide.md) | Как сменить текстуру, иконку и описание предмета |
 | [docs/23-recipes-guide.md](docs/23-recipes-guide.md) | Как добавлять крафты (рецепты) |

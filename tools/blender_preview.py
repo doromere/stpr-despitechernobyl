@@ -9,7 +9,7 @@
 
 Запуск (в облаке без экрана через xvfb-run, программная графика, один кадр около минуты):
     LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" bpyenv/bin/python -I tools/blender_preview.py \
-        art/weapons/HK416_MODEL_animation.glb out.png --frame 100 --hide Character,"2nd Layer",Steve_Hat
+        путь/к/модели.glb out.png --frame 100 --hide Character,"2nd Layer",Steve_Hat
 
 Параметры: путь к .blend или .glb, куда сохранить .png, --frame (кадр, по умолчанию 1), --camera (имя камеры, по умолчанию первая),
 --hide (имена объектов через запятую, не рисовать; можно начало имени с *), --size 1280x720, --samples 16,

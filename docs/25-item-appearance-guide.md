@@ -57,7 +57,7 @@ python tools/item_texture.py suit_stalker C:\art\suit_stalker.png
 3. Посмотрите вид в инвентаре (иконка) и в руке/на земле (текстура): `Q`, потом выбросьте или возьмите из творческой вкладки.
 
 ### 3D-вид в руке (позже)
-Сейчас в руке и на земле предмет это плоская картинка из текстуры. Свои 3D-модели в руке и на земле (оружие, ПДА) делаются другим способом (анимации из Blender, см. [15-pda-animation-notes.md](15-pda-animation-notes.md) и [19-weapon-test.md](19-weapon-test.md)).
+Сейчас в руке и на земле предмет это плоская картинка из текстуры. Свои 3D-модели в руке и на земле (оружие, ПДА) делаются другим способом (анимации из Blender, см. [15-pda-animation-notes.md](15-pda-animation-notes.md) и [38-weapon-animation-hk416.md](38-weapon-animation-hk416.md)).
 
 ---
 
