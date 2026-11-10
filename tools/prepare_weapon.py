@@ -283,6 +283,21 @@ def main():
             "uvs": [round(c, 4) for q in uv for c in q], "indices": idx,
             "track": track_json([world(ni, f) for f in range(frames)], S)})
 
+    # Предупреждение о кусках, которые в игру не попали (чаще всего часть не «привязана скином» к скелету оружия, а просто прикреплена к кости)
+    used = set(o["name"].rsplit("_", 1)[0] for o in objects)
+    lost = []
+    for ni, n in enumerate(nodes):
+        if "mesh" not in n:
+            continue
+        name = n.get("name")
+        if name in skip or name in arms.get("meshes", []):
+            continue
+        if n.get("skin") != skin_w:
+            lost.append(name)
+    if lost:
+        print("ПРЕДУПРЕЖДЕНИЕ: эти куски в игру НЕ попали (не привязаны скином к скелету оружия %s; если это части оружия, привяжите их "
+              "модификатором Armature к костям или скажите мне, я доработаю скрипт): %s" % (cfg["weaponRoot"], ", ".join(map(str, lost))))
+
     root_track = track_json([world(root, f) for f in range(frames)], S)
 
     # --- камера (без отдачи камеры: вид в игре даёт игрок) ---

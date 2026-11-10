@@ -33,6 +33,7 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 | [docs/03-setup-guide.md](docs/03-setup-guide.md) | **Начни отсюда**: установка и первый запуск (пошагово) |
 | [docs/35-git-guide.md](docs/35-git-guide.md) | **Как сохранить свои изменения в репозиторий** (git для начинающих, пять команд) |
 | [docs/36-blocky-hands.md](docs/36-blocky-hands.md) | Блочные руки: заменить реалистичные руки в .glb на кубики (скрипт) |
+| [docs/40-weapon-workflow-guide.md](docs/40-weapon-workflow-guide.md) | **Как добавить новое оружие: порядок действий** (Blender, экспорт, отправка, что написать, проверка) |
 | [docs/39-blender-in-the-cloud-and-weapon-quality.md](docs/39-blender-in-the-cloud-and-weapon-quality.md) | Blender в облаке (bpy, `tools/blender_preview.py`) и что можно улучшить в качестве оружия |
 | [docs/38-weapon-animation-hk416.md](docs/38-weapon-animation-hk416.md) | Как подключали оружие с анимациями (HK416, модель удалена 2026-11-10): что в файле, границы действий, обвесы, как устроено, таблица настроек |
 | [docs/17-adding-items.md](docs/17-adding-items.md) | Как создать свой предмет |
