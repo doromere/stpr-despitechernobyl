@@ -17,11 +17,27 @@ public final class ItemAnimData {
         public final PdaPart mesh;
         public final boolean pixel;
         public final boolean blend;
+        /** Появление по граням (модификатор Build) или null: часть видна целиком. */
+        public final RevealTrack reveal;
 
         public RigidPart(PdaPart mesh, boolean pixel, boolean blend) {
+            this(mesh, pixel, blend, null);
+        }
+
+        public RigidPart(PdaPart mesh, boolean pixel, boolean blend, RevealTrack reveal) {
+            if (reveal != null && reveal.maxVisible() > mesh.indices.length / 3) {
+                throw new IllegalArgumentException("reveal track shows more triangles than part " + mesh.name + " has");
+            }
             this.mesh = mesh;
             this.pixel = pixel;
             this.blend = blend;
+            this.reveal = reveal;
+        }
+
+        /** Сколько первых треугольников рисовать на кадре (все, если части не нужно появляться по граням). */
+        public int visibleTriangles(double frame) {
+            int all = mesh.indices.length / 3;
+            return reveal == null ? all : Math.min(all, reveal.visibleTriangles(frame));
         }
     }
 

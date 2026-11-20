@@ -13,7 +13,9 @@
      кости и веса, игра сама сгибает её каждый кадр. Так анимация не рвётся на сгибах.
   3. Камера: положение и поле зрения берутся из файла. Анимация камеры отдельно: руки и предмет в файле дочерние к камере,
      поэтому её поворот в игре не двигает руки, а качает вид игрока на мир (как в Blender, где крутится мир за руками).
-  4. Пишет assets/despitechernobyl/item_anims/<имя>/anim.json и textures/item_anims/<имя>/*.png.
+  4. Модификатор Build (сетка появляется по граням, бинт наматывается): если .glb сделан tools/blend_to_glb.py, у объекта
+     есть кадр появления каждого треугольника; треугольники сортируются по нему, на кадр пишется число видимых.
+  5. Пишет assets/despitechernobyl/item_anims/<имя>/anim.json и textures/item_anims/<имя>/*.png.
 Единицы сцены метры (1 метр это 1 блок).
 """
 import argparse
@@ -184,13 +186,30 @@ def main():
             idx = [v[0] for v in g.read(prim["indices"])]
             blend = translucent(prim.get("material"), uv, idx)
             base_name = n["name"] if pi == 0 else "%s_%d" % (n["name"], pi)
+            reveal = (n.get("extras") or {}).get("dcReveal")
             if "skin" not in n:
-                objects.append(mesh_part(base_name, prim, {
+                extra = {}
+                if reveal and pi < len(reveal) and len(reveal[pi]) == len(idx) // 3:
+                    # модификатор Build (см. tools/blend_to_glb.py): треугольники по порядку появления,
+                    # на каждый кадр число уже видимых; -1 значит «не появляется»
+                    appear = reveal[pi]
+                    order = sorted(range(len(appear)), key=lambda t: (appear[t] < 0, appear[t]))
+                    idx = [idx[t * 3 + j] for t in order for j in range(3)]
+                    shown = [appear[t] for t in order if appear[t] >= 0]
+                    extra["reveal"] = [sum(1 for a in shown if a <= f) for f in range(frames)]
+                    print("  %s появляется по граням (Build): кадры %d..%d, %d треугольников" % (
+                        base_name, min(shown) if shown else -1, max(shown) if shown else -1, len(shown)))
+                elif reveal:
+                    print("ВНИМАНИЕ: %s: данные Build не совпадают с сеткой, часть видна целиком" % base_name)
+                extra.update({
                     "kind": "rigid", "blend": blend,
                     "positions": [round(c, 5) for q in pos for c in q], "normals": [round(c, 3) for q in nor for c in q],
                     "uvs": [round(c, 5) for q in uv for c in q], "indices": idx,
-                    "track": pw.track_json([world(ni, f) for f in range(frames)], S)}))
+                    "track": pw.track_json([world(ni, f) for f in range(frames)], S)})
+                objects.append(mesh_part(base_name, prim, extra))
                 continue
+            if reveal:
+                print("ВНИМАНИЕ: %s: модификатор Build у сетки со скелетом пока не поддержан, часть видна целиком" % base_name)
             skin = js["skins"][n["skin"]]
             jn = g.read(attrs["JOINTS_0"])
             wt = g.read(attrs["WEIGHTS_0"])
@@ -311,9 +330,10 @@ def main():
     print("записано %s (%.2f МБ), частей: %d, текстур: %d (%.2f МБ)" % (path, os.path.getsize(path) / 1e6, len(objects),
                                                                     len(saved), sum(saved.values()) / 1e6))
     for o in objects:
-        print("  %-8s %-46s треугольников %5d%s%s%s" % (o["kind"], o["name"][:46], len(o["indices"]) // 3,
+        print("  %-8s %-46s треугольников %5d%s%s%s%s" % (o["kind"], o["name"][:46], len(o["indices"]) // 3,
                                                        "  прозрачная" if o["blend"] else "",
                                                        "  пиксельная текстура" if o["pixel"] else "",
+                                                       "  появляется по граням" if "reveal" in o else "",
                                                        "  кости: " + ", ".join(o["jointNames"]) if o["kind"] == "skinned" else ""))
     if skipped_names:
         print("убрано из сцены (по настройкам skip): %s" % ", ".join(skipped_names))

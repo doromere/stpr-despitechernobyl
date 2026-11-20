@@ -112,6 +112,10 @@ public final class ItemAnimRenderer {
 
     private static void drawRigid(ItemAnimData.RigidPart part, double frame, String dir) {
         PdaPart mesh = part.mesh;
+        int shown = part.visibleTriangles(frame);
+        if (shown <= 0) {
+            return; // часть ещё не появилась (бинт до начала намотки)
+        }
         boolean flat = mesh.color != null;
         if (flat) {
             GlStateManager.disableTexture2D();
@@ -124,7 +128,19 @@ public final class ItemAnimRenderer {
         GlStateManager.pushMatrix();
         mesh.track.sampleMatrix(frame, POSE);
         multiply(POSE);
-        GlStateManager.callList(PdaRenderer.list(mesh));
+        if (shown * 3 >= mesh.indices.length) {
+            GlStateManager.callList(PdaRenderer.list(mesh));
+        } else {
+            // появляется по граням: треугольники уже стоят в порядке появления, рисуем первые shown штук
+            GL11.glBegin(GL11.GL_TRIANGLES);
+            for (int k = 0; k < shown * 3; k++) {
+                int index = mesh.indices[k];
+                GL11.glNormal3f(mesh.normals[index * 3], mesh.normals[index * 3 + 1], mesh.normals[index * 3 + 2]);
+                GL11.glTexCoord2f(mesh.uvs[index * 2], mesh.uvs[index * 2 + 1]);
+                GL11.glVertex3f(mesh.positions[index * 3], mesh.positions[index * 3 + 1], mesh.positions[index * 3 + 2]);
+            }
+            GL11.glEnd();
+        }
         GlStateManager.popMatrix();
         if (flat) {
             GlStateManager.enableTexture2D();

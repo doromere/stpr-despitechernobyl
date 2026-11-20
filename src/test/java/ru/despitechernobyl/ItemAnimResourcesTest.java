@@ -50,6 +50,31 @@ public class ItemAnimResourcesTest {
     }
 
     @Test
+    public void bandageWrapsAroundTheArmStepByStep() {
+        ItemAnimData m = ItemAnimLoader.load("bandage");
+        assertNotNull(m);
+        assertEquals(1, m.clip.first);
+        assertEquals(150, m.clip.last);
+        assertNotNull("движение камеры из ролика (камера взята из .blend автора)", m.cameraMotion);
+        ItemAnimData.RigidPart wrap = null;
+        for (ItemAnimData.RigidPart p : m.rigid) {
+            if (p.mesh.name.equals("bandage_wrap")) {
+                wrap = p;
+            }
+        }
+        assertNotNull("намотка бинта на предплечье", wrap);
+        assertNotNull("намотка появляется по граням (модификатор Build)", wrap.reveal);
+        int all = wrap.mesh.indices.length / 3;
+        assertEquals(0, wrap.visibleTriangles(63));                     // в Blender первые грани на кадре 64
+        assertTrue(wrap.visibleTriangles(90) > 0 && wrap.visibleTriangles(90) < all);
+        assertEquals(all, wrap.visibleTriangles(127));                  // к 127-му бинт намотан полностью
+        assertEquals(all, wrap.visibleTriangles(150));
+        // ролик автора 2,5 секунды (кадры 1..150 при 60 к/с), применение столько же
+        ItemSpec spec = ModItemCatalog.get().get("despitechernobyl:bandage");
+        assertEquals(2.5, spec.getUseSeconds(), 1e-9);
+    }
+
+    @Test
     public void everyAnimationIsConsistent() {
         for (String id : ids()) {
             ItemAnimData m = ItemAnimLoader.load(id);

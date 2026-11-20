@@ -15,6 +15,7 @@ import org.apache.logging.log4j.Logger;
 import ru.despitechernobyl.Reference;
 import ru.despitechernobyl.core.itemanim.ItemAnimClip;
 import ru.despitechernobyl.core.itemanim.ItemAnimData;
+import ru.despitechernobyl.core.itemanim.RevealTrack;
 import ru.despitechernobyl.core.itemanim.SkinnedPart;
 import ru.despitechernobyl.core.pda.PdaPart;
 import ru.despitechernobyl.core.pda.RigidTrack;
@@ -82,7 +83,8 @@ public final class ItemAnimLoader {
                             floats(o.getAsJsonArray("weights")), jt));
                 } else {
                     PdaPart mesh = new PdaPart(name, texture, pos, nor, uv, idx, track(o.getAsJsonObject("track")), color);
-                    rigid.add(new ItemAnimData.RigidPart(mesh, pixel, blend));
+                    RevealTrack reveal = o.has("reveal") ? new RevealTrack(ints(o.getAsJsonArray("reveal"))) : null;
+                    rigid.add(new ItemAnimData.RigidPart(mesh, pixel, blend, reveal));
                 }
             }
             LOG.info("Item animation {}: {} rigid and {} bending parts, clip {}..{} at {} fps, camera motion: {}", id, rigid.size(),
