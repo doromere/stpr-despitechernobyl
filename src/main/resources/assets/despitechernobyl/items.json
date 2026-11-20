@@ -40,7 +40,7 @@
       "maxStack": 4,
       "weight": 0.2,
       "radiationCure": 30,
-      "useSeconds": 2.0,
+      "useSeconds": 2.5,
       "descRu": "Шприц с радиопротектором. Выводит часть набранной дозы радиации.",
       "descEn": "Radioprotector syringe. Removes part of the accumulated radiation dose."
     },

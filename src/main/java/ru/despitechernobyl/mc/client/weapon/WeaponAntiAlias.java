@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GLContext;
 import ru.despitechernobyl.Reference;
 
 /**
- * Сглаживание краёв оружия (MSAA) только для оружия, остальную картинку игра не трогает.
+ * Сглаживание краёв оружия и рук (MSAA) только для того, что рисуется вместо руки (оружие, ролики предметов); остальную картинку игра не трогает.
  *
  * Оружие рисуется не прямо в кадр, а в отдельный многовыборочный буфер, потом сжимается (blit) в обычную текстуру и накладывается
  * на кадр. Фон буфера прозрачный, поэтому края оружия получают долю покрытия. Прозрачность текстур (у X-Ray-текстур в альфе лежит
@@ -23,7 +23,7 @@ import ru.despitechernobyl.Reference;
  * (там, где оружие нарисовано, глубина меньше максимальной).
  * Если видеокарта не умеет или что-то пошло не так, сглаживание выключается само (в журнал пишется причина), оружие рисуется как раньше.
  */
-final class WeaponAntiAlias {
+public final class WeaponAntiAlias {
 
     private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
 
@@ -41,7 +41,7 @@ final class WeaponAntiAlias {
     private static final FloatBuffer CLEAR = BufferUtils.createFloatBuffer(16);
 
     /** Начать рисовать оружие в буфер сглаживания. false: сглаживание не работает, рисовать как обычно (end() вызывать не нужно). */
-    static boolean begin(Minecraft mc, int wantSamples) {
+    public static boolean begin(Minecraft mc, int wantSamples) {
         if (broken || wantSamples < 2) {
             return false;
         }
@@ -87,7 +87,7 @@ final class WeaponAntiAlias {
     }
 
     /** Закончить: сжать буфер и наложить оружие на кадр. */
-    static void end(Minecraft mc) {
+    public static void end(Minecraft mc) {
         if (!active) {
             return;
         }

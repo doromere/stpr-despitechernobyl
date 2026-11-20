@@ -1,0 +1,12 @@
+{
+  "_comment": "Анимация применения антирада (рисует автор). python tools/prepare_item_anim.py art/items/anti_rad.anim.json. skip: объекты сцены, которые в игру не нужны (кубы, пол, лишний шприц, старые руки); можно с * на конце. clip: первый и последний кадр ролика из Blender (60 кадров в секунду). Сколько секунд длится применение в игре: поле useSeconds предмета в items.json (ролик растягивается или сжимается под него). Подробно: docs/41-item-animations.md",
+  "id": "anti_rad",
+  "glb": "art/items/anti_rad_use.glb",
+  "scale": 1.0,
+  "fps": 60,
+  "textureSize": 1024,
+  "cameraNode": "Camera",
+  "cameraAnimations": ["Antirad_Use_Camera"],
+  "skip": ["Env_*", "medkit_hud.ogf*", "Rig_ORIGINAL", "Minecraft Steve Arms_ORIGINAL"],
+  "clip": [1, 200]
+}

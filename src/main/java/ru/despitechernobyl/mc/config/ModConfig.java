@@ -29,6 +29,20 @@ public class ModConfig {
     @Config.Comment("Внешний вид экранов мода (инвентарь и другие).")
     public static final Ui ui = new Ui();
 
+    @Config.Name("itemAnim")
+    @Config.Comment("Ролики применения предметов от первого лица (антирад и другие).")
+    public static final ItemAnim itemAnim = new ItemAnim();
+
+    public static class ItemAnim {
+
+        @Config.Comment("Показывать ролик в руках при применении предмета (если у предмета он есть).")
+        public boolean enabled = true;
+
+        @Config.Comment("Сила движения камеры из ролика: 1 как в ролике автора, 0 камера не двигается (если укачивает), до 2.")
+        @Config.RangeDouble(min = 0.0, max = 2.0)
+        public double cameraMotion = 1.0;
+    }
+
     @Config.Name("weapon")
     @Config.Comment("Оружие в руках от первого лица: качество картинки.")
     public static final Weapon weapon = new Weapon();

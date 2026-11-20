@@ -69,5 +69,6 @@ public class ClientProxy extends CommonProxy {
         ClientCommandHandler.instance.registerCommand(new CommandPda());
         ClientCommandHandler.instance.registerCommand(new CommandSky());
         ClientCommandHandler.instance.registerCommand(new ru.despitechernobyl.mc.client.weapon.CommandWeapon());
+        ClientCommandHandler.instance.registerCommand(new ru.despitechernobyl.mc.client.itemanim.CommandItemAnim());
     }
 }

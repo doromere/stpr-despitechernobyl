@@ -125,6 +125,21 @@ public final class PdaRenderer {
         GlStateManager.glLightModel(LIGHT_MODEL_AMBIENT, AMBIENT);
     }
 
+    /**
+     * Подключает маленькую пиксельную текстуру (кожа Стива 64×64) без сглаживания: иначе пиксели размываются в кашу.
+     * Режим ставится при каждом подключении: после перезагрузки ресурсов (F3+T) текстура создаётся заново со сглаживанием.
+     */
+    public static void bindPixel(PdaPart part, String textureDir) {
+        if (part.texture.contains(":")) {
+            bind(part, textureDir);
+            return;
+        }
+        ResourceLocation location = new ResourceLocation(Reference.MOD_ID, textureDir + part.texture + ".png");
+        Minecraft.getMinecraft().getTextureManager().bindTexture(location);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+    }
+
     /** Подключает текстуру части (другим сценам, например оружию, тоже нужна). */
     public static void bind(PdaPart part, String textureDir) {
         // Имя с двоеточием это текстура из другого мода или самого Minecraft (например, "minecraft:textures/entity/steve"):
