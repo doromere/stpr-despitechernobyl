@@ -158,9 +158,11 @@ def main():
         return track_cache[key]
 
     def mesh_part(name, prim, extra):
-        attrs = prim["attributes"]
         mi = prim.get("material")
         part = {"name": name, "material": js["materials"][mi]["name"] if mi is not None else "-", "image": image_of(mi)}
+        if mi is not None:
+            # цвет материала без текстуры (например, стальная игла): берём базовый цвет из Blender
+            part["plain"] = js["materials"][mi].get("pbrMetallicRoughness", {}).get("baseColorFactor", PLAIN + [1.0])[:3]
         part.update(extra)
         return part
 
@@ -276,8 +278,9 @@ def main():
     saved = {}
     for o in objects:
         img = o.pop("image", None)
+        plain = o.pop("plain", None)
         if img is None:
-            o["color"] = PLAIN
+            o["color"] = [round(c, 4) for c in (plain or PLAIN)]
             o["texture"] = ""
             o["pixel"] = False
             continue

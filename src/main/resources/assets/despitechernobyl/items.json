@@ -51,7 +51,7 @@
       "maxStack": 4,
       "weight": 0.5,
       "heal": 10,
-      "useSeconds": 4.0,
+      "useSeconds": 2.0,
       "descRu": "Армейская аптечка. Быстро восстанавливает много здоровья.",
       "descEn": "Army medkit. Quickly restores a lot of health."
     },

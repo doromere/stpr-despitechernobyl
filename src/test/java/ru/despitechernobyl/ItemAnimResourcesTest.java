@@ -36,6 +36,20 @@ public class ItemAnimResourcesTest {
     }
 
     @Test
+    public void medkitHasItsAnimation() {
+        assertTrue(ItemAnimLoader.exists("medkit"));
+        ItemAnimData m = ItemAnimLoader.load("medkit");
+        assertNotNull(m);
+        assertEquals(1, m.clip.first);
+        assertEquals(120, m.clip.last);
+        assertNotNull("движение камеры из ролика (камера взята из .blend автора)", m.cameraMotion);
+        assertEquals(1, m.skinned.size());
+        // ролик автора 2 секунды (кадры 1..120 при 60 к/с), применение столько же
+        ItemSpec spec = ModItemCatalog.get().get("despitechernobyl:medkit");
+        assertEquals(2.0, spec.getUseSeconds(), 1e-9);
+    }
+
+    @Test
     public void everyAnimationIsConsistent() {
         for (String id : ids()) {
             ItemAnimData m = ItemAnimLoader.load(id);

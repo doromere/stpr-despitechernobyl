@@ -1,5 +1,6 @@
 package ru.despitechernobyl.mc.client.itemanim;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -11,14 +12,16 @@ import net.minecraft.command.WrongUsageException;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
+import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.itemanim.ItemAnimData;
+import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 
 /**
  * Просмотр ролика применения без траты предмета (только у вас):
  *   /dcanim play <имя> [секунды]  проиграть (без числа: с родной скоростью записи; в игре ролик идёт за useSeconds из items.json)
  *   /dcanim frame <имя> N         застыть на кадре N записи
  *   /dcanim off                   выключить просмотр
- * Имя это короткое имя предмета: anti_rad.
+ * Имя это короткое имя предмета: anti_rad, medkit (Tab подсказывает все предметы с роликом).
  */
 public class CommandItemAnim extends CommandBase {
 
@@ -80,7 +83,15 @@ public class CommandItemAnim extends CommandBase {
             return getListOfStringsMatchingLastWord(args, Arrays.asList("play", "frame", "off"));
         }
         if (args.length == 2) {
-            return getListOfStringsMatchingLastWord(args, Collections.singletonList("anti_rad"));
+            List<String> ids = new ArrayList<>();
+            for (ItemSpec spec : ModItemCatalog.get().all()) {
+                String id = spec.getId().substring(spec.getId().indexOf(':') + 1);
+                if (spec.isUsable() && ItemAnimLoader.exists(id)) {
+                    ids.add(id);
+                }
+            }
+            Collections.sort(ids);
+            return getListOfStringsMatchingLastWord(args, ids);
         }
         return Collections.emptyList();
     }
