@@ -75,6 +75,24 @@ public class ItemAnimResourcesTest {
     }
 
     @Test
+    public void antidoteHasItsAnimation() {
+        ItemAnimData m = ItemAnimLoader.load("antidote");
+        assertNotNull(m);
+        assertEquals(1, m.clip.first);
+        assertEquals(150, m.clip.last);
+        assertNotNull("движение камеры из ролика (камера взята из .blend автора)", m.cameraMotion);
+        assertEquals(1, m.skinned.size());
+        boolean blister = false;
+        for (ItemAnimData.RigidPart p : m.rigid) {
+            blister |= p.mesh.name.equals("PackageFront_low") && p.blend; // прозрачный пластик блистера рисуется последним
+        }
+        assertTrue("прозрачная крышка блистера", blister);
+        // ролик автора 2,5 секунды (кадры 1..150 при 60 к/с), применение столько же
+        ItemSpec spec = ModItemCatalog.get().get("despitechernobyl:antidote");
+        assertEquals(2.5, spec.getUseSeconds(), 1e-9);
+    }
+
+    @Test
     public void everyAnimationIsConsistent() {
         for (String id : ids()) {
             ItemAnimData m = ItemAnimLoader.load(id);

@@ -16,6 +16,8 @@
 выгружается целиком. Поэтому скрипт проходит все кадры сцены, смотрит, какие грани уже видны, и записывает в .glb
 у этого объекта extras.dcReveal: для каждого треугольника кадр Blender, с которого он виден (-1: не появляется).
 tools/prepare_item_anim.py превращает это в «сколько треугольников видно на кадре», игра рисует только их.
+--base-color-only: оставить в .glb только цветную текстуру (Base Color и прозрачность). Карты нормалей, металличности,
+шероховатости и затенения игре не нужны, а весят много (у антидота 12 из 15 МБ). В самом .blend ничего не меняется.
 Подробно: docs/41-item-animations.md.
 """
 import argparse
@@ -168,6 +170,7 @@ def main():
     ap.add_argument("source")
     ap.add_argument("out")
     ap.add_argument("--textures-from", default="")
+    ap.add_argument("--base-color-only", action="store_true")
     args = ap.parse_args(argv)
     bpy.ops.wm.open_mainfile(filepath=os.path.abspath(args.source))
     if args.textures_from:
@@ -184,6 +187,21 @@ def main():
             im.filepath = found[key]
             im.reload()
             print("текстура %-32s <- %s из .glb автора, %dx%d" % (im.name, key, im.size[0], im.size[1]))
+    if args.base_color_only:
+        cut = 0
+        for mat in bpy.data.materials:
+            nt = mat.node_tree
+            if nt is None:
+                continue
+            for link in list(nt.links):
+                to = link.to_node
+                if to.bl_idname == "ShaderNodeBsdfPrincipled" and link.to_socket.name not in ("Base Color", "Alpha"):
+                    nt.links.remove(link)
+                    cut += 1
+                elif to.bl_idname == "ShaderNodeGroup" and to.node_tree and "gltf" in to.node_tree.name.lower():
+                    nt.links.remove(link)   # «glTF Material Output»: затенение (occlusion)
+                    cut += 1
+        print("только цветные текстуры: отключено связей %d (нормали, металличность, шероховатость, затенение)" % cut)
     sc = bpy.context.scene
     print("сцена %s, кадры %d..%d, %g к/с, камера %s" % (sc.name, sc.frame_start, sc.frame_end, sc.render.fps / sc.render.fps_base,
                                                      sc.camera.name if sc.camera else "нет"))

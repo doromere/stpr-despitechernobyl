@@ -1,0 +1,12 @@
+{
+  "_comment": "Анимация применения антидота (рисует автор): блистер с таблетками в правой руке. Исходник автора antidot.blend1 (резервная копия Blender, 18 МБ, в репозиторий не кладём: он у автора; анимация совпала с его .glb); .glb сделан из него в облаке с камерой и только цветными текстурами: tools/blend_to_glb.py <antidot.blend1> art/items/antidote_use.glb --textures-from <.glb автора> --base-color-only (в .glb автора не было камеры, а карты нормалей и металличности игре не нужны: 15 МБ -> 6,4 МБ). Дальше python tools/prepare_item_anim.py art/items/antidote.anim.json. skip: объекты сцены, которые в игру не нужны (скрытая аптечка, кубы, пол, пустые скелеты, старые руки); можно с * на конце. clip: первый и последний кадр ролика из Blender (60 кадров в секунду). Сколько секунд длится применение в игре: поле useSeconds предмета в items.json. Подробно: docs/41-item-animations.md",
+  "id": "antidote",
+  "glb": "art/items/antidote_use.glb",
+  "scale": 1.0,
+  "fps": 60,
+  "textureSize": 1024,
+  "cameraNode": "Camera",
+  "cameraAnimations": ["Antidote_Use_Camera"],
+  "skip": ["Env_*", "item_aptechka.ogf*", "event_horiz_part20.ogf*", "frits_torso.ogf*", "item_yad.ogf*", "Rig_ORIGINAL", "Minecraft Steve Arms_ORIGINAL"],
+  "clip": [1, 150]
+}

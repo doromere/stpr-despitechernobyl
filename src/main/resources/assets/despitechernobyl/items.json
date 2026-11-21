@@ -225,7 +225,7 @@
       "descRu": "Шприц с противоядием. Выводит часть набранной дозы отравления химией.",
       "descEn": "Antidote syringe. Removes part of the accumulated chemical poisoning dose.",
       "toxicCure": 30.0,
-      "useSeconds": 2.0
+      "useSeconds": 2.5
     },
     {
       "id": "despitechernobyl:psi_blocker",
