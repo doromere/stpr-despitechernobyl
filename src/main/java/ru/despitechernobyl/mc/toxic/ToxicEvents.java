@@ -63,6 +63,11 @@ public final class ToxicEvents {
         double rating = inv == null ? 0.0 : inv.protectionRating(HazardType.CHEMICAL);
         double perSecond = RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ, PlayerToxic.SETTINGS, rating,
                 HazardType.CHEMICAL);
+        if (inv != null && RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ,
+                PlayerToxic.SETTINGS, 0.0, HazardType.CHEMICAL) > 0.0) {
+            ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearHazard(player, HazardType.CHEMICAL,
+                    ru.despitechernobyl.core.artifact.ArtifactWear.HAZARD_ZONE_PER_SECOND * (PERIOD_TICKS / 20.0F));
+        }
         state.tick(PERIOD_TICKS / 20.0, perSecond);
         ToxicSync.sendIfChanged(player);
     }

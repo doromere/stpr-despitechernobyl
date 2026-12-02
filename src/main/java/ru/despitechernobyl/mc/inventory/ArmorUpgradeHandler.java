@@ -26,7 +26,13 @@ public final class ArmorUpgradeHandler {
             return amount;
         }
         double resist = inv.bulletResistance();
-        return resist <= 0.0 ? amount : (float) (amount * (1.0 - resist / 100.0));
+        if (resist <= 0.0) {
+            return amount;
+        }
+        ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearStat(player,
+                ru.despitechernobyl.core.artifact.ArtifactStat.BULLET_RESIST,
+                ru.despitechernobyl.core.artifact.ArtifactWear.COMBAT_HIT_WEAR);
+        return (float) (amount * (1.0 - resist / 100.0));
     }
 
     /** До расчёта износа брони: стрелы и снаряды режутся пулестойкостью. */
@@ -52,6 +58,9 @@ public final class ArmorUpgradeHandler {
         double regen = inv == null ? 0.0 : inv.getLoadout().totalRegenPerSecond();
         if (regen > 0.0) {
             player.heal((float) regen);
+            ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearStat(player,
+                    ru.despitechernobyl.core.artifact.ArtifactStat.REGEN,
+                    ru.despitechernobyl.core.artifact.ArtifactWear.REGEN_PER_SECOND);
         }
     }
 }

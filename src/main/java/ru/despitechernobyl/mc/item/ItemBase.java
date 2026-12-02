@@ -37,18 +37,30 @@ public class ItemBase extends Item {
     @Override
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         RarityTooltip.add(tooltip, rarity);
-        addArtifactInfo(getRegistryName().toString(), tooltip);
+        addArtifactInfo(getRegistryName().toString(),
+                ru.despitechernobyl.mc.inventory.ItemCondition.readState(stack), tooltip);
     }
 
-    /** Артефакт: его свойства в подсказке (плюсы зелёным, минусы красным). Данные из artifacts.json. */
-    static void addArtifactInfo(String itemId, List<String> tooltip) {
+    /** Артефакт: статус изучения, состояние и свойства в подсказке (плюсы зелёным, минусы красным). */
+    static void addArtifactInfo(String itemId, ru.despitechernobyl.core.inventory.ItemState state, List<String> tooltip) {
         ArtifactSpec artifact = ArtifactCatalog.current().get(itemId);
         if (artifact == null) {
             return;
         }
         String language = DespiteChernobyl.proxy.language();
         boolean ru = language != null && language.toLowerCase(Locale.ROOT).startsWith("ru");
-        for (ArtifactText.Line line : ArtifactText.lines(artifact, ru)) {
+        if (state != null && state.isStudied()) {
+            tooltip.add(TextFormatting.GREEN + (ru
+                    ? ("Изучен (личный): эффективность " + Math.round(state.getEfficiency()) + "%")
+                    : ("Studied (personal): efficiency " + Math.round(state.getEfficiency()) + "%")));
+            tooltip.add((ru ? "Состояние: " : "Condition: ") + Math.round(state.getCondition()) + "%");
+        } else {
+            tooltip.add(TextFormatting.GRAY + (ru
+                    ? "Не изучен (выпадает при смерти)"
+                    : "Unstudied (dropped on death)"));
+        }
+        double scale = state == null ? 1.0 : state.artifactScale();
+        for (ArtifactText.Line line : ArtifactText.lines(artifact, scale, ru)) {
             tooltip.add((line.isGood() ? TextFormatting.GREEN : TextFormatting.RED) + line.getText());
         }
     }

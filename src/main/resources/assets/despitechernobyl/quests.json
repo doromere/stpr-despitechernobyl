@@ -1,0 +1,590 @@
+{
+  "_comment": "Квесты и ветвящиеся диалоги для NPC Despite Chernobyl. Точки VISIT_AREA и MEASURE_ANOMALY можно настраивать в игре командой /dc quest setpoint <questId> <stageIdx> <objIdx>.",
+  "quests": [
+    {
+      "id": "story_anomaly_trace",
+      "title": "Неучтённый сигнал",
+      "description": "Проводник заметил на периметре свежий аномальный очаг и выдал нестабильный самодельный датчик. Сними показания на месте (сбросив туда болт), а затем реши, кому отдать прибор: учёному для науки или скупщику за хорошие деньги.",
+      "category": "main",
+      "repeatable": false,
+      "giverName": "Проводник",
+      "stages": [
+        {
+          "title": "Снять показания в аномалии",
+          "description": "Подойдите к отмеченной аномальной точке с нестабильным прибором в рюкзаке или поясе, дождитесь замера 5 секунд и проверьте контур болтом (клавиша B).",
+          "objectives": [
+            {
+              "id": "measure_point",
+              "type": "measure_anomaly",
+              "description": "Замер с прибором (5 сек) и бросок болта",
+              "requiredSeconds": 5,
+              "requiredItemId": "despitechernobyl:nestab_anom_pribor",
+              "requireBolt": true,
+              "area": { "dimension": 0, "x": 0.0, "y": 64.0, "z": 0.0, "radius": 8.0 }
+            }
+          ]
+        },
+        {
+          "title": "Передать прибор учёному или скупщику",
+          "description": "Данные записаны. Учёный заплатит меньше, но откроет доступ к научным наработкам; скупщик предложит сверху ещё 900 руб., но наука останется в стороне.",
+          "objectives": [
+            {
+              "id": "bring_pribor",
+              "type": "collect_item",
+              "targetId": "despitechernobyl:nestab_anom_pribor",
+              "count": 1,
+              "consume": true,
+              "description": "Нестабильный аномальный прибор"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "money": 1500,
+        "items": [
+          { "itemId": "despitechernobyl:medkit", "count": 1 },
+          { "itemId": "despitechernobyl:bolt", "count": 8 }
+        ]
+      }
+    },
+    {
+      "id": "side_hidden_stash_clue",
+      "title": "Потерянная закладка",
+      "description": "Проводник помнит старый тайник на краю двора, но точные координаты потерялись — ориентируйся по описанию на месте.",
+      "category": "side",
+      "repeatable": false,
+      "giverName": "Проводник",
+      "stages": [
+        {
+          "title": "Найти место по приметам",
+          "description": "Координаты скрыты: осмотрите площадку за стоянкой у старых бетонных плит и ржавого остова.",
+          "objectives": [
+            {
+              "id": "find_clue",
+              "type": "visit_area",
+              "hidden": true,
+              "description": "Найти место закладки по приметам",
+              "area": { "dimension": 0, "x": 32.0, "y": 64.0, "z": 32.0, "radius": 7.0 }
+            }
+          ]
+        },
+        {
+          "title": "Вернуться к Проводнику",
+          "description": "Сообщите Проводнику, что точка найдена.",
+          "objectives": [
+            {
+              "id": "report_guide",
+              "type": "talk_npc",
+              "targetId": "stalker_guide",
+              "description": "Поговорить с Проводником"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "money": 900,
+        "items": [
+          { "itemId": "despitechernobyl:bandage", "count": 3 },
+          { "itemId": "despitechernobyl:bolt", "count": 6 }
+        ]
+      }
+    },
+    {
+      "id": "side_scientist_sample",
+      "title": "Полевой анализ",
+      "description": "Учёный собирает статистику по активности свежих образований. Изучите на анализаторе хотя бы один артефакт.",
+      "category": "side",
+      "repeatable": false,
+      "giverName": "Учёный",
+      "stages": [
+        {
+          "title": "Изучить артефакт",
+          "description": "Откройте окно изучения у Учёного и прогоните через анализатор любой неизученный артефакт.",
+          "objectives": [
+            {
+              "id": "study_any",
+              "type": "study_artifact",
+              "targetId": "",
+              "count": 1,
+              "description": "Изучить любой артефакт"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "money": 1100,
+        "items": [
+          { "itemId": "despitechernobyl:anti_rad", "count": 1 }
+        ]
+      }
+    },
+    {
+      "id": "side_tech_supplies",
+      "title": "Бинты для мастерской",
+      "description": "Повторяемый заказ техника: принесите свежие перевязочные пакеты, собранные своими руками (верстак или быстрый крафт на клавишу K).",
+      "category": "side",
+      "repeatable": true,
+      "cooldownSeconds": 180,
+      "giverName": "Техник",
+      "stages": [
+        {
+          "title": "Сделать и принести перевязку",
+          "description": "Скрафтите 2 бинта и передайте их Технику.",
+          "objectives": [
+            {
+              "id": "craft_bandages",
+              "type": "craft_item",
+              "targetId": "despitechernobyl:bandage",
+              "count": 2,
+              "description": "Скрафтить бинт"
+            },
+            {
+              "id": "bring_bandages",
+              "type": "collect_item",
+              "targetId": "despitechernobyl:bandage",
+              "count": 2,
+              "consume": true,
+              "description": "Принести бинты технику"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "money": 450,
+        "items": [
+          { "itemId": "despitechernobyl:repair_kit_armor_light", "count": 1 }
+        ]
+      }
+    },
+    {
+      "id": "side_night_patrol",
+      "title": "Ночной дозор",
+      "description": "Опасный повторяемый контракт: нужно зачистить ночных тварей до начала выброса и не погибнуть на выходе.",
+      "category": "side",
+      "repeatable": true,
+      "cooldownSeconds": 300,
+      "giverName": "Проводник",
+      "constraints": {
+        "timeLimitSeconds": 600,
+        "beforeEmissionWave": true,
+        "nightOnly": true,
+        "noDeath": true
+      },
+      "stages": [
+        {
+          "title": "Ночная зачистка периметра",
+          "description": "Уничтожьте 3 заражённых в тёмное время суток до выброса.",
+          "objectives": [
+            {
+              "id": "kill_zombies",
+              "type": "kill_entity",
+              "targetId": "minecraft:zombie",
+              "count": 3,
+              "description": "Заражённых ночью"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "money": 1200,
+        "items": [
+          { "itemId": "despitechernobyl:medkit", "count": 2 }
+        ]
+      }
+    }
+  ],
+  "dialogs": [
+    {
+      "id": "dialog_guide",
+      "rootNodeId": "root",
+      "nodes": [
+        {
+          "id": "root",
+          "text": "Держись ближе к укрытиям, сталкер. Правый берег нынче неспокойный — выбросы ходят плотнее обычного. Если нужна работа или хочешь послушать, что творится в округе, спрашивай.",
+          "showServiceButtons": true,
+          "choices": [
+            {
+              "id": "story_offer",
+              "text": "Слышал, вы фиксируете свежий сигнал на периметре. В чём дело?",
+              "highlight": "main",
+              "tag": "[Сюжет]",
+              "condition": { "canStartQuestId": "story_anomaly_trace" },
+              "effect": { "nextNodeId": "story_brief" }
+            },
+            {
+              "id": "clue_offer",
+              "text": "Есть какие-нибудь наводки по старым тайникам неподалёку?",
+              "highlight": "side",
+              "tag": "[Задание]",
+              "condition": { "canStartQuestId": "side_hidden_stash_clue" },
+              "effect": {
+                "startQuestId": "side_hidden_stash_clue",
+                "nextNodeId": "clue_started"
+              }
+            },
+            {
+              "id": "clue_turnin",
+              "text": "Я проверил то место за стоянкой — метка действительно там.",
+              "highlight": "side",
+              "tag": "[Сдать]",
+              "condition": {
+                "talkStepQuestId": "side_hidden_stash_clue"
+              },
+              "effect": {
+                "advanceTalkQuestId": "side_hidden_stash_clue",
+                "completeQuestId": "side_hidden_stash_clue",
+                "nextNodeId": "clue_done"
+              }
+            },
+            {
+              "id": "night_offer",
+              "text": "Готов выйти в ночной дозор по периметру.",
+              "highlight": "side",
+              "tag": "[Контракт]",
+              "condition": { "canStartQuestId": "side_night_patrol" },
+              "effect": {
+                "startQuestId": "side_night_patrol",
+                "nextNodeId": "night_started"
+              }
+            },
+            {
+              "id": "night_turnin",
+              "text": "Окрестности зачищены, ночь прошла без потерь.",
+              "highlight": "side",
+              "tag": "[Сдать]",
+              "condition": { "readyTurnInQuestId": "side_night_patrol" },
+              "effect": {
+                "completeQuestId": "side_night_patrol",
+                "nextNodeId": "night_done"
+              }
+            },
+            {
+              "id": "lore_ask",
+              "text": "Расскажи, как сейчас устроена Зона вокруг стоянки.",
+              "tag": "[История]",
+              "effect": { "nextNodeId": "lore_1" }
+            },
+            {
+              "id": "moral_after_sci",
+              "text": "Я отдал тот нестабильный прибор учёному на анализ.",
+              "condition": { "requiredFlags": ["sided_scientist"], "forbiddenFlags": ["guide_heard_choice"] },
+              "effect": {
+                "setFlags": ["guide_heard_choice"],
+                "nextNodeId": "after_sci"
+              }
+            },
+            {
+              "id": "moral_after_fence",
+              "text": "Скупщик перебил цену — прибор ушёл ему.",
+              "condition": { "requiredFlags": ["sided_fence"], "forbiddenFlags": ["guide_heard_choice"] },
+              "effect": {
+                "setFlags": ["guide_heard_choice"],
+                "nextNodeId": "after_fence"
+              }
+            }
+          ]
+        },
+        {
+          "id": "story_brief",
+          "text": "Вчера под вечер датчик поймал странную пульсацию прямо на краю поля. У меня остался один нестабильный прибор, но идти туда самому сейчас не с руки. Возьмёшь замер и болтом прощупаешь аномалию? А потом сам решишь — отнести данные учёному или сбыть скупщику.",
+          "showServiceButtons": false,
+          "choices": [
+            {
+              "id": "accept_story",
+              "text": "Беру прибор. Проверю аномалию и решу по обстановке.",
+              "highlight": "main",
+              "tag": "[Принять]",
+              "condition": { "canStartQuestId": "story_anomaly_trace" },
+              "effect": {
+                "startQuestId": "story_anomaly_trace",
+                "giveItemId": "despitechernobyl:nestab_anom_pribor",
+                "giveItemCount": 1,
+                "nextNodeId": "story_accepted"
+              }
+            },
+            {
+              "id": "back_from_brief",
+              "text": "Подумаю сначала.",
+              "effect": { "nextNodeId": "root" }
+            }
+          ]
+        },
+        {
+          "id": "story_accepted",
+          "text": "Прибор у тебя. Не забудь взять пару болтов — без проверки контура аномалия может сорвать замер. Координаты в КПК (клавиша J).",
+          "showServiceButtons": false,
+          "choices": [
+            {
+              "id": "ok_story",
+              "text": "Понял, выдвигаюсь.",
+              "effect": { "nextNodeId": "root" }
+            }
+          ]
+        },
+        {
+          "id": "clue_started",
+          "text": "Ориентиры старые, без точной точки на карте: площадка за стоянкой у бетонных плит. Как найдёшь закладку — загляни обратно.",
+          "showServiceButtons": false,
+          "choices": [
+            {
+              "id": "ok_clue",
+              "text": "Хорошо, поищу на месте.",
+              "effect": { "nextNodeId": "root" }
+            }
+          ]
+        },
+        {
+          "id": "clue_done",
+          "text": "Значит, память ещё не подводит. Вот твоя доля за разведку, лишним не будет.",
+          "showServiceButtons": false,
+          "choices": [
+            {
+              "id": "ok_clue_done",
+              "text": "Спасибо.",
+              "effect": { "nextNodeId": "root" }
+            }
+          ]
+        },
+        {
+          "id": "night_started",
+          "text": "Договорились. Контракт жёсткий: засчитывается только ночью, до волны выброса и без права на ошибку. Вернёшься целым — расчёт сразу.",
+          "showServiceButtons": false,
+          "choices": [
+            {
+              "id": "ok_night",
+              "text": "Выйду после заката.",
+              "effect": { "nextNodeId": "root" }
+            }
+          ]
+        },
+        {
+          "id": "night_done",
+          "text": "Чистая работа, сталкер. Держи оплату и запасную аптечку.",
+          "showServiceButtons": false,
+          "choices": [
+            {
+              "id": "ok_night_done",
+              "text": "Благодарю.",
+              "effect": { "nextNodeId": "root" }
+            }
+          ]
+        },
+        {
+          "id": "lore_1",
+          "text": "После последнего крупного сдвига правый берег изменился: электры и воронки сбиваются в плотные поля, а после каждого выброса в очагах рождаются свежие артефакты. Только без изучения у учёного такой камень — кот в мешке: и при смерти потеряешь, и свойства вполсилы не раскрыты.",
+          "showServiceButtons": false,
+          "choices": [
+            {
+              "id": "lore_more",
+              "text": "А что по схронам и обмену?",
+              "effect": { "nextNodeId": "lore_2" }
+            },
+            {
+              "id": "lore_back",
+              "text": "Ясно, вернёмся к делам.",
+              "effect": { "nextNodeId": "root" }
+            }
+          ]
+        },
+        {
+          "id": "lore_2",
+          "text": "На официальных базах стоит общий личный схрон — что уберёшь туда, доступно с любой базы, лимит четыреста пятьдесят килограммов. За железом и починкой иди к технику, а редкий хлам без оглядки берёт скупщик.",
+          "showServiceButtons": false,
+          "choices": [
+            {
+              "id": "lore2_back",
+              "text": "Принял. Вернёмся к разговору.",
+              "effect": { "nextNodeId": "root" }
+            }
+          ]
+        },
+        {
+          "id": "after_sci",
+          "text": "Разумно. Учёный хотя бы понимает, куда эти цифры приложить — глядишь, пригодится нам всем перед следующим выбросом.",
+          "showServiceButtons": false,
+          "choices": [
+            { "id": "back_sci", "text": "Надеюсь.", "effect": { "nextNodeId": "root" } }
+          ]
+        },
+        {
+          "id": "after_fence",
+          "text": "Дело твоё, деньги в Зоне тоже броня. Только не удивляйся, если яйцеголовые потом косо посмотрят.",
+          "showServiceButtons": false,
+          "choices": [
+            { "id": "back_fence", "text": "Разберёмся.", "effect": { "nextNodeId": "root" } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dialog_scientist",
+      "rootNodeId": "root",
+      "nodes": [
+        {
+          "id": "root",
+          "text": "Есть неизученные артефакты? Анализатор готов: проверка идёт мгновенно, данные сразу занесут образец в реестр вашего КПК.",
+          "showServiceButtons": true,
+          "choices": [
+            {
+              "id": "turnin_story_sci",
+              "text": "У меня замеры и нестабильный прибор — передаю их науке.",
+              "highlight": "main",
+              "tag": "[Сюжет · Отдать учёному]",
+              "condition": { "readyTurnInQuestId": "story_anomaly_trace" },
+              "effect": {
+                "completeQuestId": "story_anomaly_trace",
+                "setFlags": ["sided_scientist"],
+                "nextNodeId": "story_sci_done"
+              }
+            },
+            {
+              "id": "start_sample",
+              "text": "Нужна помощь с калибровкой анализатора?",
+              "highlight": "side",
+              "tag": "[Задание]",
+              "condition": { "canStartQuestId": "side_scientist_sample" },
+              "effect": {
+                "startQuestId": "side_scientist_sample",
+                "nextNodeId": "sample_brief"
+              }
+            },
+            {
+              "id": "turnin_sample",
+              "text": "Я изучил артефакт через ваш анализатор.",
+              "highlight": "side",
+              "tag": "[Сдать]",
+              "condition": { "readyTurnInQuestId": "side_scientist_sample" },
+              "effect": {
+                "completeQuestId": "side_scientist_sample",
+                "nextNodeId": "sample_done"
+              }
+            },
+            {
+              "id": "ask_artifacts",
+              "text": "Что именно даёт изучение артефакта?",
+              "tag": "[Вопрос]",
+              "effect": { "nextNodeId": "explain_artifacts" }
+            }
+          ]
+        },
+        {
+          "id": "story_sci_done",
+          "text": "Отлично, сталкер! Эти замеры закроют провал на нашей карте аномалий. Возьмите вознаграждение — наука помнит добро.",
+          "showServiceButtons": false,
+          "choices": [
+            { "id": "ok_sci", "text": "Рад помочь.", "effect": { "nextNodeId": "root" } }
+          ]
+        },
+        {
+          "id": "sample_brief",
+          "text": "Да. Проведите анализ любого артефакта на этом оборудовании — после регистрации загляните ко мне за премией.",
+          "showServiceButtons": false,
+          "choices": [
+            { "id": "ok_sample", "text": "Хорошо, сделаю.", "effect": { "nextNodeId": "root" } }
+          ]
+        },
+        {
+          "id": "sample_done",
+          "text": "Запись в реестре подтверждена. Вот обещанный гонорар и противорадиационный препарат.",
+          "showServiceButtons": false,
+          "choices": [
+            { "id": "ok_sample_done", "text": "Спасибо, профессор.", "effect": { "nextNodeId": "root" } }
+          ]
+        },
+        {
+          "id": "explain_artifacts",
+          "text": "Анализ фиксирует внутреннюю структуру образца: вы получаете случайный коэффициент эффективности от 0 до 100%, а сам артефакт привязывается к вам как личный. Пока он работает в контейнере, ресурс медленно расходуется.",
+          "showServiceButtons": false,
+          "choices": [
+            { "id": "ok_explain", "text": "Понял.", "effect": { "nextNodeId": "root" } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dialog_fence",
+      "rootNodeId": "root",
+      "nodes": [
+        {
+          "id": "root",
+          "text": "Тащи сюда всё, что в Зоне без дела валяется: хлам, детали, документы да артефакты. Лишнего не спрошу, состояние железа мне без разницы — расчёт сразу в рублях.",
+          "showServiceButtons": true,
+          "choices": [
+            {
+              "id": "turnin_story_fence",
+              "text": "Есть рабочий нестабильный прибор с замерами. Возьмёшь дороже учёного?",
+              "highlight": "main",
+              "tag": "[Сюжет · +900 руб.]",
+              "condition": { "readyTurnInQuestId": "story_anomaly_trace" },
+              "effect": {
+                "completeQuestId": "story_anomaly_trace",
+                "giveMoney": 900,
+                "setFlags": ["sided_fence"],
+                "nextNodeId": "story_fence_done"
+              }
+            }
+          ]
+        },
+        {
+          "id": "story_fence_done",
+          "text": "Вот это разговор по-деловому! Накидываю ещё девять сотен сверху, пока яйцеголовые не хватились. Держи расчёт.",
+          "showServiceButtons": false,
+          "choices": [
+            { "id": "ok_fence", "text": "С тобой приятно иметь дело.", "effect": { "nextNodeId": "root" } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dialog_tech",
+      "rootNodeId": "root",
+      "nodes": [
+        {
+          "id": "root",
+          "text": "Заноси, поглядим на твой хлам. Залатать броню или ствол могу прямо на месте за рубли — быстро и без лишних вопросов. А если сам любишь ковыряться у верстака, бери ремнаборы и расходники со стола.",
+          "showServiceButtons": true,
+          "choices": [
+            {
+              "id": "start_tech_supplies",
+              "text": "Нужна подработка в мастерской?",
+              "highlight": "side",
+              "tag": "[Повторяемый]",
+              "condition": { "canStartQuestId": "side_tech_supplies" },
+              "effect": {
+                "startQuestId": "side_tech_supplies",
+                "nextNodeId": "tech_brief"
+              }
+            },
+            {
+              "id": "turnin_tech_supplies",
+              "text": "Вот свежие бинты с верстака.",
+              "highlight": "side",
+              "tag": "[Сдать]",
+              "condition": { "readyTurnInQuestId": "side_tech_supplies" },
+              "effect": {
+                "completeQuestId": "side_tech_supplies",
+                "nextNodeId": "tech_done"
+              }
+            }
+          ]
+        },
+        {
+          "id": "tech_brief",
+          "text": "Руки заняты починкой — скрути пару бинтов (можешь хоть на ходу через быстрый крафт), принесёшь — расплачусь и отсыплю лёгкий ремнабор.",
+          "showServiceButtons": false,
+          "choices": [
+            { "id": "ok_tech", "text": "Сделаю.", "effect": { "nextNodeId": "root" } }
+          ]
+        },
+        {
+          "id": "tech_done",
+          "text": "Самое то, спасибо. Если через пару минут ещё понадобятся — подходи, заказ обновлю.",
+          "showServiceButtons": false,
+          "choices": [
+            { "id": "ok_tech_done", "text": "Договорились.", "effect": { "nextNodeId": "root" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -24,6 +24,8 @@ public final class ItemCondition {
     public static final String KEY = "DcCondition";
     public static final String GRADE_KEY = "DcGrade";
     public static final String MODS_KEY = "DcMods";
+    public static final String STUDIED_KEY = "DcStudied";
+    public static final String EFFICIENCY_KEY = "DcEfficiency";
 
     private ItemCondition() {
     }
@@ -43,16 +45,20 @@ public final class ItemCondition {
                 mods.add(list.getStringTagAt(i));
             }
         }
-        return new ItemState(condition, grade, mods);
+        boolean studied = tag.hasKey(STUDIED_KEY) && tag.getBoolean(STUDIED_KEY);
+        float efficiency = tag.hasKey(EFFICIENCY_KEY) ? Condition.clamp(tag.getFloat(EFFICIENCY_KEY)) : Condition.MAX;
+        return new ItemState(condition, grade, mods, studied, efficiency);
     }
 
-    /** Записывает состояние. Стандартные значения (100%, без улучшений) не пишутся: такая стопка остаётся чистой и сливается с обычными. */
+    /** Записывает состояние. Стандартные значения (100%, без улучшений и изучения) не пишутся: такая стопка остаётся чистой и сливается с обычными. */
     public static ItemStack writeState(ItemStack stack, ItemState state) {
         NBTTagCompound tag = stack.getTagCompound();
         if (tag != null) {
             tag.removeTag(KEY);
             tag.removeTag(GRADE_KEY);
             tag.removeTag(MODS_KEY);
+            tag.removeTag(STUDIED_KEY);
+            tag.removeTag(EFFICIENCY_KEY);
         }
         if (!state.isNew()) {
             if (tag == null) {
@@ -71,6 +77,10 @@ public final class ItemCondition {
                     list.appendTag(new NBTTagString(mod));
                 }
                 tag.setTag(MODS_KEY, (NBTBase) list);
+            }
+            if (state.isStudied()) {
+                tag.setBoolean(STUDIED_KEY, true);
+                tag.setFloat(EFFICIENCY_KEY, state.getEfficiency());
             }
         }
         if (tag != null && tag.hasNoTags()) {

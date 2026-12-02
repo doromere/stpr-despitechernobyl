@@ -186,6 +186,16 @@ public final class ItemSpec {
         return slotKind == SlotKind.ARMOR || slotKind == SlotKind.PRIMARY_WEAPON || slotKind == SlotKind.SIDEARM;
     }
 
+    /** Артефакт ли это (надевается в ячейку контейнера артефактов). */
+    public boolean isArtifact() {
+        return slotKind == SlotKind.ARTIFACT;
+    }
+
+    /** Хранит ли предмет износ/состояние в процентах: обычные изнашиваемые предметы или артефакты. */
+    public boolean hasCondition() {
+        return isDurable() || isArtifact();
+    }
+
     /**
      * Остаётся ли предмет у игрока при смерти. Если в items.json не задано явно: надеваемые вещи (броня, оружие, приборы, рюкзаки)
      * личные, всё остальное (лечение, еда, лут, патроны) расходуемое.

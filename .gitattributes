@@ -18,3 +18,4 @@
 *.jar binary
 *.ttf binary
 *.zip binary
+graphify-out/graph.json merge=graphify

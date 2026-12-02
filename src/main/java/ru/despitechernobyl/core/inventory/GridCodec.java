@@ -12,7 +12,7 @@ import java.io.IOException;
  */
 public final class GridCodec {
 
-    private static final int VERSION = 3; // 2: состояние в процентах; 3: ступень улучшения и модификации; старые версии читаются как 100% без улучшений
+    private static final int VERSION = 4; // 2: износ; 3: улучшения; 4: изучение и эффективность артефактов
     private static final int MAX_STACKS = 4096;
 
     private GridCodec() {
@@ -40,18 +40,23 @@ public final class GridCodec {
         }
     }
 
-    /**
-     * Читает сетку заданного размера. Предметы на прежнее место, а если не помещаются, то в первое свободное;
-     * то, чему места нет совсем, пропадает. Мусорные данные: IllegalArgumentException.
-     */
+    /** Читает сетку заданного размера без ограничения веса (обычный контейнер или рюкзак). */
     public static InventoryGrid decode(byte[] data, int width, int height, ItemCatalog catalog) {
+        return decode(data, width, height, 0.0, catalog);
+    }
+
+    /**
+     * Читает сетку заданного размера и задаёт предел веса (для личного схрона).
+     * Вещи из сохранения не удаляются, даже если предел веса в настройках уменьшили.
+     */
+    public static InventoryGrid decode(byte[] data, int width, int height, double maxWeight, ItemCatalog catalog) {
         try {
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(data));
             int version = in.readUnsignedByte();
             if (version < 1 || version > VERSION) {
                 throw new IllegalArgumentException("unknown grid version: " + version);
             }
-            InventoryGrid grid = new InventoryGrid(width, height, InventoryDefaults.ALLOW_ROTATION);
+            InventoryGrid grid = new InventoryGrid(width, height, InventoryDefaults.ALLOW_ROTATION, maxWeight);
             int stacks = in.readUnsignedShort();
             if (stacks > MAX_STACKS) {
                 throw new IllegalArgumentException("too many stacks: " + stacks);
@@ -67,8 +72,8 @@ public final class GridCodec {
                     continue;
                 }
                 ItemSpec spec = catalog.get(id);
-                if (!(count <= spec.getMaxStack() && grid.place(spec, count, x, y, rotated, state))) {
-                    grid.add(spec, count, state);
+                if (!(count <= spec.getMaxStack() && grid.placeLoaded(spec, count, x, y, rotated, state))) {
+                    grid.addLoaded(spec, count, state);
                 }
             }
             return grid;

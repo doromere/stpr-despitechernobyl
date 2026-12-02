@@ -412,13 +412,25 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         drawGrid(grid, CHEST_X, scrollChest, chestVisibleRows(), HIT_CHEST, heldFromChest);
         drawScrollbar(grid, scrollChest, 904, chestVisibleRows());
 
-        // вес содержимого: подпись, число и единица на одной линии с центром кнопки справа (макет v2)
+        // вес содержимого: подпись, число и предел (у схрона 450 кг) на одной линии с центром кнопки справа
         int midY = (BUTTON[1] + BUTTON[3]) / 2;
         float x = CHEST_X;
         x += textMiddleLeft(up("ui.despitechernobyl.container.weight"), x, midY, 11.5F, C_LABEL, 0.8F, true, 0.0F) + 12;
-        String value = String.format(Locale.ROOT, "%.1f", grid.totalWeight());
-        x += textMiddleLeft(value, x, midY, 21, C_TEXT, 0.0F, true, 0.0F) + 8;
-        textMiddleLeft(I18n.format("ui.despitechernobyl.kg"), x, midY, 11.5F, C_LABEL, 0.0F, false, 0.0F);
+        double weight = grid.totalWeight();
+        String value = String.format(Locale.ROOT, "%.1f", weight);
+        boolean fullWeight = grid.hasWeightLimit() && weight >= grid.getMaxWeight() - 0.01;
+        x += textMiddleLeft(value, x, midY, 21, fullWeight ? C_RED : C_TEXT, 0.0F, true, 0.0F) + 6;
+        String suffix;
+        if (grid.hasWeightLimit()) {
+            double maxW = grid.getMaxWeight();
+            String maxText = Math.abs(maxW - Math.round(maxW)) < 0.05
+                    ? String.valueOf(Math.round(maxW))
+                    : String.format(Locale.ROOT, "%.1f", maxW);
+            suffix = "/ " + maxText + " " + I18n.format("ui.despitechernobyl.kg");
+        } else {
+            suffix = I18n.format("ui.despitechernobyl.kg");
+        }
+        textMiddleLeft(suffix, x, midY, 11.5F, C_LABEL, 0.0F, false, 0.0F);
 
         drawButton();
     }
@@ -530,8 +542,8 @@ public class GuiContainerGrid extends GuiCanvasScreen {
             scratchChest = chest;
             scratchPack = pack;
             scratchKey = key;
-            InventoryGrid cc = GridCodec.decode(GridCodec.encode(chest), chest.getWidth(), chest.getHeight(), ModItemCatalog.get());
-            InventoryGrid cp = GridCodec.decode(GridCodec.encode(pack), pack.getWidth(), pack.getHeight(), ModItemCatalog.get());
+            InventoryGrid cc = chest.copy();
+            InventoryGrid cp = pack.copy();
             Object action = actionFor(targetType, tx, ty);
             if (action instanceof ContainerAction) {
                 scratchValid = ((ContainerAction) action).applyTo(cp, cc);

@@ -87,8 +87,11 @@ public class TileEntityPlasma extends TileEntityAnomaly {
         }
         double rating = 0.0;
         if (entity instanceof EntityPlayerMP) {
-            PlayerInventory inv = PlayerInventoryHolder.of((EntityPlayerMP) entity);
+            EntityPlayerMP playerMp = (EntityPlayerMP) entity;
+            PlayerInventory inv = PlayerInventoryHolder.of(playerMp);
             rating = inv == null ? 0.0 : inv.protectionRating(HazardType.ELECTRIC);
+            ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearHazard(playerMp, HazardType.ELECTRIC,
+                    ru.despitechernobyl.core.artifact.ArtifactWear.ANOMALY_PULSE_HALF);
         }
         float damage = (float) PlasmaRules.pulseDamage(GameplayConfig.anomaly.plasmaDamage, rating, GameplayConfig.anomaly.plasmaLevel);
         if (damage > 0.0F) {

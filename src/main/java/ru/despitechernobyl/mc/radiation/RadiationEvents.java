@@ -62,11 +62,22 @@ public final class RadiationEvents {
         double rating = inv == null ? 0.0 : inv.protectionRating(HazardType.RADIATION);
         double perSecond = RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ,
                 PlayerRadiation.SETTINGS, rating);
+        if (inv != null && RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ,
+                PlayerRadiation.SETTINGS, 0.0) > 0.0) {
+            ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearHazard(player, HazardType.RADIATION,
+                    ru.despitechernobyl.core.artifact.ArtifactWear.HAZARD_ZONE_PER_SECOND * (PERIOD_TICKS / 20.0F));
+        }
         double emission = inv == null ? 0.0 : inv.getLoadout().artifactRadiation(); // сами артефакты в контейнере «фонят»; защита на это не действует
         state.tick(PERIOD_TICKS / 20.0, perSecond + emission);
         double removal = inv == null ? 0.0 : inv.getLoadout().artifactRadiationRemoval(); // артефакты в контейнере выводят радиацию
         if (removal > 0.0) {
+            boolean hadDose = state.getDose() > 0.0;
             state.cure(removal * PERIOD_TICKS / 20.0);
+            if (hadDose) {
+                ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearStat(player,
+                        ru.despitechernobyl.core.artifact.ArtifactStat.RADIATION_REMOVAL,
+                        ru.despitechernobyl.core.artifact.ArtifactWear.RAD_REMOVAL_PER_SECOND * (PERIOD_TICKS / 20.0F));
+            }
         }
         RadiationSync.sendIfChanged(player);
     }

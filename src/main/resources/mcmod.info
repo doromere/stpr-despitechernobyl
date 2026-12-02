@@ -1,7 +1,7 @@
 [
   {
     "modid": "despitechernobyl",
-    "name": "Despite Chernobyl",
+    "name": "STPR: Despite Chernobyl",
     "description": "Stalker-like survival mod: Chernobyl Exclusion Zone, right bank.",
     "version": "${version}",
     "mcversion": "${mcversion}",

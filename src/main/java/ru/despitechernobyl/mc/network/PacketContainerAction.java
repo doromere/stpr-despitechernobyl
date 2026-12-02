@@ -9,10 +9,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import ru.despitechernobyl.core.inventory.ContainerAction;
-import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.mc.container.ContainerSessions;
-import ru.despitechernobyl.mc.inventory.PlayerInventoryHolder;
-import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
 
 /**
  * Клиент → сервер: «переложи предмет» в открытом контейнере. Сервер сам проверяет, что контейнер открыт и рядом,
@@ -52,18 +49,7 @@ public class PacketContainerAction implements IMessage {
         public IMessage onMessage(PacketContainerAction message, MessageContext ctx) {
             final EntityPlayerMP player = ctx.getServerHandler().player;
             final ContainerAction action = message.action;
-            player.getServerWorld().addScheduledTask(() -> {
-                TileEntityLootContainer tile = ContainerSessions.tileFor(player);
-                PlayerInventory inv = PlayerInventoryHolder.of(player);
-                if (tile == null || inv == null || action == null) {
-                    return;
-                }
-                if (action.applyTo(inv.getGrid(), tile.getGrid())) {
-                    tile.markDirty();
-                }
-                ModNetwork.syncInventory(player);
-                ContainerSessions.syncAll(tile); // и при успехе, и при отказе: клиент всегда видит правду сервера
-            });
+            player.getServerWorld().addScheduledTask(() -> ContainerSessions.handleAction(player, action));
             return null;
         }
     }

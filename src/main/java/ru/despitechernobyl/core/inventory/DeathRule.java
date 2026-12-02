@@ -19,7 +19,7 @@ public final class DeathRule {
         InventoryGrid grid = inventory.getGrid();
         List<PlacedItem> lost = new ArrayList<>();
         for (PlacedItem item : new ArrayList<>(grid.items())) {
-            if (!item.getSpec().isPersonal()) {
+            if (!keepsOnDeath(item.getSpec(), item.getState())) {
                 grid.remove(item.getX(), item.getY(), item.getCount());
                 lost.add(item);
             }
@@ -27,12 +27,17 @@ public final class DeathRule {
         EquipmentLoadout loadout = inventory.getLoadout();
         for (int i = 0; i < loadout.slotCount(SlotKind.ARTIFACT); i++) {
             ItemSpec spec = loadout.get(SlotKind.ARTIFACT, i);
-            if (spec != null && !spec.isPersonal()) {
-                ItemState state = loadout.getState(SlotKind.ARTIFACT, i);
+            ItemState state = loadout.getState(SlotKind.ARTIFACT, i);
+            if (spec != null && !keepsOnDeath(spec, state)) {
                 loadout.unequip(SlotKind.ARTIFACT, i);
                 lost.add(new PlacedItem(spec, 1, 0, 0, false, state));
             }
         }
         return lost;
+    }
+
+    /** Личный предмет или изученный артефакт остаётся у владельца после смерти. */
+    public static boolean keepsOnDeath(ItemSpec spec, ItemState state) {
+        return spec.isPersonal() || (state != null && state.isStudied());
     }
 }

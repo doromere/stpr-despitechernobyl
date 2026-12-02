@@ -12,6 +12,7 @@ import ru.despitechernobyl.core.inventory.Condition;
 import ru.despitechernobyl.core.inventory.Encumbrance;
 import ru.despitechernobyl.core.inventory.InventoryAction;
 import ru.despitechernobyl.core.inventory.ItemSpec;
+import ru.despitechernobyl.core.inventory.ItemState;
 import ru.despitechernobyl.core.inventory.PlacedItem;
 import ru.despitechernobyl.core.inventory.PlayerInventory;
 import ru.despitechernobyl.core.inventory.SlotKind;
@@ -102,16 +103,20 @@ public final class InventoryCommands {
         say(player, "--- Сетка " + inv.getGrid().getWidth() + "x" + inv.getGrid().getHeight()
                 + ", свободно клеток: " + inv.getGrid().freeCells());
         for (PlacedItem p : inv.getGrid().items()) {
+            ItemState st = p.getState();
             say(player, "  [" + p.getX() + "," + p.getY() + "] " + p.getSpec().getId() + " x" + p.getCount()
                     + " (" + p.getWidth() + "x" + p.getHeight() + ")"
-                    + (p.getSpec().isDurable() ? " состояние " + Math.round(p.getCondition()) + "%" : ""));
+                    + (p.getSpec().hasCondition() ? " состояние " + Math.round(p.getCondition()) + "%" : "")
+                    + (st.isStudied() ? " изучен " + Math.round(st.getEfficiency()) + "%" : ""));
         }
         for (SlotKind kind : SlotKind.values()) {
             for (int i = 0; i < inv.getLoadout().slotCount(kind); i++) {
                 ItemSpec spec = inv.getLoadout().get(kind, i);
                 if (spec != null) {
+                    ItemState st = inv.getLoadout().getState(kind, i);
                     say(player, "  надето " + kind + "#" + i + ": " + spec.getId()
-                            + (spec.isDurable() ? " состояние " + Math.round(inv.getLoadout().getCondition(kind, i)) + "%" : ""));
+                            + (spec.hasCondition() ? " состояние " + Math.round(inv.getLoadout().getCondition(kind, i)) + "%" : "")
+                            + (st.isStudied() ? " изучен " + Math.round(st.getEfficiency()) + "%" : ""));
                 }
             }
         }

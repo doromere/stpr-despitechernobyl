@@ -33,6 +33,28 @@ public class ModConfig {
     @Config.Comment("Ролики применения предметов от первого лица (антирад и другие).")
     public static final ItemAnim itemAnim = new ItemAnim();
 
+    @Config.Name("discord")
+    @Config.Comment("Отображение игры STPR: Despite Chernobyl и статуса «Разрабатывает» в Discord Rich Presence.")
+    public static final Discord discord = new Discord();
+
+    public static class Discord {
+
+        @Config.Comment("Показывать статус игры в локально запущенном Discord.")
+        public boolean enabled = true;
+
+        @Config.Comment("Application ID из Discord Developer Portal (discord.com/developers/applications). Имя приложения и иконка берутся из него.")
+        public String applicationId = "1575105806624493631";
+
+        @Config.Comment("Текст статуса под названием игры в Discord.")
+        public String statusText = "Разрабатывает";
+
+        @Config.Comment("Ключ загруженной иконки в Discord Developer Portal (Rich Presence -> Art Assets).")
+        public String iconAssetKey = "game_icon";
+
+        @Config.Comment("Подсказка при наведении на иконку в Discord.")
+        public String iconTooltip = "STPR: Despite Chernobyl";
+    }
+
     public static class ItemAnim {
 
         @Config.Comment("Показывать ролик в руках при применении предмета (если у предмета он есть).")

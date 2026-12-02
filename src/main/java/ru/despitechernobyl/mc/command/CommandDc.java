@@ -33,6 +33,8 @@ import ru.despitechernobyl.mc.tile.TileEntityLootContainer;
  *   /dc emission ...      выброс: включить, запустить, остановить, узнать фазу (см. EmissionCommands)
  *   /dc notify ...        окно сообщений: показать примеры уведомлений (см. NotifyCommands)
  *   /dc artifact ...      артефакты: список, сборка в контейнере, раздача по аномалиям (см. ArtifactCommands)
+ *   /dc money ...         баланс рублей: посмотреть, выдать, списать, задать (см. MoneyCommands)
+ *   /dc npc ...           торговцы Custom NPCs: профили, привязка, редактор (см. NpcCommands)
  */
 public class CommandDc extends CommandBase {
 
@@ -57,7 +59,12 @@ public class CommandDc extends CommandBase {
     @Override
     public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
         if (args.length == 0) {
-            throw new WrongUsageException(getUsage(sender));
+            CommandDcHelp.sendHelp(sender, null);
+            return;
+        }
+        if ("help".equalsIgnoreCase(args[0]) || "?".equals(args[0])) {
+            CommandDcHelp.sendHelp(sender, args.length >= 2 ? args[1] : null);
+            return;
         }
         EntityPlayerMP player = getCommandSenderAsPlayer(sender);
         switch (args[0]) {
@@ -90,6 +97,15 @@ public class CommandDc extends CommandBase {
                 break;
             case "artifact":
                 ru.despitechernobyl.mc.artifact.ArtifactCommands.execute(player, args);
+                break;
+            case "money":
+                ru.despitechernobyl.mc.economy.MoneyCommands.execute(server, sender, player, args);
+                break;
+            case "npc":
+                ru.despitechernobyl.mc.npc.NpcCommands.execute(player, args);
+                break;
+            case "quest":
+                ru.despitechernobyl.mc.quest.QuestCommands.execute(player, args);
                 break;
             default:
                 throw new WrongUsageException(getUsage(sender));
@@ -144,7 +160,10 @@ public class CommandDc extends CommandBase {
     public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
                                           @Nullable BlockPos targetPos) {
         if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args, Arrays.asList("info", "refill", "inv", "rad", "tox", "psi", "therm", "emission", "notify", "artifact"));
+            return getListOfStringsMatchingLastWord(args, Arrays.asList("help", "info", "refill", "inv", "rad", "tox", "psi", "therm", "emission", "notify", "artifact", "money", "npc", "quest"));
+        }
+        if (args.length == 2 && "help".equalsIgnoreCase(args[0])) {
+            return getListOfStringsMatchingLastWord(args, Arrays.asList("npc", "player", "zone", "world"));
         }
         return Collections.emptyList();
     }

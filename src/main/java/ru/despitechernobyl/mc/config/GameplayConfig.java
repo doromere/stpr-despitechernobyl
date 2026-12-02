@@ -53,6 +53,21 @@ public class GameplayConfig {
     @Config.Comment("Артефакты: появление в аномалиях после выброса. Какие артефакты, их свойства и где появляются: assets/despitechernobyl/artifacts.json. Проект: docs/33-artifacts-design.md.")
     public static final Artifacts artifacts = new Artifacts();
 
+    @Config.Name("stash")
+    @Config.Comment("Официальный личный схрон на базах: общий для всех официальных схронов игрока, предел по весу (по умолчанию 450 кг) и число строк сетки (по 9 клеток).")
+    public static final Stash stash = new Stash();
+
+    public static class Stash {
+
+        @Config.Comment("Максимальный суммарный вес предметов в официальном личном схроне игрока, кг.")
+        @Config.RangeDouble(min = 10.0, max = 10000.0)
+        public double maxWeightKg = 450.0;
+
+        @Config.Comment("Число строк в сетке личного схрона (при ширине 9 клеток; 36 строк = 324 клетки).")
+        @Config.RangeInt(min = 8, max = 64)
+        public int gridRows = 36;
+    }
+
     public static class Artifacts {
 
         @Config.Comment("Появляются ли артефакты в аномалиях после выброса. false: не появляются (команды /dc artifact spawn и batch всё равно работают).")
@@ -84,6 +99,13 @@ public class GameplayConfig {
 
         @Config.Comment("Убирать ли неподобранные артефакты, когда выходит срок или начинается новая партия. false: лежат, пока их не подберут. Берётся то, что лежит в загруженных частях мира; в выгруженных исчезнут при загрузке, когда срок уже вышел.")
         public boolean clearUnclaimed = true;
+
+        @Config.Comment("Изнашиваются ли изученные артефакты на поясе при выполнении своих задач (защита, вывод радиации, лечение, вес, скорость, выносливость).")
+        public boolean wearEnabled = true;
+
+        @Config.Comment("Множитель скорости износа изученных артефактов на поясе (1.0 = очень медленно, 0 = не изнашиваются, 2.0 = вдвое быстрее).")
+        @Config.RangeDouble(min = 0.0, max = 50.0)
+        public double wearScale = 1.0;
     }
 
     public static class Wear {

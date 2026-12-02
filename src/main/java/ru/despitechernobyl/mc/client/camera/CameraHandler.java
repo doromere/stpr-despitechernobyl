@@ -107,9 +107,10 @@ public final class CameraHandler {
     public static void onCameraSetup(EntityViewRenderEvent.CameraSetup event) {
         Minecraft mc = Minecraft.getMinecraft();
         EntityPlayerSP player = mc.player;
-        // Только вид от первого лица, только наш игрок, не во сне (с кроватью оси меняются).
+        // Только вид от первого лица, только наш игрок, не во сне (с кроватью оси меняются) и не в окне диалога с NPC.
         if (!ModConfig.camera.enabled || player == null || event.getEntity() != player
-                || mc.gameSettings.thirdPersonView != 0 || player.isPlayerSleeping()) {
+                || mc.gameSettings.thirdPersonView != 0 || player.isPlayerSleeping()
+                || ru.despitechernobyl.mc.client.npc.NpcDialogCamera.isDialogueOpen()) {
             return;
         }
         // partialTicks берём из события: на паузе игра замораживает его, и картинка не дрожит.

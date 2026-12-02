@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Запись состояния предмета в байты: износ (float), ступень (byte), модификации (число и имена). Общая для сетки и снаряжения. */
+/** Запись состояния предмета в байты: износ, ступень, модификации, изучение и эффективность артефакта. Общая для сетки и снаряжения. */
 final class StateCodec {
 
     private StateCodec() {
@@ -19,9 +19,11 @@ final class StateCodec {
         for (String mod : state.getMods()) {
             out.writeUTF(mod);
         }
+        out.writeBoolean(state.isStudied());
+        out.writeFloat(state.getEfficiency());
     }
 
-    /** Читает состояние: версия 1 без износа (100%), версия 2 только износ, версия 3 полное. */
+    /** Читает состояние: v1 без износа, v2 только износ, v3 +улучшения, v4 +изучение и эффективность артефакта. */
     static ItemState read(DataInputStream in, int version) throws IOException {
         if (version < 2) {
             return ItemState.NEW;
@@ -39,6 +41,11 @@ final class StateCodec {
         for (int i = 0; i < n; i++) {
             mods.add(in.readUTF());
         }
-        return new ItemState(condition, grade, mods);
+        if (version < 4) {
+            return new ItemState(condition, grade, mods);
+        }
+        boolean studied = in.readBoolean();
+        float efficiency = in.readFloat();
+        return new ItemState(condition, grade, mods, studied, efficiency);
     }
 }

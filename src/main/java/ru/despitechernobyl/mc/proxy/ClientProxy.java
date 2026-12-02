@@ -20,6 +20,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
+        ru.despitechernobyl.mc.client.branding.WindowBranding.apply();
         // Включаем загрузчик .obj для наших моделей (assets/despitechernobyl/models/block/*.obj).
         OBJLoader.INSTANCE.addDomain(Reference.MOD_ID);
         // предметы на земле: у артефактов с 3D-моделью рисуется модель, у остальных всё как раньше (mc/client/artifact)
@@ -55,6 +56,8 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void init(FMLInitializationEvent event) {
         super.init(event);
+        ru.despitechernobyl.mc.client.branding.WindowBranding.apply();
+        ru.despitechernobyl.mc.client.branding.DiscordPresence.start();
         // Клавиши регистрируются при загрузке мода, до чтения настроек управления игрока.
         CameraHandler.registerKeys();
         PdaHandler.init();
@@ -64,6 +67,7 @@ public class ClientProxy extends CommonProxy {
         net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntitySpecialRenderer(ru.despitechernobyl.mc.tile.TileEntityLootContainer.class,
                 new ru.despitechernobyl.mc.client.editor.TesrLootContainer());
         InventoryScreenHandler.init();
+        ru.despitechernobyl.mc.client.quest.QuestKey.init();
         ru.despitechernobyl.mc.client.quickuse.QuickUseKey.init();
         ru.despitechernobyl.mc.client.weapon.WeaponHandler.init();
         ClientCommandHandler.instance.registerCommand(new CommandPda());

@@ -93,6 +93,12 @@ public final class ArtifactText {
 
     /** Все свойства артефакта по порядку списка свойств (сначала полезные, потом вредные). */
     public static List<Line> lines(ArtifactSpec spec, boolean ru) {
+        return lines(spec, 1.0, ru);
+    }
+
+    /** Все свойства артефакта с учётом масштаба (эффективности изученного или поломки до 0%). */
+    public static List<Line> lines(ArtifactSpec spec, double scale, boolean ru) {
+        double safeScale = Math.max(0.0, scale);
         List<Line> good = new ArrayList<>();
         List<Line> bad = new ArrayList<>();
         for (ArtifactStat stat : ArtifactStat.values()) {
@@ -100,8 +106,9 @@ public final class ArtifactText {
                 if (e.getKey() != stat || e.getValue() == 0.0) {
                     continue;
                 }
+                double scaled = e.getValue() * safeScale;
                 boolean isGood = stat.benefit(e.getValue()) > 0.0;
-                Line line = new Line(label(stat, ru) + ": " + value(stat, e.getValue(), ru), isGood);
+                Line line = new Line(label(stat, ru) + ": " + value(stat, scaled, ru), isGood);
                 (isGood ? good : bad).add(line);
             }
         }

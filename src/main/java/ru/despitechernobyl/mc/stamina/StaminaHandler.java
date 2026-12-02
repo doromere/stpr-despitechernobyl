@@ -106,6 +106,18 @@ public final class StaminaHandler {
         return t == null ? capacityOf(player) : t.stamina.getValue();
     }
 
+    /** Тратится или восстанавливается ли сейчас выносливость (для износа артефактов на стамину). */
+    public static boolean isActive(EntityPlayerMP player) {
+        if (player == null || player.isSpectator()) {
+            return false;
+        }
+        if (player.isSprinting() && !player.capabilities.isFlying && !player.isRiding()) {
+            return true;
+        }
+        Tracked t = STATE.get(player.getUniqueID());
+        return t != null && !Float.isNaN(t.sentMax) && t.stamina.getValue() < t.sentMax - 0.5;
+    }
+
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof EntityPlayerMP)) {

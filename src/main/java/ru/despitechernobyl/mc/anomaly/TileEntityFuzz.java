@@ -114,8 +114,11 @@ public class TileEntityFuzz extends TileEntityAnomaly {
         }
         double rating = 0.0;
         if (entity instanceof EntityPlayerMP) {
-            PlayerInventory inv = PlayerInventoryHolder.of((EntityPlayerMP) entity);
+            EntityPlayerMP playerMp = (EntityPlayerMP) entity;
+            PlayerInventory inv = PlayerInventoryHolder.of(playerMp);
             rating = inv == null ? 0.0 : inv.protectionRating(HazardType.THERMAL);
+            ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearHazard(playerMp, HazardType.THERMAL,
+                    ru.despitechernobyl.core.artifact.ArtifactWear.ANOMALY_PULSE_FAST);
         }
         float damage = (float) FuzzRules.pulseDamage(GameplayConfig.anomaly.fuzzDamage, rating, GameplayConfig.anomaly.fuzzLevel);
         if (damage > 0.0F) {

@@ -15,15 +15,21 @@ public class PacketContainerOpen implements IMessage {
     private String nameKey = "";
     private int width;
     private int height;
+    private double maxWeight;
     private byte[] grid = new byte[0];
 
     public PacketContainerOpen() {
     }
 
     public PacketContainerOpen(BlockPos pos, String nameKey, int width, int height, byte[] grid) {
+        this(pos, nameKey, width, height, 0.0, grid);
+    }
+
+    public PacketContainerOpen(BlockPos pos, String nameKey, int width, int height, double maxWeight, byte[] grid) {
         this.pos = pos.toLong();
         this.width = width;
         this.height = height;
+        this.maxWeight = maxWeight;
         this.nameKey = nameKey;
         this.grid = grid;
     }
@@ -34,6 +40,7 @@ public class PacketContainerOpen implements IMessage {
         nameKey = ByteBufUtils.readUTF8String(buf);
         width = buf.readUnsignedByte();
         height = buf.readUnsignedByte();
+        maxWeight = buf.readDouble();
         grid = new byte[Math.min(buf.readableBytes(), buf.readUnsignedShort())];
         buf.readBytes(grid);
     }
@@ -44,6 +51,7 @@ public class PacketContainerOpen implements IMessage {
         ByteBufUtils.writeUTF8String(buf, nameKey);
         buf.writeByte(width);
         buf.writeByte(height);
+        buf.writeDouble(maxWeight);
         buf.writeShort(grid.length);
         buf.writeBytes(grid);
     }
@@ -51,7 +59,8 @@ public class PacketContainerOpen implements IMessage {
     public static class Handler implements IMessageHandler<PacketContainerOpen, IMessage> {
         @Override
         public IMessage onMessage(PacketContainerOpen message, MessageContext ctx) {
-            ClientContainerState.open(BlockPos.fromLong(message.pos), message.nameKey, message.width, message.height, message.grid);
+            ClientContainerState.open(BlockPos.fromLong(message.pos), message.nameKey,
+                    message.width, message.height, message.maxWeight, message.grid);
             return null;
         }
     }

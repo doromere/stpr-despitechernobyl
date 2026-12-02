@@ -71,16 +71,16 @@ public final class EquipmentLoadout {
         if (n == 0) {
             return ArtifactBuild.EMPTY;
         }
-        List<ArtifactSpec> worn = new ArrayList<>();
+        List<ArtifactBuild.Entry> worn = new ArrayList<>();
         ArtifactCatalog catalog = ArtifactCatalog.current();
         for (int i = 0; i < n; i++) {
             ItemSpec spec = get(SlotKind.ARTIFACT, i);
             ArtifactSpec artifact = spec == null ? null : catalog.get(spec.getId());
             if (artifact != null) {
-                worn.add(artifact);
+                worn.add(new ArtifactBuild.Entry(artifact, getState(SlotKind.ARTIFACT, i)));
             }
         }
-        return ArtifactBuild.of(worn);
+        return ArtifactBuild.ofEntries(worn);
     }
 
     /** Предмет в слоте или null (в том числе при неверном номере слота). */
@@ -103,7 +103,7 @@ public final class EquipmentLoadout {
     /** Меняет износ надетого предмета (износ, ремонт). false, если слот пуст или предмет не изнашивается. */
     public boolean setCondition(SlotKind kind, int index, float condition) {
         ItemSpec spec = get(kind, index);
-        if (spec == null || !spec.isDurable()) {
+        if (spec == null || !spec.hasCondition()) {
             return false;
         }
         return setState(kind, index, getState(kind, index).withCondition(condition));

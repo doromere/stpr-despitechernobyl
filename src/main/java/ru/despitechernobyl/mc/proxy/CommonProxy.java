@@ -16,9 +16,14 @@ public class CommonProxy {
 
     public void preInit(FMLPreInitializationEvent event) {
         ru.despitechernobyl.mc.artifact.ModArtifactCatalog.install();
+        ru.despitechernobyl.mc.npc.ModTraderCatalog.install();
+        ru.despitechernobyl.mc.quest.ModQuestCatalog.install();
         GameRegistry.registerTileEntity(TileEntityLootContainer.class,
                 new ResourceLocation(Reference.MOD_ID, "loot_container"));
         PlayerInventoryHolder.register();
+        ru.despitechernobyl.mc.stash.PlayerStashHolder.register();
+        ru.despitechernobyl.mc.quest.PlayerQuestHolder.register();
+        ru.despitechernobyl.mc.economy.PlayerBalance.register();
         PlayerRadiation.register();
         ru.despitechernobyl.mc.toxic.PlayerToxic.register();
         ru.despitechernobyl.mc.psi.PlayerPsi.register();
@@ -79,5 +84,6 @@ public class CommonProxy {
     }
 
     public void postInit(FMLPostInitializationEvent event) {
+        ru.despitechernobyl.mc.npc.CustomNpcGuard.hideRemovedItems();
     }
 }

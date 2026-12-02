@@ -63,6 +63,11 @@ public final class ThermalEvents {
         double rating = inv == null ? 0.0 : inv.protectionRating(HazardType.THERMAL);
         double perSecond = RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ, PlayerThermal.SETTINGS, rating,
                 HazardType.THERMAL);
+        if (inv != null && RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ,
+                PlayerThermal.SETTINGS, 0.0, HazardType.THERMAL) > 0.0) {
+            ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearHazard(player, HazardType.THERMAL,
+                    ru.despitechernobyl.core.artifact.ArtifactWear.HAZARD_ZONE_PER_SECOND * (PERIOD_TICKS / 20.0F));
+        }
         state.tick(PERIOD_TICKS / 20.0, perSecond);
         ThermalSync.sendIfChanged(player);
     }

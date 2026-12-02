@@ -42,6 +42,12 @@ public final class ArtifactDamageHandler {
         if (inv == null) {
             return;
         }
-        event.setAmount(reduce(event.getAmount(), inv.getLoadout().artifactRuptureResist()));
+        double resist = inv.getLoadout().artifactRuptureResist();
+        if (event.getAmount() > 0.0F && resist > 0.0) {
+            ArtifactWearHandler.wearStat((EntityPlayerMP) event.getEntityLiving(),
+                    ru.despitechernobyl.core.artifact.ArtifactStat.RUPTURE_RESIST,
+                    ru.despitechernobyl.core.artifact.ArtifactWear.COMBAT_HIT_WEAR);
+        }
+        event.setAmount(reduce(event.getAmount(), resist));
     }
 }

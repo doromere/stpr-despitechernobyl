@@ -44,14 +44,14 @@ public final class HudVisibility {
         ClientRegistry.registerKeyBinding(HIDE_HAND);
     }
 
-    /** Скрыты ли окна интерфейса (нажали F1). Окна мода проверяют это вместо ванильного hideGUI. */
+    /** Скрыты ли окна интерфейса (нажали F1 или открыт диалог с NPC). Окна мода проверяют это вместо ванильного hideGUI. */
     public static boolean isHidden() {
-        return TOGGLE.isHudHidden();
+        return TOGGLE.isHudHidden() || ru.despitechernobyl.mc.client.npc.NpcDialogCamera.isDialogueOpen();
     }
 
-    /** Скрыта ли рука с оружием (F1, потом клавиша «Скрыть руку»). */
+    /** Скрыта ли рука с оружием (F1 + Insert или открыт диалог с NPC). */
     public static boolean isHandHidden() {
-        return TOGGLE.isHandHidden();
+        return TOGGLE.isHandHidden() || ru.despitechernobyl.mc.client.npc.NpcDialogCamera.isDialogueOpen();
     }
 
     /** Нажатие F1. Вынесено в метод, чтобы его можно было проверить без клавиатуры. */
@@ -101,7 +101,7 @@ public final class HudVisibility {
      */
     @SubscribeEvent
     public static void onOverlay(RenderGameOverlayEvent.Pre event) {
-        if (!TOGGLE.isHudHidden()) {
+        if (!isHidden()) {
             return;
         }
         switch (event.getType()) {
@@ -119,7 +119,7 @@ public final class HudVisibility {
     @SubscribeEvent
     @SuppressWarnings("rawtypes")
     public static void onNameTag(RenderLivingEvent.Specials.Pre event) {
-        if (TOGGLE.isHudHidden()) {
+        if (isHidden()) {
             event.setCanceled(true);
         }
     }
@@ -127,7 +127,7 @@ public final class HudVisibility {
     /** Чёрная рамка на блоке, на который смотрит игрок. */
     @SubscribeEvent
     public static void onBlockOutline(DrawBlockHighlightEvent event) {
-        if (TOGGLE.isHudHidden()) {
+        if (isHidden()) {
             event.setCanceled(true);
         }
     }
@@ -138,7 +138,7 @@ public final class HudVisibility {
      */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onHand(RenderHandEvent event) {
-        if (TOGGLE.isHandHidden()) {
+        if (isHandHidden()) {
             event.setCanceled(true);
         }
     }

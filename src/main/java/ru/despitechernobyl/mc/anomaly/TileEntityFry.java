@@ -119,8 +119,11 @@ public class TileEntityFry extends TileEntityAnomaly {
             }
             double rating = 0.0;
             if (entity instanceof EntityPlayerMP) {
-                PlayerInventory inv = PlayerInventoryHolder.of((EntityPlayerMP) entity);
+                EntityPlayerMP playerMp = (EntityPlayerMP) entity;
+                PlayerInventory inv = PlayerInventoryHolder.of(playerMp);
                 rating = inv == null ? 0.0 : inv.protectionRating(HazardType.THERMAL);
+                ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearHazard(playerMp, HazardType.THERMAL,
+                        ru.despitechernobyl.core.artifact.ArtifactWear.ANOMALY_PULSE_FAST);
             }
             // поджигаем, только если ещё не горит: если сбрасывать горение на каждом ударе (раз в 5 тиков), ванильный огонь бил бы на каждом
             // ударе (4 здоровья в секунду вместо одного); так горящий получает свою секунду огня один раз в секунду, как обычно

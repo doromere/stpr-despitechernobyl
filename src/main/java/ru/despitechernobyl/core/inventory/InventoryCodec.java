@@ -15,7 +15,7 @@ import java.util.Map;
  */
 public final class InventoryCodec {
 
-    private static final int VERSION = 3; // 2: состояние в процентах; 3: ступень улучшения и модификации; старые версии читаются как 100% без улучшений
+    private static final int VERSION = 4; // 2: износ; 3: улучшения; 4: изучение и эффективность артефактов
     private static final int MAX_STACKS = 4096;
 
     private InventoryCodec() {

@@ -79,7 +79,7 @@ public final class Repair {
         private final ItemSpec spec;
         private final ItemState state;
 
-        Candidate(Target target, ItemSpec spec, ItemState state) {
+        public Candidate(Target target, ItemSpec spec, ItemState state) {
             this.target = target;
             this.spec = spec;
             this.state = state;
@@ -197,6 +197,11 @@ public final class Repair {
     /** Подходит ли ремнабор к предмету: предмет подлежит ремонту, ремнабор того же класса. */
     public static boolean kitFits(ItemSpec gear, ItemSpec kit) {
         return gear != null && kit != null && gear.isRepairable() && kit.isRepairKit() && gear.getRepairClass().equals(kit.getRepairClass());
+    }
+
+    /** Можно ли починить предмет у НПС-техника: предмет изнашивается и сам не является ремнабором. */
+    public static boolean isTechnicianRepairable(ItemSpec spec) {
+        return spec != null && spec.isDurable() && !spec.isRepairKit();
     }
 
     /** Сколько процентов возвращает одно использование ремнабора. */

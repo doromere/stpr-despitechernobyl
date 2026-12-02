@@ -3,6 +3,7 @@ package ru.despitechernobyl.core.artifact;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.Map;
+import ru.despitechernobyl.core.inventory.ItemState;
 import ru.despitechernobyl.core.radiation.HazardType;
 
 /**
@@ -28,6 +29,29 @@ public final class ArtifactBuild {
         this.totals = totals;
     }
 
+    /** Артефакт в ячейке вместе с коэффициентом его эффективности и состояния (из {@link ItemState#artifactScale()}). */
+    public static final class Entry {
+        private final ArtifactSpec spec;
+        private final double scale;
+
+        public Entry(ArtifactSpec spec, ItemState state) {
+            this(spec, state == null ? 1.0 : state.artifactScale());
+        }
+
+        public Entry(ArtifactSpec spec, double scale) {
+            this.spec = spec;
+            this.scale = Math.max(0.0, scale);
+        }
+
+        public ArtifactSpec getSpec() {
+            return spec;
+        }
+
+        public double getScale() {
+            return scale;
+        }
+    }
+
     public static ArtifactBuild of(Collection<ArtifactSpec> worn) {
         EnumMap<ArtifactStat, Double> sum = new EnumMap<>(ArtifactStat.class);
         for (ArtifactSpec spec : worn) {
@@ -36,6 +60,23 @@ public final class ArtifactBuild {
             }
             for (Map.Entry<ArtifactStat, Double> e : spec.getEffects().entrySet()) {
                 sum.merge(e.getKey(), e.getValue(), Double::sum);
+            }
+        }
+        return new ArtifactBuild(sum);
+    }
+
+    /** Собирает свойства с учётом эффективности изученных артефактов и поломки до 0%. */
+    public static ArtifactBuild ofEntries(Collection<Entry> worn) {
+        if (worn == null || worn.isEmpty()) {
+            return EMPTY;
+        }
+        EnumMap<ArtifactStat, Double> sum = new EnumMap<>(ArtifactStat.class);
+        for (Entry entry : worn) {
+            if (entry == null || entry.spec == null || entry.scale <= 0.0) {
+                continue;
+            }
+            for (Map.Entry<ArtifactStat, Double> e : entry.spec.getEffects().entrySet()) {
+                sum.merge(e.getKey(), e.getValue() * entry.scale, Double::sum);
             }
         }
         return new ArtifactBuild(sum);

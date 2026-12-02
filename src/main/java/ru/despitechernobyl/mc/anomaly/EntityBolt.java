@@ -34,6 +34,10 @@ public class EntityBolt extends EntityThrowable {
 
     @Override
     public void onUpdate() {
+        if (!world.isRemote && (ticksExisted % 4 == 0) && getThrower() instanceof net.minecraft.entity.player.EntityPlayerMP) {
+            ru.despitechernobyl.mc.quest.QuestService.onBoltAt(
+                    (net.minecraft.entity.player.EntityPlayerMP) getThrower(), posX, posY, posZ);
+        }
         if (landed > 0) {
             // лежит на месте и ждёт: двигаться не надо, но аномалии продолжают видеть его (и могут подбросить или втянуть)
             landed++;
@@ -58,6 +62,10 @@ public class EntityBolt extends EntityThrowable {
         motionY = 0.0;
         motionZ = 0.0;
         landed = 1;
+        if (!world.isRemote && getThrower() instanceof net.minecraft.entity.player.EntityPlayerMP) {
+            ru.despitechernobyl.mc.quest.QuestService.onBoltAt(
+                    (net.minecraft.entity.player.EntityPlayerMP) getThrower(), posX, posY, posZ);
+        }
         if (world.isRemote) {
             for (int i = 0; i < 3; i++) {
                 world.spawnParticle(net.minecraft.util.EnumParticleTypes.CRIT, posX, posY, posZ, (rand.nextDouble() - 0.5) * 0.1, 0.05, (rand.nextDouble() - 0.5) * 0.1);

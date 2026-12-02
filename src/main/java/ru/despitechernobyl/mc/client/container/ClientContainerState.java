@@ -32,13 +32,19 @@ public final class ClientContainerState {
         return pos;
     }
 
-    /** Вызывается из сетевого потока: переносим работу в главный поток клиента и открываем окно. */
     public static void open(final BlockPos newPos, final String newNameKey, final int width, final int height, final byte[] data) {
+        open(newPos, newNameKey, width, height, 0.0, data);
+    }
+
+    /** Вызывается из сетевого потока: переносим работу в главный поток клиента и открываем окно. */
+    public static void open(final BlockPos newPos, final String newNameKey, final int width, final int height,
+                            final double maxWeight, final byte[] data) {
         Minecraft.getMinecraft().addScheduledTask(() -> {
             try {
-                grid = GridCodec.decode(data, width, height, ModItemCatalog.get());
+                grid = GridCodec.decode(data, width, height, maxWeight, ModItemCatalog.get());
             } catch (IllegalArgumentException e) {
-                grid = new InventoryGrid(Math.max(1, width), Math.max(1, height), ru.despitechernobyl.core.inventory.InventoryDefaults.ALLOW_ROTATION);
+                grid = new InventoryGrid(Math.max(1, width), Math.max(1, height),
+                        ru.despitechernobyl.core.inventory.InventoryDefaults.ALLOW_ROTATION, maxWeight);
             }
             nameKey = newNameKey;
             pos = newPos;
@@ -46,12 +52,12 @@ public final class ClientContainerState {
         });
     }
 
-    /** Новое содержимое открытого контейнера. */
+    /** Новое содержимое открытого контейнера (с сохранением размера и предела веса). */
     public static void update(final byte[] data) {
         Minecraft.getMinecraft().addScheduledTask(() -> {
             InventoryGrid old = grid;
             try {
-                grid = GridCodec.decode(data, old.getWidth(), old.getHeight(), ModItemCatalog.get());
+                grid = GridCodec.decode(data, old.getWidth(), old.getHeight(), old.getMaxWeight(), ModItemCatalog.get());
             } catch (IllegalArgumentException e) {
                 // мусор: остаётся прежнее
             }

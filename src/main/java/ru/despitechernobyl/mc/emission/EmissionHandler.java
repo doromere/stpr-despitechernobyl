@@ -76,6 +76,9 @@ public final class EmissionHandler {
             if (e.getType() == EmissionEvent.Type.WAVE_START || e.getType() == EmissionEvent.Type.END) {
                 LETHAL_HIT.clear();
             }
+            if (e.getType() == EmissionEvent.Type.WAVE_START) {
+                ru.despitechernobyl.mc.quest.QuestService.onEmissionWaveStarted(server);
+            }
             for (EntityPlayerMP player : server.getPlayerList().getPlayers()) {
                 boolean covered = player.dimension != 0 || ShelterCheck.isCovered(player.world, player);
                 if (e.getType() == EmissionEvent.Type.PULSE && player.dimension == 0) {
@@ -89,6 +92,7 @@ public final class EmissionHandler {
             if (e.getType() == EmissionEvent.Type.END) {
                 // выброс закончился: в аномалиях появляются артефакты (только после выброса, см. docs/33-artifacts-design.md)
                 ru.despitechernobyl.mc.artifact.ArtifactSpawner.onEmissionEnd(world);
+                ru.despitechernobyl.mc.npc.NpcTraderWorldData.onEmissionEnd(world);
             }
         }
     }

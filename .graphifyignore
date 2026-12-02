@@ -1,0 +1,17 @@
+# .graphifyignore — файлы исключённые из построения графа
+# (аналог .gitignore, но для graphify extract)
+
+art/
+run/
+build/
+.gradle/
+*.glb
+*.blend
+*.blend1
+*.ogg
+*.mp3
+*.dds
+*.png
+__pycache__/
+*.class
+*.jar

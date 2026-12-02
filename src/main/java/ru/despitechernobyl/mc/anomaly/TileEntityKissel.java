@@ -89,8 +89,11 @@ public class TileEntityKissel extends TileEntityAnomaly {
         }
         double rating = 0.0;
         if (entity instanceof EntityPlayerMP) {
-            PlayerInventory inv = PlayerInventoryHolder.of((EntityPlayerMP) entity);
+            EntityPlayerMP playerMp = (EntityPlayerMP) entity;
+            PlayerInventory inv = PlayerInventoryHolder.of(playerMp);
             rating = inv == null ? 0.0 : inv.protectionRating(HazardType.CHEMICAL);
+            ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearHazard(playerMp, HazardType.CHEMICAL,
+                    ru.despitechernobyl.core.artifact.ArtifactWear.ANOMALY_PULSE_HALF);
         }
         double perSecond = cyanNow ? GameplayConfig.anomaly.kisselCyanDamage : GameplayConfig.anomaly.kisselDamage;
         int level = cyanNow ? GameplayConfig.anomaly.kisselCyanLevel : GameplayConfig.anomaly.kisselLevel;

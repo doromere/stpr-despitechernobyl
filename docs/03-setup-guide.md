@@ -34,7 +34,7 @@ cd stpr-despitechernobyl
 
 | Команда | Что делает |
 |---|---|
-| `gradlew build` | Собирает мод в `build/libs/despitechernobyl-0.1.0.jar` |
+| `gradlew build` | Собирает мод в `build/libs/despitechernobyl-0.2.0.jar` |
 | `gradlew runClient` | Запускает Minecraft с модом |
 | `gradlew runServer` | Запускает тестовый сервер (нужно принять EULA в `run/eula.txt`) |
 | `gradlew clean` | Очищает результаты сборки |

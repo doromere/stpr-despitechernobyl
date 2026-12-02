@@ -63,6 +63,11 @@ public final class PsiEvents {
         double rating = inv == null ? 0.0 : inv.protectionRating(HazardType.PSIONIC);
         double perSecond = RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ, PlayerPsi.SETTINGS, rating,
                 HazardType.PSIONIC);
+        if (inv != null && RadiationZones.dosePerSecondAt(player.world, player.posX, player.posY, player.posZ,
+                PlayerPsi.SETTINGS, 0.0, HazardType.PSIONIC) > 0.0) {
+            ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearHazard(player, HazardType.PSIONIC,
+                    ru.despitechernobyl.core.artifact.ArtifactWear.HAZARD_ZONE_PER_SECOND * (PERIOD_TICKS / 20.0F));
+        }
         state.tick(PERIOD_TICKS / 20.0, perSecond);
         PsiSync.sendIfChanged(player);
     }

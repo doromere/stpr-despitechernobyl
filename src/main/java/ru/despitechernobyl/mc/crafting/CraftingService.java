@@ -398,6 +398,11 @@ public final class CraftingService {
                 notice = NOTICE_DROPPED;
             }
             ModNetwork.syncInventory(player);
+            ru.despitechernobyl.mc.quest.QuestService.onItemCrafted(
+                    player,
+                    session.recipe.getResult().getItemId(),
+                    session.recipe.getResult().getCount()
+            );
         }
         sendState(player, notice);
     }

@@ -19,6 +19,7 @@ public final class ClientConfigSync {
     public static void onConfigChanged(ConfigChangedEvent.OnConfigChangedEvent event) {
         if (Reference.MOD_ID.equals(event.getModID())) {
             ConfigManager.sync(Reference.MOD_ID, Config.Type.INSTANCE);
+            ru.despitechernobyl.mc.client.branding.DiscordPresence.requestRefresh();
         }
     }
 

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "despitechernobyl:official_stash" },
+    "facing=east":  { "model": "despitechernobyl:official_stash", "y": 90 },
+    "facing=south": { "model": "despitechernobyl:official_stash", "y": 180 },
+    "facing=west":  { "model": "despitechernobyl:official_stash", "y": 270 }
+  }
+}

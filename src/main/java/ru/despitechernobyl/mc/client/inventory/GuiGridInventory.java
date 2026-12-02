@@ -625,6 +625,7 @@ public class GuiGridInventory extends GuiCanvasScreen {
                 filled++;
                 boolean dim = holding && !heldFromGrid && heldKind == SlotKind.ARTIFACT && heldIndex == i;
                 drawItem(artifact, 1, c.x0 + 3, c.y0 + 3, ARTIFACT_CELL - 6, ARTIFACT_CELL - 6, dim, 40);
+                drawItemCondition(artifact, inv.getLoadout().getState(SlotKind.ARTIFACT, i), c.x0 + ARTIFACT_CELL - 3, c.y0 + 3, 10.5F);
             }
             if (hitType == HIT_SLOT && hitSlot == c && !holding) {
                 selectBox(c.x0, c.y0, c.x1, c.y1);

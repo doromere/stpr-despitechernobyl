@@ -1,0 +1,226 @@
+{
+  "_comment": "Профили торговцев, скупщиков, техников и медиков для Despite Chernobyl. Привязываются к NPC в мире командой /dc npc assign <id> или через /dc npc edit. role: trader (только продаёт товары) | buyer (только скупает у игрока) | technician (чинит за деньги и продаёт товары для ремонта/крафта), restockMinutes: через сколько минут обновляется склад (0 = только после выброса или вручную), restockOnEmission: обновлять после выброса, buyMultiplier: общая наценка/скидка, categoryMultipliers: наценка по категориям (meds, food, gear, misc), medic: лечение и снятие заражений в диалоге за рубли, repair: { pricePerPercent } цена ремонта у техника за 1%, maxStock: -1 бесконечно, buybackOffers: список скупки для role=buyer.",
+  "traders": [
+    {
+      "id": "trader_general",
+      "displayName": "Торговец",
+      "roleLabel": "Торговец",
+      "greeting": "Заходи, сталкер. Всё по делу: припасы, мелочёвка, да пара комплектов на выход.",
+      "restockMinutes": 30,
+      "restockOnEmission": true,
+      "buyMultiplier": 1.0,
+      "sellMultiplier": 0.5,
+      "minSellCondition": 20.0,
+      "categoryMultipliers": {
+        "meds": 1.0,
+        "food": 1.0,
+        "gear": 1.0,
+        "misc": 1.0
+      },
+      "medic": {
+        "enabled": false,
+        "price": 0
+      },
+      "offers": [
+        { "itemId": "despitechernobyl:bandage", "count": 1, "price": 120, "maxStock": 20, "category": "meds" },
+        { "itemId": "despitechernobyl:medkit", "count": 1, "price": 450, "maxStock": 10, "category": "meds" },
+        { "itemId": "despitechernobyl:anti_rad", "count": 1, "price": 550, "maxStock": 8, "category": "meds" },
+        { "itemId": "despitechernobyl:canned_food", "count": 1, "price": 180, "maxStock": 16, "category": "food" },
+        { "itemId": "despitechernobyl:bolt", "count": 4, "price": 60, "maxStock": -1, "category": "misc" },
+        { "itemId": "despitechernobyl:gas_mask_filter", "count": 1, "price": 320, "maxStock": 12, "category": "gear" },
+        { "itemId": "despitechernobyl:backpack_small", "count": 1, "price": 1400, "maxStock": 3, "category": "gear" },
+        { "itemId": "despitechernobyl:battery", "count": 1, "price": 220, "maxStock": 10, "category": "misc" }
+      ]
+    },
+    {
+      "id": "medic_zone",
+      "displayName": "Доктор",
+      "roleLabel": "Медик",
+      "greeting": "Ранен или нахватался фона? Садись, осмотрю. Препараты тоже есть — свежие, не просрочка.",
+      "restockMinutes": 25,
+      "restockOnEmission": true,
+      "buyMultiplier": 1.0,
+      "sellMultiplier": 0.45,
+      "minSellCondition": 25.0,
+      "categoryMultipliers": {
+        "meds": 0.9,
+        "food": 1.1
+      },
+      "medic": {
+        "enabled": true,
+        "price": 350,
+        "healHealth": true,
+        "clearRadiation": true,
+        "clearToxic": true,
+        "clearPsi": true,
+        "clearThermal": true
+      },
+      "offers": [
+        { "itemId": "despitechernobyl:bandage", "count": 1, "price": 110, "maxStock": 30, "category": "meds" },
+        { "itemId": "despitechernobyl:medkit", "count": 1, "price": 420, "maxStock": 14, "category": "meds" },
+        { "itemId": "despitechernobyl:anti_rad", "count": 1, "price": 500, "maxStock": 12, "category": "meds" },
+        { "itemId": "despitechernobyl:antidote", "count": 1, "price": 600, "maxStock": 10, "category": "meds" },
+        { "itemId": "despitechernobyl:psi_blocker", "count": 1, "price": 750, "maxStock": 8, "category": "meds" },
+        { "itemId": "despitechernobyl:cooling_gel", "count": 1, "price": 650, "maxStock": 8, "category": "meds" }
+      ]
+    },
+    {
+      "id": "trader_gear",
+      "displayName": "Снабженец",
+      "roleLabel": "Снаряжение",
+      "greeting": "Защита в Зоне — не роскошь, а второй шанс. Смотри, что есть на складе.",
+      "restockMinutes": 45,
+      "restockOnEmission": true,
+      "buyMultiplier": 1.0,
+      "sellMultiplier": 0.55,
+      "minSellCondition": 25.0,
+      "categoryMultipliers": {
+        "gear": 1.0,
+        "misc": 1.0
+      },
+      "medic": {
+        "enabled": false,
+        "price": 0
+      },
+      "offers": [
+        { "itemId": "despitechernobyl:suit_stalker", "count": 1, "price": 4500, "maxStock": 2, "category": "gear" },
+        { "itemId": "despitechernobyl:suit_hazmat", "count": 1, "price": 6800, "maxStock": 2, "category": "gear" },
+        { "itemId": "despitechernobyl:backpack_large", "count": 1, "price": 3200, "maxStock": 2, "category": "gear" },
+        { "itemId": "despitechernobyl:artifact_container", "count": 1, "price": 2900, "maxStock": 2, "category": "gear" },
+        { "itemId": "despitechernobyl:detector_echo", "count": 1, "price": 2200, "maxStock": 3, "category": "gear" },
+        { "itemId": "despitechernobyl:repair_kit_armor_light", "count": 1, "price": 900, "maxStock": 5, "category": "gear" },
+        { "itemId": "despitechernobyl:repair_kit_armor_medium", "count": 1, "price": 1400, "maxStock": 4, "category": "gear" },
+        { "itemId": "despitechernobyl:repair_kit_armor_heavy", "count": 1, "price": 2100, "maxStock": 3, "category": "gear" }
+      ]
+    },
+    {
+      "id": "fence_junk",
+      "role": "buyer",
+      "displayName": "Скупщик",
+      "roleLabel": "Скупщик",
+      "dialogId": "dialog_fence",
+      "greeting": "Тащи сюда всё, что в Зоне без дела валяется: хлам, детали, документы да артефакты. Лишнего не спрошу, состояние железа мне без разницы — расчёт сразу в рублях.",
+      "restockMinutes": 0,
+      "restockOnEmission": false,
+      "medic": {
+        "enabled": false,
+        "price": 0
+      },
+      "offers": [],
+      "buybackOffers": [
+        { "itemId": "despitechernobyl:scrap_metal", "price": 75, "category": "junk" },
+        { "itemId": "despitechernobyl:verevka", "price": 60, "category": "junk" },
+        { "itemId": "despitechernobyl:cloth", "price": 85, "category": "junk" },
+        { "itemId": "despitechernobyl:battery", "price": 110, "category": "junk" },
+        { "itemId": "despitechernobyl:motok_mednoy", "price": 120, "category": "junk" },
+        { "itemId": "despitechernobyl:banka_kanifol", "price": 130, "category": "junk" },
+        { "itemId": "despitechernobyl:tect_osnov", "price": 150, "category": "junk" },
+        { "itemId": "despitechernobyl:stal_praz", "price": 160, "category": "junk" },
+        { "itemId": "despitechernobyl:electronics", "price": 240, "category": "junk" },
+        { "itemId": "despitechernobyl:reagent", "price": 260, "category": "junk" },
+        { "itemId": "despitechernobyl:microchip", "price": 320, "category": "junk" },
+        { "itemId": "despitechernobyl:ballon", "price": 380, "category": "junk" },
+        { "itemId": "despitechernobyl:classified_documents", "price": 750, "category": "junk" },
+        { "itemId": "despitechernobyl:notebook_prise", "price": 950, "category": "junk" },
+        { "itemId": "despitechernobyl:black_box", "price": 1100, "category": "junk" },
+        { "itemId": "despitechernobyl:nestab_anom_pribor", "price": 1400, "category": "junk" },
+        { "itemId": "despitechernobyl:slug", "price": 1200, "category": "artifact" },
+        { "itemId": "despitechernobyl:ember", "price": 1500, "category": "artifact" },
+        { "itemId": "despitechernobyl:porcupine", "price": 1800, "category": "artifact" },
+        { "itemId": "despitechernobyl:spark", "price": 2100, "category": "artifact" },
+        { "itemId": "despitechernobyl:spring", "price": 2600, "category": "artifact" },
+        { "itemId": "despitechernobyl:pustyshka", "price": 3200, "category": "artifact" },
+        { "itemId": "despitechernobyl:zone_heart", "price": 4500, "category": "artifact" }
+      ]
+    },
+    {
+      "id": "tech_repair",
+      "role": "technician",
+      "displayName": "Техник",
+      "roleLabel": "Техник",
+      "dialogId": "dialog_tech",
+      "greeting": "Заноси, поглядим на твой хлам. Залатать броню или ствол могу прямо на месте за рубли — быстро и без лишних вопросов. А если сам любишь ковыряться у верстака, бери ремнаборы и расходники со стола.",
+      "restockMinutes": 30,
+      "restockOnEmission": true,
+      "buyMultiplier": 1.0,
+      "medic": {
+        "enabled": false,
+        "price": 0
+      },
+      "repair": {
+        "pricePerPercent": 12
+      },
+      "offers": [
+        { "itemId": "despitechernobyl:repair_kit_armor_light", "count": 1, "price": 900, "maxStock": 4, "category": "gear" },
+        { "itemId": "despitechernobyl:repair_kit_armor_medium", "count": 1, "price": 1400, "maxStock": 3, "category": "gear" },
+        { "itemId": "despitechernobyl:repair_kit_armor_heavy", "count": 1, "price": 2100, "maxStock": 2, "category": "gear" },
+        { "itemId": "despitechernobyl:repair_kit_pistol", "count": 1, "price": 700, "maxStock": 4, "category": "gear" },
+        { "itemId": "despitechernobyl:repair_kit_smg", "count": 1, "price": 1100, "maxStock": 3, "category": "gear" },
+        { "itemId": "despitechernobyl:repair_kit_rifle", "count": 1, "price": 1500, "maxStock": 3, "category": "gear" },
+        { "itemId": "despitechernobyl:repair_kit_mg", "count": 1, "price": 1900, "maxStock": 2, "category": "gear" },
+        { "itemId": "despitechernobyl:upgrade_kit_armor_light", "count": 1, "price": 1200, "maxStock": 3, "category": "gear" },
+        { "itemId": "despitechernobyl:upgrade_kit_armor_medium", "count": 1, "price": 1800, "maxStock": 2, "category": "gear" },
+        { "itemId": "despitechernobyl:upgrade_kit_armor_heavy", "count": 1, "price": 2600, "maxStock": 2, "category": "gear" },
+        { "itemId": "despitechernobyl:tarpaulin_sheet", "count": 1, "price": 220, "maxStock": 8, "category": "misc" },
+        { "itemId": "despitechernobyl:reinforced_fabric", "count": 1, "price": 340, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:synthetic_fabric", "count": 1, "price": 480, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:textile_glue", "count": 1, "price": 180, "maxStock": 8, "category": "misc" },
+        { "itemId": "despitechernobyl:polyurethane_glue", "count": 1, "price": 280, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:dismacol_glue", "count": 1, "price": 400, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:sewing_kit", "count": 1, "price": 260, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:degreaser", "count": 1, "price": 240, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:gun_oil", "count": 1, "price": 200, "maxStock": 8, "category": "misc" },
+        { "itemId": "despitechernobyl:grease", "count": 1, "price": 260, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:cleaning_tips", "count": 1, "price": 210, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:cleaning_rod", "count": 1, "price": 320, "maxStock": 4, "category": "misc" },
+        { "itemId": "despitechernobyl:scrap_metal", "count": 2, "price": 280, "maxStock": 12, "category": "misc" },
+        { "itemId": "despitechernobyl:cloth", "count": 2, "price": 220, "maxStock": 12, "category": "misc" },
+        { "itemId": "despitechernobyl:electronics", "count": 1, "price": 450, "maxStock": 8, "category": "misc" },
+        { "itemId": "despitechernobyl:reagent", "count": 1, "price": 360, "maxStock": 8, "category": "misc" },
+        { "itemId": "despitechernobyl:banka_kanifol", "count": 1, "price": 240, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:motok_mednoy", "count": 1, "price": 220, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:tect_osnov", "count": 1, "price": 270, "maxStock": 6, "category": "misc" },
+        { "itemId": "despitechernobyl:stal_praz", "count": 1, "price": 290, "maxStock": 6, "category": "misc" }
+      ]
+    },
+    {
+      "id": "scientist_zone",
+      "role": "scientist",
+      "displayName": "Учёный",
+      "roleLabel": "Учёный",
+      "dialogId": "dialog_scientist",
+      "greeting": "Есть неизученные артефакты? Анализатор готов: проверка идёт мгновенно, данные сразу занесут образец в реестр вашего КПК.",
+      "restockMinutes": 0,
+      "restockOnEmission": false,
+      "medic": {
+        "enabled": false,
+        "price": 0
+      },
+      "research": {
+        "priceMultiplier": 1.0,
+        "rarityPrices": {
+          "common": 300,
+          "uncommon": 600,
+          "rare": 1200,
+          "epic": 2500
+        }
+      },
+      "offers": []
+    },
+    {
+      "id": "stalker_guide",
+      "role": "quest_giver",
+      "displayName": "Проводник",
+      "roleLabel": "Сталкер",
+      "dialogId": "dialog_guide",
+      "greeting": "Держись ближе к укрытиям, сталкер. Если нужна работа или хочешь узнать, как устроен Правый берег — спрашивай.",
+      "restockMinutes": 0,
+      "restockOnEmission": false,
+      "medic": {
+        "enabled": false,
+        "price": 0
+      },
+      "offers": []
+    }
+  ]
+}

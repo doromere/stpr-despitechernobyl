@@ -546,7 +546,10 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         if (spec.isRepairKit()) {
             return Repair.usesLeft(spec, state.getCondition()) + "/" + spec.getRepairUses();
         }
-        return spec.isDurable() ? Math.round(state.getCondition()) + "%" : null;
+        if (spec.isDurable() || (spec.isArtifact() && (state.isStudied() || state.getCondition() < Condition.MAX))) {
+            return Math.round(state.getCondition()) + "%";
+        }
+        return null;
     }
 
     /** Подпись ступени улучшения «+3» (пусто у предметов без улучшений и на ступени 0). */
@@ -750,10 +753,12 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         if (spec.isRepairKit()) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.kit_uses", Repair.usesLeft(spec, condition), spec.getRepairUses()));
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.kit_repairs", I18n.format("ui.despitechernobyl.repair.class." + spec.getRepairClass())));
-        } else if (spec.isDurable()) {
+        } else if (spec.isDurable() || (spec.isArtifact() && (state.isStudied() || condition < Condition.MAX))) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.condition", Math.round(condition) + "%"));
             if (Condition.isBroken(condition)) {
-                lines.add(I18n.format("gui.despitechernobyl.inventory.tip.broken"));
+                lines.add(spec.isArtifact()
+                        ? (BAD_MARK + I18n.format("gui.despitechernobyl.inventory.tip.artifact_broken"))
+                        : I18n.format("gui.despitechernobyl.inventory.tip.broken"));
             }
             if (spec.isRepairable()) {
                 lines.add(I18n.format("gui.despitechernobyl.inventory.tip.repair_class", I18n.format("ui.despitechernobyl.repair.class." + spec.getRepairClass())));
@@ -818,17 +823,24 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         if (spec.getStaminaBonus() > 0.0) {
             lines.add(I18n.format("ui.despitechernobyl.pack.stamina", (int) spec.getStaminaBonus()));
         }
-        addArtifactLines(lines, spec);
+        addArtifactLines(lines, spec, state);
         return lines;
     }
 
-    /** Артефакт: его свойства (плюсы зелёным, минусы красным) и где они действуют; контейнер артефактов: сколько в нём ячеек. */
-    private void addArtifactLines(List<String> lines, ItemSpec spec) {
+    /** Артефакт: статус изучения, эффективность, свойства с учётом масштаба и где они действуют; контейнер артефактов: сколько в нём ячеек. */
+    private void addArtifactLines(List<String> lines, ItemSpec spec, ItemState state) {
         ArtifactCatalog catalog = ArtifactCatalog.current();
         ArtifactSpec artifact = catalog.get(spec.getId());
         if (artifact != null) {
             boolean ru = mc.gameSettings.language != null && mc.gameSettings.language.toLowerCase(Locale.ROOT).startsWith("ru");
-            for (ArtifactText.Line line : ArtifactText.lines(artifact, ru)) {
+            if (state != null && state.isStudied()) {
+                lines.add(GOOD_MARK + I18n.format("gui.despitechernobyl.inventory.tip.artifact_studied",
+                        Math.round(state.getEfficiency()) + "%"));
+            } else {
+                lines.add(BAD_MARK + I18n.format("gui.despitechernobyl.inventory.tip.artifact_unstudied"));
+            }
+            double scale = state == null ? 1.0 : state.artifactScale();
+            for (ArtifactText.Line line : ArtifactText.lines(artifact, scale, ru)) {
                 lines.add((line.isGood() ? GOOD_MARK : BAD_MARK) + line.getText());
             }
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.artifact_works"));

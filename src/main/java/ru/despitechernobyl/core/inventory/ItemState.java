@@ -13,16 +13,22 @@ import java.util.TreeSet;
  */
 public final class ItemState {
 
-    /** Новый предмет: 100%, без улучшений. */
-    public static final ItemState NEW = new ItemState(Condition.MAX, 0, Collections.<String>emptyList());
+    /** Новый предмет: 100%, без улучшений и изучения. */
+    public static final ItemState NEW = new ItemState(Condition.MAX, 0, Collections.<String>emptyList(), false, Condition.MAX);
 
     public static final int MAX_MODS = 8;
 
     private final float condition;
     private final int grade;
     private final List<String> mods; // отсортирован, без повторов
+    private final boolean studied;
+    private final float efficiency; // 0..100 у изученного артефакта; у неизученного не используется (100)
 
     public ItemState(float condition, int grade, Collection<String> mods) {
+        this(condition, grade, mods, false, Condition.MAX);
+    }
+
+    public ItemState(float condition, int grade, Collection<String> mods, boolean studied, float efficiency) {
         this.condition = Condition.clamp(condition);
         this.grade = Math.max(0, Math.min(99, grade));
         TreeSet<String> sorted = new TreeSet<>();
@@ -34,11 +40,13 @@ public final class ItemState {
             }
         }
         this.mods = Collections.unmodifiableList(new ArrayList<>(sorted));
+        this.studied = studied;
+        this.efficiency = studied ? Condition.clamp(efficiency) : Condition.MAX;
     }
 
     /** Состояние только с износом (без улучшений). */
     public static ItemState of(float condition) {
-        return new ItemState(condition, 0, Collections.<String>emptyList());
+        return new ItemState(condition, 0, Collections.<String>emptyList(), false, Condition.MAX);
     }
 
     public float getCondition() {
@@ -59,33 +67,58 @@ public final class ItemState {
         return mods.contains(id);
     }
 
+    /** Изучен ли артефакт у учёного (изученный становится личным и изнашивается на поясе). */
+    public boolean isStudied() {
+        return studied;
+    }
+
+    /** Эффективность изученного артефакта (0..100%). Влияет на характеристики и цену продажи скупщику. */
+    public float getEfficiency() {
+        return efficiency;
+    }
+
     public ItemState withCondition(float newCondition) {
-        return new ItemState(newCondition, grade, mods);
+        return new ItemState(newCondition, grade, mods, studied, efficiency);
     }
 
     public ItemState withGrade(int newGrade) {
-        return new ItemState(condition, newGrade, mods);
+        return new ItemState(condition, newGrade, mods, studied, efficiency);
     }
 
     public ItemState withMod(String id) {
         List<String> next = new ArrayList<>(mods);
         next.add(id);
-        return new ItemState(condition, grade, next);
+        return new ItemState(condition, grade, next, studied, efficiency);
     }
 
-    /** Состояние в том виде, в каком его может иметь предмет: без износа 100%, без улучшений ни ступени, ни модификаций. */
+    /** Копия в изученном виде с заданным параметром эффективности (0..100%). */
+    public ItemState withStudied(float newEfficiency) {
+        return new ItemState(condition, grade, mods, true, newEfficiency);
+    }
+
+    /** Коэффициент характеристик артефакта: 0 при поломке (0%), efficiency/100 у изученного, 1.0 у неизученного. */
+    public double artifactScale() {
+        if (Condition.isBroken(condition)) {
+            return 0.0;
+        }
+        return studied ? Condition.clamp(efficiency) / Condition.MAX : 1.0;
+    }
+
+    /** Состояние в том виде, в каком его может иметь предмет: без износа 100%, без улучшений и без изучения для не-артефактов. */
     public ItemState normalizedFor(ItemSpec spec) {
-        float c = spec.isDurable() ? condition : Condition.MAX;
+        float c = spec.hasCondition() ? condition : Condition.MAX;
         int g = spec.isUpgradable() ? grade : 0;
         List<String> m = spec.isUpgradable() ? mods : Collections.<String>emptyList();
-        if (c == condition && g == grade && m == mods) {
+        boolean s = spec.isArtifact() && studied;
+        float e = s ? efficiency : Condition.MAX;
+        if (c == condition && g == grade && m == mods && s == studied && e == efficiency) {
             return this;
         }
-        return new ItemState(c, g, m);
+        return new ItemState(c, g, m, s, e);
     }
 
     public boolean isNew() {
-        return condition >= Condition.MAX && grade == 0 && mods.isEmpty();
+        return condition >= Condition.MAX && grade == 0 && mods.isEmpty() && !studied;
     }
 
     @Override
@@ -97,16 +130,25 @@ public final class ItemState {
             return false;
         }
         ItemState other = (ItemState) o;
-        return Float.compare(condition, other.condition) == 0 && grade == other.grade && mods.equals(other.mods);
+        return Float.compare(condition, other.condition) == 0
+                && grade == other.grade
+                && studied == other.studied
+                && Float.compare(efficiency, other.efficiency) == 0
+                && mods.equals(other.mods);
     }
 
     @Override
     public int hashCode() {
-        return 31 * (31 * Float.floatToIntBits(condition) + grade) + mods.hashCode();
+        int h = Float.floatToIntBits(condition);
+        h = 31 * h + grade;
+        h = 31 * h + mods.hashCode();
+        h = 31 * h + (studied ? 1 : 0);
+        h = 31 * h + Float.floatToIntBits(efficiency);
+        return h;
     }
 
     @Override
     public String toString() {
-        return condition + "/+" + grade + mods;
+        return condition + "/+" + grade + mods + (studied ? "/studied:" + efficiency : "");
     }
 }

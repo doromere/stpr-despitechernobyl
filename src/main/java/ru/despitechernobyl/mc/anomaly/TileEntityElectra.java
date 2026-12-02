@@ -95,8 +95,13 @@ public class TileEntityElectra extends TileEntityAnomaly {
             }
             double rating = 0.0;
             if (entity instanceof EntityPlayerMP) {
-                PlayerInventory inv = PlayerInventoryHolder.of((EntityPlayerMP) entity);
+                EntityPlayerMP playerMp = (EntityPlayerMP) entity;
+                PlayerInventory inv = PlayerInventoryHolder.of(playerMp);
                 rating = inv == null ? 0.0 : inv.protectionRating(HazardType.ELECTRIC);
+                if (!playerMp.capabilities.disableDamage) {
+                    ru.despitechernobyl.mc.artifact.ArtifactWearHandler.wearHazard(playerMp, HazardType.ELECTRIC,
+                            ru.despitechernobyl.core.artifact.ArtifactWear.ANOMALY_HIT_WEAR);
+                }
             }
             float damage = (float) ElectraRules.damage(base, rating, GameplayConfig.anomaly.electraLevel);
             if (damage > 0.0F && !(entity instanceof EntityPlayer && ((EntityPlayer) entity).capabilities.disableDamage)) {
