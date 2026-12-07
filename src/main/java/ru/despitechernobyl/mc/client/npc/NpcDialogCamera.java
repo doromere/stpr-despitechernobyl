@@ -69,6 +69,9 @@ public final class NpcDialogCamera {
         lastNanos = now;
 
         Minecraft mc = Minecraft.getMinecraft();
+        if (ru.despitechernobyl.mc.client.scene.ClientScenePlayer.isActive()) {
+            return; // на время скриптовой сцены камерой управляет ClientScenePlayer
+        }
         EntityPlayerSP player = mc.player;
         Entity npc = targetNpc();
         boolean active = isDialogueOpen() && player != null && npc != null;
@@ -119,6 +122,9 @@ public final class NpcDialogCamera {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
+        if (ru.despitechernobyl.mc.client.scene.ClientScenePlayer.isActive()) {
+            return; // на время скриптовой сцены камерой управляет ClientScenePlayer
+        }
         EntityPlayerSP player = mc.player;
         Entity npc = targetNpc();
         if (player == null || !(npc instanceof EntityLivingBase)) {
@@ -146,7 +152,7 @@ public final class NpcDialogCamera {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onFov(EntityViewRenderEvent.FOVModifier event) {
-        if (blend <= 0.001F) {
+        if (blend <= 0.001F || ru.despitechernobyl.mc.client.scene.ClientScenePlayer.isActive()) {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();

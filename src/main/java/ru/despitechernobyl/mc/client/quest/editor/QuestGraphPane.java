@@ -1,8 +1,9 @@
 package ru.despitechernobyl.mc.client.quest.editor;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
+import org.lwjgl.input.Mouse;
 import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.quest.AreaPoint;
 import ru.despitechernobyl.core.quest.ObjectiveType;
@@ -14,12 +15,14 @@ import ru.despitechernobyl.core.quest.QuestProgress;
 import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
 import ru.despitechernobyl.mc.client.quest.ClientQuestState;
 import ru.despitechernobyl.mc.client.sound.UiSounds;
+import ru.despitechernobyl.mc.client.ui.SmoothScroll;
 import ru.despitechernobyl.mc.inventory.ItemNames;
 import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 import ru.despitechernobyl.mc.sound.ModSounds;
 
 /**
- * Вкладка 2 визуального редактора: граф квестов, стадий, целей, ограничений, координат и наград.
+ * Вкладка 2 визуального редактора: граф квестов, стадий, целей, ограничений,
+ * координат, наград и скриптовых сцен при старте этапа.
  */
 public final class QuestGraphPane {
 
@@ -29,7 +32,7 @@ public final class QuestGraphPane {
         REWARDS
     }
 
-    private static final int LIST_X0 = 56, LIST_X1 = 314, LIST_Y0 = 176, LIST_Y1 = 986, LIST_ROW = 46;
+    private static final int LIST_X0 = 56, LIST_X1 = 314, LIST_Y0 = 176, LIST_Y1 = 986, LIST_ROW = 50;
     private static final int[] BTN_ADD_QUEST = {56, 132, 180, 166};
     private static final int[] BTN_DEL_QUEST = {188, 132, 314, 166};
 
@@ -47,12 +50,24 @@ public final class QuestGraphPane {
     private int selectedStageIdx = 0;
     private int selectedObjIdx = 0;
     private SubTab subTab = SubTab.QUEST;
-    private int listScroll = 0;
+    private final SmoothScroll listScroll = new SmoothScroll();
+
     private double panX = -20.0, panY = -20.0, zoom = 0.9;
+    private double targetPanX = -20.0, targetPanY = -20.0, targetZoom = 0.9;
+    private long lastFrameNanos = 0L;
 
     private int dragStageIdx = -1;
+    private double dragStartMouseX, dragStartMouseY;
+    private int dragStartStageX, dragStartStageY;
+    private boolean dragStageMoved = false;
+
     private boolean panning = false;
+    private int panButton = -1;
     private double lastDragDx, lastDragDy;
+
+    private boolean rightDownOnGraph = false;
+    private double rightStartX, rightStartY;
+    private boolean rightMoved = false;
 
     public String getSelectedQuestId() {
         return selectedQuestId;
@@ -85,6 +100,24 @@ public final class QuestGraphPane {
         return q;
     }
 
+    private void tickCamera() {
+        long now = System.nanoTime();
+        double dt = lastFrameNanos == 0L ? 0.0 : Math.min(0.1, (now - lastFrameNanos) / 1.0e9);
+        lastFrameNanos = now;
+        if (dt <= 0.0) {
+            return;
+        }
+        double k = 1.0 - Math.exp(-18.0 * dt);
+        panX = lerpSnap(panX, targetPanX, k, 0.05);
+        panY = lerpSnap(panY, targetPanY, k, 0.05);
+        zoom = lerpSnap(zoom, targetZoom, k, 0.001);
+    }
+
+    private static double lerpSnap(double cur, double dst, double k, double eps) {
+        double d = dst - cur;
+        return Math.abs(d) < eps ? dst : cur + d * k;
+    }
+
     private int stagePosX(QuestDraftModel.DraftStage st, int idx) {
         return (st.uiX == 0 && st.uiY == 0) ? (330 + idx * 300) : st.uiX;
     }
@@ -94,11 +127,13 @@ public final class QuestGraphPane {
     }
 
     private int stageHeight(QuestDraftModel.DraftStage st) {
-        return 72 + Math.max(1, st.objectives.size()) * 32;
+        return 76 + Math.max(1, st.objectives.size()) * 32;
     }
 
     public void draw(GuiQuestEditor gui, QuestDraftModel draft, double dmx, double dmy) {
         QuestDraftModel.DraftQuest q = ensureValid(draft);
+        updateLiveDrag(gui, draft, q, dmx, dmy);
+        tickCamera();
 
         gui.btn(BTN_ADD_QUEST, "+ Квест", gui.hit(dmx, dmy, BTN_ADD_QUEST));
         gui.btn(BTN_DEL_QUEST, "- Удалить", !draft.quests.isEmpty() && gui.hit(dmx, dmy, BTN_DEL_QUEST));
@@ -109,7 +144,7 @@ public final class QuestGraphPane {
         gui.btn(BTN_RESET_VIEW, "Сброс вида", gui.hit(dmx, dmy, BTN_RESET_VIEW));
         gui.textMid("Масштаб: " + Math.round(zoom * 100.0) + "%", 744, 149, 12.0F, 0xFF8A909B, 0.0F, false, 300);
 
-        drawGraphCanvas(gui, q, dmx, dmy);
+        drawGraphCanvas(gui, draft, q, dmx, dmy);
 
         drawSubTab(gui, STAB_QUEST, "Квест", subTab == SubTab.QUEST, dmx, dmy);
         drawSubTab(gui, STAB_STAGE, "Этап и цели", subTab == SubTab.STAGE, dmx, dmy);
@@ -119,49 +154,45 @@ public final class QuestGraphPane {
 
     private void drawSubTab(GuiQuestEditor gui, int[] r, String label, boolean active, double dmx, double dmy) {
         boolean hov = gui.hit(dmx, dmy, r);
-        gui.box(r[0], r[1], r[2], r[3], active ? 0xFFE8B84A : (hov ? 0xFF282C34 : 0xFF1F2229),
-                active ? 0xFFE8B84A : 0xFF343842);
+        gui.box(r[0], r[1], r[2], r[3], active ? 0xFFFFFFFF : (hov ? 0xFF282C34 : 0xFF1F2229),
+                active ? 0xFFFFFFFF : 0xFF343842);
         gui.textCenter(label, (r[0] + r[2]) / 2.0F, r[1] + 10, 12.5F, active ? 0xFF111111 : 0xFFEAEAEA, 0.1F, true, r[2] - r[0] - 8);
     }
 
     private void drawQuestList(GuiQuestEditor gui, QuestDraftModel draft, double dmx, double dmy) {
         gui.box(LIST_X0, LIST_Y0, LIST_X1, LIST_Y1, 0xFF131418, 0xFF2B2E36);
-        int visible = (LIST_Y1 - LIST_Y0) / LIST_ROW;
-        listScroll = Math.max(0, Math.min(listScroll, Math.max(0, draft.quests.size() - visible)));
+        int visible = (LIST_Y1 - LIST_Y0 - 8) / LIST_ROW;
+        int maxScroll = Math.max(0, draft.quests.size() - visible);
+        listScroll.tick(maxScroll);
+        int scrollPx = listScroll.pixels(LIST_ROW);
         PlayerQuestData pData = ClientQuestState.getData();
 
         gui.scissor(LIST_X0 + 2, LIST_Y0 + 2, LIST_X1 - 2, LIST_Y1 - 2);
-        for (int i = listScroll; i < Math.min(draft.quests.size(), listScroll + visible); i++) {
+        for (int i = 0; i < draft.quests.size(); i++) {
+            int y0 = LIST_Y0 + 4 + i * LIST_ROW - scrollPx;
+            int y1 = y0 + LIST_ROW - 4;
+            if (y1 < LIST_Y0 || y0 > LIST_Y1) {
+                continue;
+            }
             QuestDraftModel.DraftQuest dq = draft.quests.get(i);
-            int y0 = LIST_Y0 + 4 + (i - listScroll) * LIST_ROW;
             boolean sel = dq.id.equals(selectedQuestId);
-            boolean hov = dmx >= LIST_X0 + 4 && dmx < LIST_X1 - 4 && dmy >= y0 && dmy < y0 + LIST_ROW - 4;
+            boolean hov = dmx >= LIST_X0 + 4 && dmx < LIST_X1 - 4 && dmy >= y0 && dmy < y1 && dmy >= LIST_Y0 && dmy < LIST_Y1;
             int catColor = dq.category == QuestCategory.MAIN ? 0xFFE8B84A : 0xFFEAEAEA;
-            gui.box(LIST_X0 + 4, y0, LIST_X1 - 4, y0 + LIST_ROW - 4, sel ? 0xFF2B303A : (hov ? 0xFF23262E : 0xFF1B1D22),
-                    sel ? catColor : 0xFF2E323B);
-            gui.rect(LIST_X0 + 4, y0 + 2, LIST_X0 + 7, y0 + LIST_ROW - 6, catColor);
+            gui.box(LIST_X0 + 4, y0, LIST_X1 - 4, y1, sel ? 0xFF282C36 : (hov ? 0xFF22252D : 0xFF1A1C21),
+                    sel ? 0xFFFFFFFF : 0xFF2C3039);
+            gui.rect(LIST_X0 + 4, y0 + 2, LIST_X0 + 7, y1 - 2, sel ? 0xFFFFFFFF : catColor);
             String mark = pData.isActive(dq.id) ? "* " : (pData.isCompleted(dq.id) ? "[+] " : "");
-            gui.textMid(mark + dq.title, LIST_X0 + 14, y0 + 14, 12.5F, catColor, 0.0F, true, 224);
-            gui.textMid(dq.id + " · эт." + dq.stages.size(), LIST_X0 + 14, y0 + 30, 10.5F, 0xFF7D838E, 0.0F, false, 224);
+            gui.textMid(mark + dq.title, LIST_X0 + 14, y0 + 15, 12.5F, sel ? 0xFFFFFFFF : catColor, 0.0F, true, 224);
+            gui.textMid(dq.id + " · эт." + dq.stages.size(), LIST_X0 + 14, y0 + 33, 10.5F, 0xFF7D838E, 0.0F, false, 224);
         }
         gui.endScissor();
     }
 
-    private void drawGraphCanvas(GuiQuestEditor gui, QuestDraftModel.DraftQuest q, double dmx, double dmy) {
-        gui.box(GX0, GY0, GX1, GY1, 0xFF0E1013, 0xFF2B2E36);
+    private void drawGraphCanvas(GuiQuestEditor gui, QuestDraftModel draft, QuestDraftModel.DraftQuest q, double dmx, double dmy) {
+        gui.box(GX0, GY0, GX1, GY1, 0xFF0E1014, 0xFF2B2E36);
         gui.scissor(GX0 + 2, GY0 + 2, GX1 - 2, GY1 - 2);
 
-        double step = 64.0 * zoom;
-        if (step >= 16.0) {
-            double startX = GX0 + ((-panX * zoom) % step);
-            double startY = GY0 + ((-panY * zoom) % step);
-            for (double x = startX; x < GX1; x += step) {
-                gui.rect((int) x, GY0, (int) x + 1, GY1, 0xFF15181E);
-            }
-            for (double y = startY; y < GY1; y += step) {
-                gui.rect(GX0, (int) y, GX1, (int) y + 1, 0xFF15181E);
-            }
-        }
+        gui.drawGridBatch(GX0, GY0, GX1, GY1, panX, panY, zoom, 0xFF171A21);
 
         if (q == null) {
             gui.textCenter("Нажмите [+ Квест] слева, чтобы создать задание", (GX0 + GX1) / 2.0F, (GY0 + GY1) / 2.0F - 10, 15.0F, 0xFF7D838E, 0.0F, false, 600);
@@ -172,8 +203,8 @@ public final class QuestGraphPane {
         // Карточка условий выдачи (слева в схеме)
         int openX = sx(40), openY = sy(120), openW = sw(230), openH = sh(240);
         int catCol = q.category == QuestCategory.MAIN ? 0xFFE8B84A : 0xFFEAEAEA;
-        gui.box(openX, openY, openX + openW, openY + openH, 0xFF181A20, catCol);
-        gui.rect(openX, openY, openX + openW, openY + Math.max(16, sh(28)), 0xFF242830);
+        gui.box(openX, openY, openX + openW, openY + openH, 0xFF171A20, catCol);
+        gui.rect(openX + 1, openY + 1, openX + openW - 1, openY + Math.max(16, sh(28)), 0xFF232730);
         gui.textMid("Открытие квеста", openX + 8, openY + sh(14), 12.0F * zf(), catCol, 0.0F, true, openW - 16);
         int oy = openY + sh(38);
         gui.text("Тип: " + q.category.getLabel(), openX + 8, oy, 11.0F * zf(), 0xFFEAEAEA, 0.0F, false, openW - 16);
@@ -194,12 +225,27 @@ public final class QuestGraphPane {
 
         PlayerQuestData pData = ClientQuestState.getData();
         QuestProgress activeProg = pData.getActive(q.id);
-        QuestDefinition builtDef = q.toCore();
+        QuestDefinition builtDef = draft.cachedCatalog().quest(q.id);
 
-        // Стрелка от открытия к первому этапу
+        // 1. Все стрелки связей одним батчем OpenGL
+        int rwX = sx(330 + Math.max(1, q.stages.size()) * 300), rwY = sy(120), rwW = sw(240), rwH = sh(240);
+        gui.beginWires();
         int prevOutX = openX + openW;
         int prevOutY = openY + openH / 2;
+        for (int i = 0; i < q.stages.size(); i++) {
+            QuestDraftModel.DraftStage st = q.stages.get(i);
+            int cx = sx(stagePosX(st, i));
+            int cy = sy(stagePosY(st));
+            int cw = sw(260);
+            int ch = sh(stageHeight(st));
+            drawArrow(gui, prevOutX, prevOutY, cx, cy + ch / 2, i == selectedStageIdx ? 0xFFFFFFFF : 0xFF5A8FB0);
+            prevOutX = cx + cw;
+            prevOutY = cy + ch / 2;
+        }
+        drawArrow(gui, prevOutX, prevOutY, rwX, rwY + rwH / 2, 0xFFE8B84A);
+        gui.endWires();
 
+        // 2. Карточки этапов
         for (int i = 0; i < q.stages.size(); i++) {
             QuestDraftModel.DraftStage st = q.stages.get(i);
             int wx = stagePosX(st, i);
@@ -207,17 +253,24 @@ public final class QuestGraphPane {
             int wh = stageHeight(st);
             int cx = sx(wx), cy = sy(wy), cw = sw(260), ch = sh(wh);
 
-            drawArrow(gui, prevOutX, prevOutY, cx, cy + ch / 2, 0xFF7AD3FF);
-            prevOutX = cx + cw;
-            prevOutY = cy + ch / 2;
+            if (cx + cw < GX0 - 40 || cx > GX1 + 40 || cy + ch < GY0 - 40 || cy > GY1 + 40) {
+                continue;
+            }
 
             boolean isSel = i == selectedStageIdx;
             boolean isActiveStage = activeProg != null && activeProg.getStageIndex() == i;
-            int border = isActiveStage ? 0xFF7FB77E : (isSel ? 0xFFE8B84A : 0xFF3E4450);
-            gui.box(cx, cy, cx + cw, cy + ch, 0xFF191C22, border);
-            gui.rect(cx, cy, cx + cw, cy + Math.max(16, sh(28)), isActiveStage ? 0xFF203324 : 0xFF232730);
+            int border = isActiveStage ? 0xFF7FB77E : (isSel ? 0xFFFFFFFF : 0xFF363C47);
+            gui.box(cx, cy, cx + cw, cy + ch, isSel ? 0xFF1D2129 : 0xFF171A20, border);
+            gui.rect(cx + 1, cy + 1, cx + cw - 1, cy + Math.max(16, sh(28)), isActiveStage ? 0xFF203324 : (isSel ? 0xFF2A303C : 0xFF21252E));
+            if (isSel) {
+                gui.rect(cx, cy, cx + cw, cy + 2, 0xFFFFFFFF);
+            }
             String title = "Этап " + i + ": " + (st.title.isEmpty() ? "без названия" : st.title);
-            gui.textMid(title, cx + 8, cy + sh(14), 11.5F * zf(), isActiveStage ? 0xFF8CE08A : 0xFFFFFFFF, 0.0F, true, cw - 16);
+            boolean hasScene = !st.onStartSceneId.isEmpty();
+            gui.textMid(title, cx + 8, cy + sh(14), 11.5F * zf(), isActiveStage ? 0xFF8CE08A : 0xFFFFFFFF, 0.0F, true, cw - (hasScene ? 76 : 16));
+            if (hasScene) {
+                gui.textMidRight("[Сцена]", cx + cw - 6, cy + sh(14), 9.5F * zf(), 0xFF7AD3FF, 0.0F, true, 64);
+            }
 
             String cHint = "";
             if (st.nightOnly || q.nightOnly) cHint += "Ночь ";
@@ -236,20 +289,19 @@ public final class QuestGraphPane {
                 int ry0 = oy0 + oi * sh(32);
                 int ry1 = ry0 + sh(28);
                 boolean selObj = isSel && oi == selectedObjIdx;
-                boolean doneObj = isActiveStage && oi < builtDef.getStage(i).getObjectives().size()
+                boolean doneObj = isActiveStage && builtDef != null && i < builtDef.getStages().size()
+                        && oi < builtDef.getStage(i).getObjectives().size()
                         && QuestEngine.isObjectiveSatisfied(builtDef.getStage(i).getObjectives().get(oi), activeProg, oi, ClientInventoryState.get());
-                gui.box(cx + 6, ry0, cx + cw - 6, ry1, selObj ? 0xFF2B303A : 0xFF14161B,
-                        doneObj ? 0xFF7FB77E : (selObj ? 0xFFE8B84A : 0xFF2C313B));
+                gui.box(cx + 6, ry0, cx + cw - 6, ry1, selObj ? 0xFF2E3440 : 0xFF13151A,
+                        doneObj ? 0xFF7FB77E : (selObj ? 0xFFFFFFFF : 0xFF2A2E38));
                 String oText = obj.type.name() + " · " + (obj.description.isEmpty() ? obj.targetId : obj.description);
-                gui.textMid(oText, cx + 12, (ry0 + ry1) / 2.0F, 10.5F * zf(), doneObj ? 0xFF7FB77E : 0xFFEAEAEA, 0.0F, false, cw - 24);
+                gui.textMid(oText, cx + 12, (ry0 + ry1) / 2.0F, 10.5F * zf(), doneObj ? 0xFF7FB77E : 0xFFEAEAEA, 0.0F, selObj, cw - 24);
             }
         }
 
         // Карточка наград и развязки
-        int rwX = sx(330 + Math.max(1, q.stages.size()) * 300), rwY = sy(120), rwW = sw(240), rwH = sh(240);
-        drawArrow(gui, prevOutX, prevOutY, rwX, rwY + rwH / 2, 0xFFE8B84A);
-        gui.box(rwX, rwY, rwX + rwW, rwY + rwH, 0xFF181A20, 0xFFE8B84A);
-        gui.rect(rwX, rwY, rwX + rwW, rwY + Math.max(16, sh(28)), 0xFF2C2618);
+        gui.box(rwX, rwY, rwX + rwW, rwY + rwH, 0xFF171A20, 0xFFE8B84A);
+        gui.rect(rwX + 1, rwY + 1, rwX + rwW - 1, rwY + Math.max(16, sh(28)), 0xFF2C2618);
         gui.textMid("Награда и флаги", rwX + 8, rwY + sh(14), 12.0F * zf(), 0xFFE8B84A, 0.0F, true, rwW - 16);
         int rvy = rwY + sh(40);
         gui.text("Деньги: " + q.rewardMoney + " руб.", rwX + 8, rvy, 11.0F * zf(), 0xFFE8B84A, 0.0F, false, rwW - 16);
@@ -338,7 +390,7 @@ public final class QuestGraphPane {
             return;
         }
         QuestDraftModel.DraftStage st = q.stages.get(selectedStageIdx);
-        gui.text("Этап " + selectedStageIdx + " из " + q.stages.size(), x0, 192, 13.5F, 0xFFE8B84A, 0.0F, true, 220);
+        gui.text("Этап " + selectedStageIdx + " из " + q.stages.size(), x0, 192, 13.5F, 0xFFFFFFFF, 0.0F, true, 220);
         gui.btn(new int[] {x0 + 230, 186, x0 + 278, 214}, "<", gui.hit(dmx, dmy, new int[] {x0 + 230, 186, x0 + 278, 214}));
         gui.btn(new int[] {x0 + 284, 186, x0 + 332, 214}, ">", gui.hit(dmx, dmy, new int[] {x0 + 284, 186, x0 + 332, 214}));
         gui.btn(new int[] {x0 + 340, 186, x1, 214}, "Уд. этап", q.stages.size() > 1 && gui.hit(dmx, dmy, new int[] {x0 + 340, 186, x1, 214}));
@@ -352,6 +404,12 @@ public final class QuestGraphPane {
                 gui.hit(dmx, dmy, new int[] {x0 + 158, 376, x0 + 308, 404}));
         gui.btn(new int[] {x0 + 316, 376, x1, 404}, "Без см.: " + (st.noDeath ? "ДА" : "НЕТ"),
                 gui.hit(dmx, dmy, new int[] {x0 + 316, 376, x1, 404}));
+
+        // Привязка скриптовой сцены при старте/переходе на этот этап
+        gui.drawField(new int[] {x0, 816, x1 - 170, 848}, "s_scene", "Скриптовая сцена при старте этапа (onStartSceneId)",
+                st.onStartSceneId, gui.isFocused("s_scene"));
+        gui.btn(new int[] {x1 - 162, 816, x1 - 80, 848}, "Выбрать", gui.hit(dmx, dmy, new int[] {x1 - 162, 816, x1 - 80, 848}));
+        gui.btn(new int[] {x1 - 74, 816, x1, 848}, "Сцена ->", !st.onStartSceneId.isEmpty() && gui.hit(dmx, dmy, new int[] {x1 - 74, 816, x1, 848}));
 
         gui.text("Цели этапа (" + st.objectives.size() + "):", x0, 418, 12.5F, 0xFFFFFFFF, 0.0F, true, 200);
         gui.btn(new int[] {x0 + 200, 414, x0 + 244, 440}, "<", gui.hit(dmx, dmy, new int[] {x0 + 200, 414, x0 + 244, 440}));
@@ -416,7 +474,9 @@ public final class QuestGraphPane {
             gui.box(x0, y0, x1, y0 + 38, 0xFF1D2026, 0xFF2F343D);
             ItemSpec spec = ModItemCatalog.get().get(ri.itemId);
             String title = spec == null ? ri.itemId : itemTitle(gui, spec);
-            if (spec != null) gui.itemIcon(spec, ri.count, x0 + 4, y0 + 4, 30, 30);
+            if (spec != null) {
+                gui.itemIcon(spec, ri.count, x0 + 4, y0 + 4, 30, 30);
+            }
             gui.textMid(title + " x" + ri.count, x0 + 42, y0 + 19, 12.5F, 0xFFEAEAEA, 0.0F, false, 260);
             gui.btn(new int[] {x1 - 160, y0 + 4, x1 - 122, y0 + 34}, "-", gui.hit(dmx, dmy, new int[] {x1 - 160, y0 + 4, x1 - 122, y0 + 34}));
             gui.btn(new int[] {x1 - 116, y0 + 4, x1 - 78, y0 + 34}, "+", gui.hit(dmx, dmy, new int[] {x1 - 116, y0 + 4, x1 - 78, y0 + 34}));
@@ -435,11 +495,44 @@ public final class QuestGraphPane {
     public void mouseClicked(GuiQuestEditor gui, QuestDraftModel draft, double dx, double dy, int btn) {
         QuestDraftModel.DraftQuest q = ensureValid(draft);
 
+        if (btn == 1 && dx >= LIST_X0 && dx < LIST_X1 && dy >= LIST_Y0 && dy < LIST_Y1) {
+            int idx = hitQuestListIndex(draft, dy);
+            if (idx >= 0 && idx < draft.quests.size()) {
+                QuestDraftModel.DraftQuest target = draft.quests.get(idx);
+                selectQuest(draft, target.id);
+                gui.contextMenu.show(dx, dy, "Квест: " + target.id, Arrays.asList(
+                        new EditorContextMenu.Item("Дублировать квест", false, true, () -> {
+                            QuestDraftModel.DraftQuest copy = QuestDraftModel.DraftQuest.from(target.toCore());
+                            copy.id = draft.uniqueQuestId(target.id + "_copy");
+                            copy.title = target.title + " (копия)";
+                            draft.quests.add(copy);
+                            draft.touch();
+                            selectQuest(draft, copy.id);
+                        }),
+                        new EditorContextMenu.Item("Открыть связанный диалог", false, true, () -> gui.openDialogForQuest(target.id)),
+                        new EditorContextMenu.Item("Удалить квест", true, true, () -> {
+                            draft.quests.remove(target);
+                            draft.touch();
+                            selectedQuestId = draft.quests.isEmpty() ? "" : draft.quests.get(0).id;
+                            ensureValid(draft);
+                        })
+                ));
+            }
+            return;
+        }
+
         if (btn == 1 || btn == 2) {
             if (dx >= GX0 && dx < GX1 && dy >= GY0 && dy < GY1) {
                 panning = true;
+                panButton = btn;
                 lastDragDx = dx;
                 lastDragDy = dy;
+                if (btn == 1) {
+                    rightDownOnGraph = true;
+                    rightStartX = dx;
+                    rightStartY = dy;
+                    rightMoved = false;
+                }
             }
             return;
         }
@@ -458,19 +551,19 @@ public final class QuestGraphPane {
             st.objectives.add(new QuestDraftModel.DraftObjective());
             nq.stages.add(st);
             draft.quests.add(nq);
-            draft.dirty = true;
+            draft.touch();
             selectQuest(draft, nq.id);
             return;
         }
         if (gui.hit(dx, dy, BTN_DEL_QUEST) && q != null) {
             UiSounds.play(ModSounds.ITEM_DROP);
             draft.quests.remove(q);
-            draft.dirty = true;
+            draft.touch();
             selectedQuestId = draft.quests.isEmpty() ? "" : draft.quests.get(0).id;
             return;
         }
         if (dx >= LIST_X0 && dx < LIST_X1 && dy >= LIST_Y0 && dy < LIST_Y1) {
-            int idx = listScroll + (int) ((dy - LIST_Y0 - 4) / LIST_ROW);
+            int idx = hitQuestListIndex(draft, dy);
             if (idx >= 0 && idx < draft.quests.size()) {
                 UiSounds.play(ModSounds.ITEM_MOVE);
                 selectQuest(draft, draft.quests.get(idx).id);
@@ -481,14 +574,7 @@ public final class QuestGraphPane {
         if (q != null) {
             if (gui.hit(dx, dy, BTN_ADD_STAGE)) {
                 UiSounds.play(ModSounds.ITEM_MOVE);
-                QuestDraftModel.DraftStage st = new QuestDraftModel.DraftStage();
-                st.title = "Этап " + q.stages.size();
-                st.objectives.add(new QuestDraftModel.DraftObjective());
-                q.stages.add(st);
-                selectedStageIdx = q.stages.size() - 1;
-                selectedObjIdx = st.objectives.isEmpty() ? -1 : 0;
-                subTab = SubTab.STAGE;
-                draft.dirty = true;
+                addStage(draft, q);
                 return;
             }
             if (gui.hit(dx, dy, BTN_OPEN_DLG)) {
@@ -497,7 +583,7 @@ public final class QuestGraphPane {
             }
         }
         if (gui.hit(dx, dy, BTN_RESET_VIEW)) {
-            panX = -20.0; panY = -20.0; zoom = 0.9;
+            resetViewSmooth();
             return;
         }
 
@@ -521,6 +607,11 @@ public final class QuestGraphPane {
                     }
                     subTab = SubTab.STAGE;
                     dragStageIdx = i;
+                    dragStartMouseX = dx;
+                    dragStartMouseY = dy;
+                    dragStartStageX = stagePosX(st, i);
+                    dragStartStageY = stagePosY(st);
+                    dragStageMoved = false;
                     lastDragDx = dx;
                     lastDragDy = dy;
                     return;
@@ -537,6 +628,7 @@ public final class QuestGraphPane {
                 return;
             }
             panning = true;
+            panButton = 0;
             lastDragDx = dx;
             lastDragDy = dy;
             return;
@@ -547,6 +639,74 @@ public final class QuestGraphPane {
         }
     }
 
+    private int hitQuestListIndex(QuestDraftModel draft, double dy) {
+        int scrollPx = listScroll.pixels(LIST_ROW);
+        int rel = (int) Math.floor((dy - (LIST_Y0 + 4) + scrollPx) / LIST_ROW);
+        return (rel >= 0 && rel < draft.quests.size()) ? rel : -1;
+    }
+
+    private void addStage(QuestDraftModel draft, QuestDraftModel.DraftQuest q) {
+        QuestDraftModel.DraftStage st = new QuestDraftModel.DraftStage();
+        st.title = "Этап " + q.stages.size();
+        st.objectives.add(new QuestDraftModel.DraftObjective());
+        q.stages.add(st);
+        selectedStageIdx = q.stages.size() - 1;
+        selectedObjIdx = st.objectives.isEmpty() ? -1 : 0;
+        subTab = SubTab.STAGE;
+        draft.touch();
+    }
+
+    private void resetViewSmooth() {
+        targetPanX = -20.0;
+        targetPanY = -20.0;
+        targetZoom = 0.9;
+    }
+
+    private void openGraphContextMenu(GuiQuestEditor gui, QuestDraftModel draft, QuestDraftModel.DraftQuest q, double dx, double dy) {
+        if (q == null) {
+            return;
+        }
+        for (int i = q.stages.size() - 1; i >= 0; i--) {
+            QuestDraftModel.DraftStage st = q.stages.get(i);
+            int cx = sx(stagePosX(st, i)), cy = sy(stagePosY(st)), cw = sw(260), ch = sh(stageHeight(st));
+            if (dx >= cx && dx < cx + cw && dy >= cy && dy < cy + ch) {
+                final int stIdx = i;
+                selectedStageIdx = stIdx;
+                gui.contextMenu.show(dx, dy, "Этап " + stIdx + ": " + st.title, Arrays.asList(
+                        new EditorContextMenu.Item("Редактировать этап", false, true, () -> subTab = SubTab.STAGE),
+                        new EditorContextMenu.Item("+ Добавить цель в этап", false, true, () -> {
+                            QuestDraftModel.DraftObjective no = new QuestDraftModel.DraftObjective();
+                            no.id = "obj_" + st.objectives.size();
+                            st.objectives.add(no);
+                            selectedObjIdx = st.objectives.size() - 1;
+                            subTab = SubTab.STAGE;
+                            draft.touch();
+                        }),
+                        new EditorContextMenu.Item("Дублировать этап", false, true, () -> {
+                            QuestDraftModel.DraftStage copy = QuestDraftModel.DraftStage.from(st.toCore(q.stages.size()));
+                            copy.uiX = stagePosX(st, stIdx) + 40;
+                            copy.uiY = stagePosY(st) + 40;
+                            q.stages.add(stIdx + 1, copy);
+                            selectedStageIdx = stIdx + 1;
+                            draft.touch();
+                        }),
+                        new EditorContextMenu.Item("Удалить этап", true, q.stages.size() > 1, () -> {
+                            q.stages.remove(stIdx);
+                            selectedStageIdx = Math.max(0, stIdx - 1);
+                            selectedObjIdx = q.stages.get(selectedStageIdx).objectives.isEmpty() ? -1 : 0;
+                            draft.touch();
+                        })
+                ));
+                return;
+            }
+        }
+        gui.contextMenu.show(dx, dy, "Квест: " + q.id, Arrays.asList(
+                new EditorContextMenu.Item("+ Добавить этап", false, true, () -> addStage(draft, q)),
+                new EditorContextMenu.Item("Открыть диалог квеста", false, true, () -> gui.openDialogForQuest(q.id)),
+                new EditorContextMenu.Item("Сбросить масштаб и камеру", false, true, this::resetViewSmooth)
+        ));
+    }
+
     private void clickInspector(GuiQuestEditor gui, QuestDraftModel draft, QuestDraftModel.DraftQuest q, double dx, double dy) {
         int x0 = IX0 + 16, x1 = IX1 - 16;
         if (subTab == SubTab.QUEST) {
@@ -555,7 +715,7 @@ public final class QuestGraphPane {
             }
             if (gui.hit(dx, dy, new int[] {x0 + 240, 204, x1, 236})) {
                 q.category = q.category == QuestCategory.MAIN ? QuestCategory.SIDE : QuestCategory.MAIN;
-                draft.dirty = true; UiSounds.play(ModSounds.ITEM_MOVE); return;
+                draft.touch(); UiSounds.play(ModSounds.ITEM_MOVE); return;
             }
             if (gui.hit(dx, dy, new int[] {x0, 260, x1, 292})) {
                 gui.focusField("q_title", () -> q.title, v -> q.title = v, false, 60); return;
@@ -567,28 +727,28 @@ public final class QuestGraphPane {
                 gui.focusField("q_giver", () -> q.giverName, v -> q.giverName = v, false, 40); return;
             }
             if (gui.hit(dx, dy, new int[] {x0 + 240, 436, x1, 468})) {
-                q.repeatable = !q.repeatable; draft.dirty = true; return;
+                q.repeatable = !q.repeatable; draft.touch(); return;
             }
             if (q.repeatable) {
-                if (gui.hit(dx, dy, new int[] {x0, 476, x0 + 110, 504})) { q.cooldownSeconds = Math.max(0, q.cooldownSeconds - 60); draft.dirty = true; return; }
-                if (gui.hit(dx, dy, new int[] {x0 + 118, 476, x0 + 230, 504})) { q.cooldownSeconds += 60; draft.dirty = true; return; }
+                if (gui.hit(dx, dy, new int[] {x0, 476, x0 + 110, 504})) { q.cooldownSeconds = Math.max(0, q.cooldownSeconds - 60); draft.touch(); return; }
+                if (gui.hit(dx, dy, new int[] {x0 + 118, 476, x0 + 230, 504})) { q.cooldownSeconds += 60; draft.touch(); return; }
             }
-            if (gui.hit(dx, dy, new int[] {x0 + 240, 476, x1, 504})) { q.autoComplete = !q.autoComplete; draft.dirty = true; return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 240, 476, x1, 504})) { q.autoComplete = !q.autoComplete; draft.touch(); return; }
 
-            if (gui.hit(dx, dy, new int[] {x0, 540, x0 + 150, 570})) { q.beforeEmissionWave = !q.beforeEmissionWave; draft.dirty = true; return; }
-            if (gui.hit(dx, dy, new int[] {x0 + 158, 540, x0 + 308, 570})) { q.nightOnly = !q.nightOnly; draft.dirty = true; return; }
-            if (gui.hit(dx, dy, new int[] {x0 + 316, 540, x1, 570})) { q.noDeath = !q.noDeath; draft.dirty = true; return; }
+            if (gui.hit(dx, dy, new int[] {x0, 540, x0 + 150, 570})) { q.beforeEmissionWave = !q.beforeEmissionWave; draft.touch(); return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 158, 540, x0 + 308, 570})) { q.nightOnly = !q.nightOnly; draft.touch(); return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 316, 540, x1, 570})) { q.noDeath = !q.noDeath; draft.touch(); return; }
 
-            if (gui.hit(dx, dy, new int[] {x0 + 200, 580, x0 + 264, 608})) { q.timeLimitSeconds = Math.max(0, q.timeLimitSeconds - 60); draft.dirty = true; return; }
-            if (gui.hit(dx, dy, new int[] {x0 + 272, 580, x0 + 336, 608})) { q.timeLimitSeconds += 60; draft.dirty = true; return; }
-            if (gui.hit(dx, dy, new int[] {x0 + 344, 580, x1, 608})) { q.timeLimitSeconds = 0; draft.dirty = true; return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 200, 580, x0 + 264, 608})) { q.timeLimitSeconds = Math.max(0, q.timeLimitSeconds - 60); draft.touch(); return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 272, 580, x0 + 336, 608})) { q.timeLimitSeconds += 60; draft.touch(); return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 344, 580, x1, 608})) { q.timeLimitSeconds = 0; draft.touch(); return; }
 
             if (gui.hit(dx, dy, new int[] {x0, 636, x1 - 92, 668})) {
                 gui.focusField("q_req_q", () -> QuestDraftModel.joinCsv(q.requiredCompleted), v -> q.requiredCompleted = QuestDraftModel.splitCsv(v), false, 200); return;
             }
             if (gui.hit(dx, dy, new int[] {x1 - 84, 636, x1, 668})) {
                 gui.pickers.open(EditorPickers.Mode.QUEST_APPEND, "Добавить обязательный квест", null, id -> {
-                    if (!id.isEmpty() && !q.requiredCompleted.contains(id)) { q.requiredCompleted.add(id); draft.dirty = true; }
+                    if (!id.isEmpty() && !q.requiredCompleted.contains(id)) { q.requiredCompleted.add(id); draft.touch(); }
                 });
                 return;
             }
@@ -597,7 +757,7 @@ public final class QuestGraphPane {
             }
             if (gui.hit(dx, dy, new int[] {x1 - 84, 694, x1, 726})) {
                 gui.pickers.open(EditorPickers.Mode.FLAG_APPEND, "Добавить обязательный флаг", null, f -> {
-                    if (!f.isEmpty() && !q.requiredFlags.contains(f)) { q.requiredFlags.add(f); draft.dirty = true; }
+                    if (!f.isEmpty() && !q.requiredFlags.contains(f)) { q.requiredFlags.add(f); draft.touch(); }
                 });
                 return;
             }
@@ -606,7 +766,7 @@ public final class QuestGraphPane {
             }
             if (gui.hit(dx, dy, new int[] {x1 - 84, 752, x1, 784})) {
                 gui.pickers.open(EditorPickers.Mode.FLAG_APPEND, "Добавить запрещённый флаг", null, f -> {
-                    if (!f.isEmpty() && !q.forbiddenFlags.contains(f)) { q.forbiddenFlags.add(f); draft.dirty = true; }
+                    if (!f.isEmpty() && !q.forbiddenFlags.contains(f)) { q.forbiddenFlags.add(f); draft.touch(); }
                 });
                 return;
             }
@@ -617,7 +777,7 @@ public final class QuestGraphPane {
                     st.title = "Этап 0";
                     st.objectives.add(new QuestDraftModel.DraftObjective());
                     q.stages.add(st);
-                    selectedStageIdx = 0; selectedObjIdx = 0; draft.dirty = true;
+                    selectedStageIdx = 0; selectedObjIdx = 0; draft.touch();
                 }
                 return;
             }
@@ -634,13 +794,25 @@ public final class QuestGraphPane {
                 q.stages.remove(selectedStageIdx);
                 selectedStageIdx = Math.max(0, selectedStageIdx - 1);
                 selectedObjIdx = q.stages.get(selectedStageIdx).objectives.isEmpty() ? -1 : 0;
-                draft.dirty = true; return;
+                draft.touch(); return;
             }
             if (gui.hit(dx, dy, new int[] {x0, 240, x1, 272})) { gui.focusField("s_title", () -> st.title, v -> st.title = v, false, 60); return; }
             if (gui.hit(dx, dy, new int[] {x0, 296, x1, 366})) { gui.focusField("s_desc", () -> st.description, v -> st.description = v, true, 300); return; }
-            if (gui.hit(dx, dy, new int[] {x0, 376, x0 + 150, 404})) { st.beforeEmissionWave = !st.beforeEmissionWave; draft.dirty = true; return; }
-            if (gui.hit(dx, dy, new int[] {x0 + 158, 376, x0 + 308, 404})) { st.nightOnly = !st.nightOnly; draft.dirty = true; return; }
-            if (gui.hit(dx, dy, new int[] {x0 + 316, 376, x1, 404})) { st.noDeath = !st.noDeath; draft.dirty = true; return; }
+            if (gui.hit(dx, dy, new int[] {x0, 376, x0 + 150, 404})) { st.beforeEmissionWave = !st.beforeEmissionWave; draft.touch(); return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 158, 376, x0 + 308, 404})) { st.nightOnly = !st.nightOnly; draft.touch(); return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 316, 376, x1, 404})) { st.noDeath = !st.noDeath; draft.touch(); return; }
+
+            if (gui.hit(dx, dy, new int[] {x0, 816, x1 - 170, 848})) {
+                gui.focusField("s_scene", () -> st.onStartSceneId, v -> st.onStartSceneId = v.trim(), false, 60); return;
+            }
+            if (gui.hit(dx, dy, new int[] {x1 - 162, 816, x1 - 80, 848})) {
+                gui.pickers.open(EditorPickers.Mode.SCENE, "Сцена при старте этапа", null, id -> { st.onStartSceneId = id; draft.touch(); });
+                return;
+            }
+            if (gui.hit(dx, dy, new int[] {x1 - 74, 816, x1, 848}) && !st.onStartSceneId.isEmpty()) {
+                gui.openSceneFromEditor(st.onStartSceneId);
+                return;
+            }
 
             if (gui.hit(dx, dy, new int[] {x0 + 200, 414, x0 + 244, 440}) && !st.objectives.isEmpty()) {
                 selectedObjIdx = (selectedObjIdx - 1 + st.objectives.size()) % st.objectives.size(); return;
@@ -653,12 +825,12 @@ public final class QuestGraphPane {
                 no.id = "obj_" + st.objectives.size();
                 st.objectives.add(no);
                 selectedObjIdx = st.objectives.size() - 1;
-                draft.dirty = true; return;
+                draft.touch(); return;
             }
             if (gui.hit(dx, dy, new int[] {x0 + 396, 414, x1, 440}) && !st.objectives.isEmpty() && selectedObjIdx >= 0) {
                 st.objectives.remove(selectedObjIdx);
                 selectedObjIdx = st.objectives.isEmpty() ? -1 : Math.max(0, selectedObjIdx - 1);
-                draft.dirty = true; return;
+                draft.touch(); return;
             }
 
             if (selectedObjIdx >= 0 && selectedObjIdx < st.objectives.size()) {
@@ -666,23 +838,23 @@ public final class QuestGraphPane {
                 if (gui.hit(dx, dy, new int[] {x0, 452, x0 + 280, 484})) {
                     ObjectiveType[] types = ObjectiveType.values();
                     o.type = types[(o.type.ordinal() + 1) % types.length];
-                    draft.dirty = true; UiSounds.play(ModSounds.ITEM_MOVE); return;
+                    draft.touch(); UiSounds.play(ModSounds.ITEM_MOVE); return;
                 }
-                if (gui.hit(dx, dy, new int[] {x0 + 392, 452, x0 + 432, 484})) { o.requiredCount = Math.max(1, o.requiredCount - 1); draft.dirty = true; return; }
-                if (gui.hit(dx, dy, new int[] {x0 + 438, 452, x1, 484})) { o.requiredCount++; draft.dirty = true; return; }
+                if (gui.hit(dx, dy, new int[] {x0 + 392, 452, x0 + 432, 484})) { o.requiredCount = Math.max(1, o.requiredCount - 1); draft.touch(); return; }
+                if (gui.hit(dx, dy, new int[] {x0 + 438, 452, x1, 484})) { o.requiredCount++; draft.touch(); return; }
                 if (gui.hit(dx, dy, new int[] {x0, 508, x1, 540})) { gui.focusField("o_desc", () -> o.description, v -> o.description = v, false, 120); return; }
                 if (gui.hit(dx, dy, new int[] {x0, 566, x1 - 92, 598})) { gui.focusField("o_target", () -> o.targetId, v -> o.targetId = v, false, 80); return; }
                 if (gui.hit(dx, dy, new int[] {x1 - 84, 566, x1, 598})) {
                     EditorPickers.Mode pm = o.type == ObjectiveType.TALK_NPC ? EditorPickers.Mode.NPC_TARGET
                             : (o.type == ObjectiveType.KILL_ENTITY ? EditorPickers.Mode.ENTITY_TARGET : EditorPickers.Mode.ITEM);
-                    gui.pickers.open(pm, "Выбрать цель (" + o.type.getId() + ")", null, id -> { o.targetId = id; draft.dirty = true; });
+                    gui.pickers.open(pm, "Выбрать цель (" + o.type.getId() + ")", null, id -> { o.targetId = id; draft.touch(); });
                     return;
                 }
                 if (o.type == ObjectiveType.COLLECT_ITEM) {
-                    if (gui.hit(dx, dy, new int[] {x0, 616, x0 + 230, 648})) { o.consume = !o.consume; draft.dirty = true; return; }
+                    if (gui.hit(dx, dy, new int[] {x0, 616, x0 + 230, 648})) { o.consume = !o.consume; draft.touch(); return; }
                     if (gui.hit(dx, dy, new int[] {x0 + 240, 616, x1, 648})) {
                         o.requireStudied = o.requireStudied == null ? Boolean.TRUE : (o.requireStudied ? Boolean.FALSE : null);
-                        draft.dirty = true; return;
+                        draft.touch(); return;
                     }
                 } else if (o.type == ObjectiveType.VISIT_AREA || o.type == ObjectiveType.MEASURE_ANOMALY) {
                     if (gui.hit(dx, dy, new int[] {x0, 636, x0 + 250, 668})) {
@@ -693,42 +865,42 @@ public final class QuestGraphPane {
                                     Math.round(p.posX * 10.0) / 10.0,
                                     Math.round(p.posY * 10.0) / 10.0,
                                     Math.round(p.posZ * 10.0) / 10.0, r);
-                            draft.dirty = true;
+                            draft.touch();
                             gui.showToast("Координаты цели взяты с вашей позиции");
                         }
                         return;
                     }
                     if (gui.hit(dx, dy, new int[] {x0 + 258, 636, x0 + 310, 668}) && o.area != null) {
                         o.area = new AreaPoint(o.area.getDimension(), o.area.getX(), o.area.getY(), o.area.getZ(), Math.max(1.0, o.area.getRadius() - 1.0));
-                        draft.dirty = true; return;
+                        draft.touch(); return;
                     }
                     if (gui.hit(dx, dy, new int[] {x0 + 316, 636, x0 + 368, 668}) && o.area != null) {
                         o.area = new AreaPoint(o.area.getDimension(), o.area.getX(), o.area.getY(), o.area.getZ(), o.area.getRadius() + 1.0);
-                        draft.dirty = true; return;
+                        draft.touch(); return;
                     }
-                    if (gui.hit(dx, dy, new int[] {x0 + 374, 636, x1, 668})) { o.hidden = !o.hidden; draft.dirty = true; return; }
+                    if (gui.hit(dx, dy, new int[] {x0 + 374, 636, x1, 668})) { o.hidden = !o.hidden; draft.touch(); return; }
                     if (o.type == ObjectiveType.MEASURE_ANOMALY) {
                         if (gui.hit(dx, dy, new int[] {x0, 694, x1 - 92, 726})) { gui.focusField("o_req_item", () -> o.requiredItemId, v -> o.requiredItemId = v, false, 80); return; }
                         if (gui.hit(dx, dy, new int[] {x1 - 84, 694, x1, 726})) {
-                            gui.pickers.open(EditorPickers.Mode.ITEM, "Выбрать требуемый прибор", null, id -> { o.requiredItemId = id; draft.dirty = true; });
+                            gui.pickers.open(EditorPickers.Mode.ITEM, "Выбрать требуемый прибор", null, id -> { o.requiredItemId = id; draft.touch(); });
                             return;
                         }
-                        if (gui.hit(dx, dy, new int[] {x0, 738, x1, 770})) { o.requireBolt = !o.requireBolt; draft.dirty = true; return; }
+                        if (gui.hit(dx, dy, new int[] {x0, 738, x1, 770})) { o.requireBolt = !o.requireBolt; draft.touch(); return; }
                     }
                 }
             }
         } else { // REWARDS
-            if (gui.hit(dx, dy, new int[] {x0, 224, x0 + 110, 256})) { q.rewardMoney = Math.max(0L, q.rewardMoney - 500L); draft.dirty = true; return; }
-            if (gui.hit(dx, dy, new int[] {x0 + 118, 224, x0 + 228, 256})) { q.rewardMoney = Math.max(0L, q.rewardMoney - 100L); draft.dirty = true; return; }
-            if (gui.hit(dx, dy, new int[] {x0 + 236, 224, x0 + 346, 256})) { q.rewardMoney += 100L; draft.dirty = true; return; }
-            if (gui.hit(dx, dy, new int[] {x0 + 354, 224, x1, 256})) { q.rewardMoney += 500L; draft.dirty = true; return; }
+            if (gui.hit(dx, dy, new int[] {x0, 224, x0 + 110, 256})) { q.rewardMoney = Math.max(0L, q.rewardMoney - 500L); draft.touch(); return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 118, 224, x0 + 228, 256})) { q.rewardMoney = Math.max(0L, q.rewardMoney - 100L); draft.touch(); return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 236, 224, x0 + 346, 256})) { q.rewardMoney += 100L; draft.touch(); return; }
+            if (gui.hit(dx, dy, new int[] {x0 + 354, 224, x1, 256})) { q.rewardMoney += 500L; draft.touch(); return; }
             if (gui.hit(dx, dy, new int[] {x0 + 370, 270, x1, 298})) {
                 gui.pickers.open(EditorPickers.Mode.ITEM, "Добавить предмет в награду", null, id -> {
                     if (!id.isEmpty()) {
                         QuestDraftModel.DraftRewardItem ri = new QuestDraftModel.DraftRewardItem();
                         ri.itemId = id; ri.count = 1;
                         q.rewardItems.add(ri);
-                        draft.dirty = true;
+                        draft.touch();
                     }
                 });
                 return;
@@ -737,9 +909,9 @@ public final class QuestGraphPane {
             for (int i = 0; i < Math.min(7, q.rewardItems.size()); i++) {
                 int y0 = ry + i * 44;
                 QuestDraftModel.DraftRewardItem ri = q.rewardItems.get(i);
-                if (gui.hit(dx, dy, new int[] {x1 - 160, y0 + 4, x1 - 122, y0 + 34})) { ri.count = Math.max(1, ri.count - 1); draft.dirty = true; return; }
-                if (gui.hit(dx, dy, new int[] {x1 - 116, y0 + 4, x1 - 78, y0 + 34})) { ri.count++; draft.dirty = true; return; }
-                if (gui.hit(dx, dy, new int[] {x1 - 72, y0 + 4, x1 - 4, y0 + 34})) { q.rewardItems.remove(i); draft.dirty = true; return; }
+                if (gui.hit(dx, dy, new int[] {x1 - 160, y0 + 4, x1 - 122, y0 + 34})) { ri.count = Math.max(1, ri.count - 1); draft.touch(); return; }
+                if (gui.hit(dx, dy, new int[] {x1 - 116, y0 + 4, x1 - 78, y0 + 34})) { ri.count++; draft.touch(); return; }
+                if (gui.hit(dx, dy, new int[] {x1 - 72, y0 + 4, x1 - 4, y0 + 34})) { q.rewardItems.remove(i); draft.touch(); return; }
             }
             if (gui.hit(dx, dy, new int[] {x0, 646, x1 - 92, 678})) {
                 gui.focusField("q_rew_sf", () -> QuestDraftModel.joinCsv(q.rewardSetFlags), v -> { q.rewardSetFlags.clear(); q.rewardSetFlags.addAll(QuestDraftModel.splitCsv(v)); }, false, 200);
@@ -747,7 +919,7 @@ public final class QuestGraphPane {
             }
             if (gui.hit(dx, dy, new int[] {x1 - 84, 646, x1, 678})) {
                 gui.pickers.open(EditorPickers.Mode.FLAG_APPEND, "Добавить флаг после сдачи", null, f -> {
-                    if (!f.isEmpty() && !q.rewardSetFlags.contains(f)) { q.rewardSetFlags.add(f); draft.dirty = true; }
+                    if (!f.isEmpty() && !q.rewardSetFlags.contains(f)) { q.rewardSetFlags.add(f); draft.touch(); }
                 });
                 return;
             }
@@ -757,7 +929,7 @@ public final class QuestGraphPane {
             }
             if (gui.hit(dx, dy, new int[] {x1 - 84, 704, x1, 736})) {
                 gui.pickers.open(EditorPickers.Mode.FLAG_APPEND, "Убрать флаг после сдачи", null, f -> {
-                    if (!f.isEmpty() && !q.rewardClearFlags.contains(f)) { q.rewardClearFlags.add(f); draft.dirty = true; }
+                    if (!f.isEmpty() && !q.rewardClearFlags.contains(f)) { q.rewardClearFlags.add(f); draft.touch(); }
                 });
             }
         }
@@ -802,44 +974,83 @@ public final class QuestGraphPane {
         }
     }
 
-    public void mouseDrag(GuiQuestEditor gui, QuestDraftModel draft, double dx, double dy, int btn) {
-        QuestDraftModel.DraftQuest q = ensureValid(draft);
-        if (panning) {
-            panX -= (dx - lastDragDx) / zoom;
-            panY -= (dy - lastDragDy) / zoom;
-            lastDragDx = dx; lastDragDy = dy;
+    private void updateLiveDrag(GuiQuestEditor gui, QuestDraftModel draft, QuestDraftModel.DraftQuest q, double dx, double dy) {
+        if (gui.pickers.active || gui.contextMenu.open) {
             return;
         }
-        if (btn == 0 && q != null && dragStageIdx >= 0 && dragStageIdx < q.stages.size()) {
-            QuestDraftModel.DraftStage st = q.stages.get(dragStageIdx);
-            if (st.uiX == 0 && st.uiY == 0) {
-                st.uiX = stagePosX(st, dragStageIdx);
-                st.uiY = stagePosY(st);
+        if (panning) {
+            if (panButton < 0 || !Mouse.isButtonDown(panButton)) {
+                panning = false;
+                panButton = -1;
+            } else {
+                if (rightDownOnGraph && panButton == 1) {
+                    double distSq = (dx - rightStartX) * (dx - rightStartX) + (dy - rightStartY) * (dy - rightStartY);
+                    if (distSq > 25.0) {
+                        rightMoved = true;
+                    }
+                }
+                double deltaX = (dx - lastDragDx) / zoom;
+                double deltaY = (dy - lastDragDy) / zoom;
+                targetPanX -= deltaX;
+                targetPanY -= deltaY;
+                panX = targetPanX;
+                panY = targetPanY;
+                lastDragDx = dx;
+                lastDragDy = dy;
             }
-            st.uiX += (int) Math.round((dx - lastDragDx) / zoom);
-            st.uiY += (int) Math.round((dy - lastDragDy) / zoom);
-            lastDragDx = dx; lastDragDy = dy;
-            draft.dirty = true;
+            return;
+        }
+        if (dragStageIdx >= 0) {
+            if (!Mouse.isButtonDown(0)) {
+                if (dragStageMoved) {
+                    draft.touch();
+                    dragStageMoved = false;
+                }
+                dragStageIdx = -1;
+                return;
+            }
+            if (q != null && dragStageIdx < q.stages.size()) {
+                QuestDraftModel.DraftStage st = q.stages.get(dragStageIdx);
+                int nextX = dragStartStageX + (int) Math.round((dx - dragStartMouseX) / zoom);
+                int nextY = dragStartStageY + (int) Math.round((dy - dragStartMouseY) / zoom);
+                if (nextX != st.uiX || nextY != st.uiY) {
+                    st.uiX = nextX;
+                    st.uiY = nextY;
+                    dragStageMoved = true;
+                    draft.dirty = true;
+                }
+            }
         }
     }
 
-    public void mouseReleased() {
+    public void mouseReleased(GuiQuestEditor gui, QuestDraftModel draft, double dx, double dy, int state) {
+        boolean openMenu = (state == 1 && rightDownOnGraph && !rightMoved);
+        rightDownOnGraph = false;
+        rightMoved = false;
+        if (dragStageMoved) {
+            draft.touch();
+            dragStageMoved = false;
+        }
         dragStageIdx = -1;
         panning = false;
+        panButton = -1;
+        if (openMenu && dx >= GX0 && dx < GX1 && dy >= GY0 && dy < GY1) {
+            openGraphContextMenu(gui, draft, ensureValid(draft), dx, dy);
+        }
     }
 
     public void mouseWheel(GuiQuestEditor gui, QuestDraftModel draft, double dx, double dy, boolean up) {
         if (dx >= LIST_X0 && dx < LIST_X1 && dy >= LIST_Y0 && dy < LIST_Y1) {
-            int vis = (LIST_Y1 - LIST_Y0) / LIST_ROW;
-            listScroll = Math.max(0, Math.min(Math.max(0, draft.quests.size() - vis), listScroll + (up ? -1 : 1)));
+            int vis = (LIST_Y1 - LIST_Y0 - 8) / LIST_ROW;
+            listScroll.by(up ? -1 : 1, Math.max(0, draft.quests.size() - vis));
             return;
         }
         if (dx >= GX0 && dx < GX1 && dy >= GY0 && dy < GY1) {
-            double wxBefore = (dx - GX0) / zoom + panX;
-            double wyBefore = (dy - GY0) / zoom + panY;
-            zoom = Math.max(0.45, Math.min(1.5, zoom * (up ? 1.12 : 0.89)));
-            panX = wxBefore - (dx - GX0) / zoom;
-            panY = wyBefore - (dy - GY0) / zoom;
+            double wxBefore = (dx - GX0) / targetZoom + targetPanX;
+            double wyBefore = (dy - GY0) / targetZoom + targetPanY;
+            targetZoom = Math.max(0.45, Math.min(1.5, targetZoom * (up ? 1.12 : 0.89)));
+            targetPanX = wxBefore - (dx - GX0) / targetZoom;
+            targetPanY = wyBefore - (dy - GY0) / targetZoom;
         }
     }
 

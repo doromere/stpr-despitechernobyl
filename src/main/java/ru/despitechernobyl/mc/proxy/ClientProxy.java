@@ -67,12 +67,13 @@ public class ClientProxy extends CommonProxy {
         net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntitySpecialRenderer(ru.despitechernobyl.mc.tile.TileEntityLootContainer.class,
                 new ru.despitechernobyl.mc.client.editor.TesrLootContainer());
         InventoryScreenHandler.init();
-        ru.despitechernobyl.mc.client.quest.QuestKey.init();
         ru.despitechernobyl.mc.client.quickuse.QuickUseKey.init();
+        ru.despitechernobyl.mc.client.hud.QuickSlotsHud.init();
         ru.despitechernobyl.mc.client.weapon.WeaponHandler.init();
         ClientCommandHandler.instance.registerCommand(new CommandPda());
         ClientCommandHandler.instance.registerCommand(new CommandSky());
         ClientCommandHandler.instance.registerCommand(new ru.despitechernobyl.mc.client.weapon.CommandWeapon());
         ClientCommandHandler.instance.registerCommand(new ru.despitechernobyl.mc.client.itemanim.CommandItemAnim());
+        ClientCommandHandler.instance.registerCommand(new ru.despitechernobyl.mc.client.hud.CommandHud());
     }
 }

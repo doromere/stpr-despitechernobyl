@@ -8,9 +8,9 @@ package ru.despitechernobyl.core.inventory;
  */
 public final class StashDefaults {
 
-    /** Ширина сетки личного схрона, клеток (как у рюкзака и остальных контейнеров). */
-    public static final int GRID_WIDTH = 9;
-    /** Высота сетки личного схрона по умолчанию (324 клетки, чтобы главным порогом оставался вес). */
+    /** Ширина сетки личного схрона, клеток (как у рюкзака и остальных контейнеров: 8 колонок). */
+    public static final int GRID_WIDTH = 8;
+    /** Высота сетки личного схрона по умолчанию (288 клеток, чтобы главным порогом оставался вес). */
     public static final int GRID_ROWS = 36;
     /** Максимальный суммарный вес вещей в официальном схроне, кг. */
     public static final double DEFAULT_MAX_WEIGHT = 450.0;

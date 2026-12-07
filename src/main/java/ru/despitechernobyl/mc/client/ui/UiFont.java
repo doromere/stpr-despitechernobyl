@@ -36,7 +36,7 @@ public final class UiFont {
     private static final int ATLAS_SIZE = 1024;
     private static final int GLYPH_PX = 48; // размер букв в атласе
     private static final int PAD = 3;
-    private static final String EXTRA = "№«»—–·°×±…•▪%+-=/\\()[]{}<>:;,.!?'\"&@#$*_|~^`";
+    private static final String EXTRA = "№«»—–−·°×±…•▪₽↑↓←→∞✓%+-=/\\()[]{}<>:;,.!?'\"&@#$*_|~^`";
 
     private static UiFont regular;
     private static UiFont bold;
@@ -97,13 +97,13 @@ public final class UiFont {
         }
     }
 
-    private Font loadFont() {
-        try (InputStream in = UiFont.class.getResourceAsStream("/assets/" + Reference.MOD_ID + "/fonts/" + resource)) {
+    private Font loadFont(String fileName) {
+        try (InputStream in = UiFont.class.getResourceAsStream("/assets/" + Reference.MOD_ID + "/fonts/" + fileName)) {
             if (in != null) {
                 return Font.createFont(Font.TRUETYPE_FONT, in).deriveFont(Font.PLAIN, (float) GLYPH_PX);
             }
         } catch (Exception e) {
-            LOG.warn("UI font {} could not be loaded, using the system monospaced font", resource, e);
+            LOG.warn("UI font {} could not be loaded, using the system monospaced font", fileName, e);
         }
         return new Font(Font.MONOSPACED, isBold ? Font.BOLD : Font.PLAIN, GLYPH_PX);
     }
@@ -113,7 +113,12 @@ public final class UiFont {
         if (texture != null) {
             return;
         }
-        Font font = loadFont();
+        Font font = loadFont(resource);
+        // Встроенный запасной шрифт (IBMPlexMono содержит ₽, ↑, ↓, ←, →, ∞, ✓, которых нет в subset Inter)
+        String fallbackName = "IBMPlexMono-" + (isBold ? "Bold.ttf" : "Regular.ttf");
+        Font fallback = fallbackName.equals(resource) ? null : loadFont(fallbackName);
+        Font sysFallback = new Font(Font.SANS_SERIF, isBold ? Font.BOLD : Font.PLAIN, GLYPH_PX);
+
         BufferedImage image = new BufferedImage(ATLAS_SIZE, ATLAS_SIZE, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -128,7 +133,12 @@ public final class UiFont {
         int x = 0;
         int y = 0;
         for (char c : alphabet()) {
-            int adv = Math.max(1, fm.charWidth(c));
+            Font drawFont = font.canDisplay(c)
+                    ? font
+                    : (fallback != null && fallback.canDisplay(c) ? fallback : sysFallback);
+            g.setFont(drawFont);
+            FontMetrics cfm = g.getFontMetrics(drawFont);
+            int adv = Math.max(1, cfm.charWidth(c));
             int cellW = adv + 2 * PAD;
             if (x + cellW > ATLAS_SIZE) {
                 x = 0;

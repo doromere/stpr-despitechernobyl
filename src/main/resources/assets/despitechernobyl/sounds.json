@@ -306,5 +306,41 @@
     "sounds": [
       "despitechernobyl:anomaly_vortex_discharge"
     ]
+  },
+  "pda_draw": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:pda_draw"
+    ]
+  },
+  "pda_holster": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:pda_holster"
+    ]
+  },
+  "pda_zoom_in": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:pda_zoom_in"
+    ]
+  },
+  "pda_zoom_out": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:pda_zoom_out"
+    ]
+  },
+  "pda_tab": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:pda_tab"
+    ]
+  },
+  "pda_click": {
+    "category": "master",
+    "sounds": [
+      "despitechernobyl:pda_click"
+    ]
   }
 }

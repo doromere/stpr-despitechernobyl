@@ -7,24 +7,129 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.pda.PdaClipId;
 import ru.despitechernobyl.core.pda.PdaPart;
 import ru.despitechernobyl.core.pda.RigidTrack;
 import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
- * Читает assets/despitechernobyl/pda/pda.json (его делает tools/prepare_glb.py).
+ * Читает assets/despitechernobyl/pda/pda_v2.json (60 FPS, 10 клипов, tools/prepare_pda.py)
+ * и старый формат pda.json (для совместимости с другими сценами).
  * При ошибке в файле игра не падает: ПДА просто не работает, причина пишется в лог.
  */
 public final class PdaModelLoader {
 
     private static final Logger LOG = LogManager.getLogger(Reference.MOD_ID);
     private static final String PATH = "/assets/" + Reference.MOD_ID + "/pda/pda.json";
+    private static final String PATH_V2 = "/assets/" + Reference.MOD_ID + "/pda/pda_v2.json";
 
-    /** Возвращает модель или null, если файла нет или он повреждён. */
+    /** Загружает новую многоклиповую 60 FPS модель ПДА (pda_v2.json) или null при ошибке. */
+    public static PdaV2Model loadV2() {
+        try (InputStream in = PdaModelLoader.class.getResourceAsStream(PATH_V2)) {
+            if (in == null) {
+                LOG.warn("PDA v2: {} not found", PATH_V2);
+                return null;
+            }
+            JsonObject root = new JsonParser().parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+            double fps = root.get("fps").getAsDouble();
+            double fovY = root.has("fovY") ? root.get("fovY").getAsDouble() : ModConfig.Pda.DEFAULT_FOV;
+            RigidTrack identityTrack = new RigidTrack(
+                    new float[] {0f, 0f, 0f}, new float[] {0f, 0f, 0f, 1f}, new float[] {1f, 1f, 1f});
+
+            List<PdaV2Model.RigidMesh> rigidParts = new ArrayList<>();
+            for (com.google.gson.JsonElement el : root.getAsJsonArray("rigidParts")) {
+                JsonObject o = el.getAsJsonObject();
+                PdaPart mesh = new PdaPart(
+                        o.get("name").getAsString(),
+                        o.get("texture").getAsString(),
+                        floats(o.getAsJsonArray("positions")),
+                        floats(o.getAsJsonArray("normals")),
+                        floats(o.getAsJsonArray("uvs")),
+                        ints(o.getAsJsonArray("indices")),
+                        identityTrack,
+                        null);
+                boolean pixel = o.has("pixel") && o.get("pixel").getAsBoolean();
+                boolean blend = o.has("blend") && o.get("blend").getAsBoolean();
+                rigidParts.add(new PdaV2Model.RigidMesh(mesh, pixel, blend));
+            }
+
+            List<PdaV2Model.SkinnedMesh> skinnedParts = new ArrayList<>();
+            for (com.google.gson.JsonElement el : root.getAsJsonArray("skinnedParts")) {
+                JsonObject o = el.getAsJsonObject();
+                int jointCount = o.getAsJsonArray("jointNames").size();
+                skinnedParts.add(new PdaV2Model.SkinnedMesh(
+                        o.get("name").getAsString(),
+                        o.get("texture").getAsString(),
+                        o.has("pixel") && o.get("pixel").getAsBoolean(),
+                        o.has("blend") && o.get("blend").getAsBoolean(),
+                        floats(o.getAsJsonArray("positions")),
+                        floats(o.getAsJsonArray("normals")),
+                        floats(o.getAsJsonArray("uvs")),
+                        ints(o.getAsJsonArray("indices")),
+                        ints(o.getAsJsonArray("joints")),
+                        floats(o.getAsJsonArray("weights")),
+                        jointCount));
+            }
+
+            JsonObject sc = root.getAsJsonObject("screenPart");
+            PdaV2Model.ScreenMesh screen = new PdaV2Model.ScreenMesh(
+                    sc.get("name").getAsString(),
+                    floats(sc.getAsJsonArray("positions")),
+                    floats(sc.getAsJsonArray("normals")),
+                    floats(sc.getAsJsonArray("uvs")),
+                    ints(sc.getAsJsonArray("indices")),
+                    floats(sc.getAsJsonArray("corners")));
+
+            JsonObject clipsObj = root.getAsJsonObject("clips");
+            EnumMap<PdaClipId, PdaV2Model.ClipData> clips = new EnumMap<>(PdaClipId.class);
+            for (PdaClipId clipId : PdaClipId.values()) {
+                if (!clipsObj.has(clipId.key)) {
+                    LOG.warn("PDA v2: missing clip '{}'", clipId.key);
+                    continue;
+                }
+                JsonObject co = clipsObj.getAsJsonObject(clipId.key);
+                int frames = co.get("frames").getAsInt();
+                JsonArray rtArr = co.getAsJsonArray("rigidTracks");
+                RigidTrack[] rigidTracks = new RigidTrack[rtArr.size()];
+                for (int i = 0; i < rigidTracks.length; i++) {
+                    rigidTracks[i] = readTrack(rtArr.get(i).getAsJsonObject());
+                }
+                JsonArray stArr = co.getAsJsonArray("skinnedJointTracks");
+                RigidTrack[][] skinnedTracks = new RigidTrack[stArr.size()][];
+                for (int i = 0; i < skinnedTracks.length; i++) {
+                    JsonArray jtArr = stArr.get(i).getAsJsonArray();
+                    skinnedTracks[i] = new RigidTrack[jtArr.size()];
+                    for (int j = 0; j < skinnedTracks[i].length; j++) {
+                        skinnedTracks[i][j] = readTrack(jtArr.get(j).getAsJsonObject());
+                    }
+                }
+                RigidTrack screenTrack = readTrack(co.getAsJsonObject("screenTrack"));
+                RigidTrack camTrack = co.has("cameraMotion") ? readTrack(co.getAsJsonObject("cameraMotion")) : identityTrack;
+                clips.put(clipId, new PdaV2Model.ClipData(frames, rigidTracks, skinnedTracks, screenTrack, camTrack));
+            }
+
+            LOG.info("PDA v2: loaded {} rigid parts, {} skinned parts, {} clips at {} fps (fovY={})",
+                    rigidParts.size(), skinnedParts.size(), clips.size(), fps, fovY);
+            return new PdaV2Model(fps, fovY, "textures/pda/", rigidParts, skinnedParts, screen, clips);
+        } catch (Exception e) {
+            LOG.error("PDA v2: could not read pda_v2.json", e);
+            return null;
+        }
+    }
+
+    private static RigidTrack readTrack(JsonObject t) {
+        return new RigidTrack(
+                flatFloats(t.getAsJsonArray("t")),
+                flatFloats(t.getAsJsonArray("r")),
+                flatFloats(t.getAsJsonArray("s")));
+    }
+
+    /** Возвращает модель старого формата или null, если файла нет или он повреждён. */
     public static PdaModel load() {
         return load(PATH, "textures/pda/");
     }

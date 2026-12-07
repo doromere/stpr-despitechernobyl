@@ -12,7 +12,7 @@ import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 @SideOnly(Side.CLIENT)
 public final class ClientContainerState {
 
-    private static volatile InventoryGrid grid = new InventoryGrid(9, 3, ru.despitechernobyl.core.inventory.InventoryDefaults.ALLOW_ROTATION);
+    private static volatile InventoryGrid grid = new InventoryGrid(8, 4, ru.despitechernobyl.core.inventory.InventoryDefaults.ALLOW_ROTATION);
     private static volatile String nameKey = "";
     private static volatile BlockPos pos = BlockPos.ORIGIN;
 

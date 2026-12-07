@@ -8,7 +8,7 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 
 ## Статус
 
-Это **проект в разработке (v0.2.0)**. Он собирается и содержит рабочую основу первой игровой версии (MVP), а с версии 0.2.0 ещё NPC (торговцы, скупщик, техник, учёный, медик), официальный личный схрон, квесты с ветвящимися диалогами и редактор схем в игре:
+Это **проект в разработке (v0.3.0)**. Он собирается и содержит рабочую основу (MVP), NPC (торговцы, скупщик, техник, учёный, медик), Студию NPC v2, скриптовые сцены, квесты с ветвящимися диалогами и редактором схем, систему кровотечения, полный HUD v3 с автомасштабированием и 60 FPS 3D-ПДА с 6 вкладками, шейдерами и звуками:
 
 | Что есть | Где |
 |---|---|
@@ -36,6 +36,7 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 | [docs/41-item-animations.md](docs/41-item-animations.md) | Анимации предметов: антирад, аптечка, бинт и антидот готовы (как устроено, как проверено, намотка бинта), порядок для следующих предметов, вопросы автору |
 | [docs/40-weapon-workflow-guide.md](docs/40-weapon-workflow-guide.md) | **Как добавить новое оружие: порядок действий** (Blender, экспорт, отправка, что написать, проверка) |
 | [docs/42-quests-and-dialog-editor-guide.md](docs/42-quests-and-dialog-editor-guide.md) | **Гайд по схеме диалогов и квестов в игре** (редактор графов `/dc quest editor`, флаги, развилки, экспорт JSON) |
+| [docs/43-npc-studio-and-control-panel-guide.md](docs/43-npc-studio-and-control-panel-guide.md) | **Гайд по панели управления NPC (Студия NPC v2)** (внешность, смерть/респавн, броня и 3D-слоты, пресеты, видимость, торговля) |
 | [docs/39-blender-in-the-cloud-and-weapon-quality.md](docs/39-blender-in-the-cloud-and-weapon-quality.md) | Blender в облаке (bpy, `tools/blender_preview.py`) и что можно улучшить в качестве оружия |
 | [docs/38-weapon-animation-hk416.md](docs/38-weapon-animation-hk416.md) | Как подключали оружие с анимациями (HK416, модель удалена 2026-11-10): что в файле, границы действий, обвесы, как устроено, таблица настроек |
 | [docs/17-adding-items.md](docs/17-adding-items.md) | Как создать свой предмет |
@@ -62,7 +63,7 @@ survival-horror, PvE и PvP, открытый мир. Основной гейм�
 
 ```
 gradlew test         # тесты ядра (без Minecraft)
-gradlew build        # собрать мод -> build/libs/despitechernobyl-0.2.0.jar
+gradlew build        # собрать мод -> build/libs/despitechernobyl-0.3.0.jar
 gradlew runClient    # запустить Minecraft с модом
 gradlew runServer    # запустить тестовый сервер
 ```

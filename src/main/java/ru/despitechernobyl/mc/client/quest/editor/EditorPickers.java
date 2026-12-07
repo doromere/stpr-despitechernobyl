@@ -23,10 +23,12 @@ public final class EditorPickers {
         ITEM,
         QUEST,
         NODE,
+        ENTRY_NODE,
         FLAG_APPEND,
         QUEST_APPEND,
         NPC_TARGET,
-        ENTITY_TARGET
+        ENTITY_TARGET,
+        SCENE
     }
 
     private static final int[] BOX = {520, 170, 1400, 910};
@@ -109,6 +111,8 @@ public final class EditorPickers {
                 break;
             case NODE:
                 out.add(new Entry("close", "Закрыть диалог (close)", "Завершить разговор", null));
+                // fall through
+            case ENTRY_NODE:
                 if (currentDialog != null) {
                     for (QuestDraftModel.DraftNode n : currentDialog.nodes) {
                         if (q.isEmpty() || n.id.toLowerCase(Locale.ROOT).contains(q)
@@ -151,6 +155,15 @@ public final class EditorPickers {
                     out.add(new Entry(query.trim(), query.trim(), "Свой ID сущности", null));
                 }
                 break;
+            case SCENE:
+                for (QuestDraftModel.DraftScene ds : draft.scenes) {
+                    if (q.isEmpty() || ds.id.toLowerCase(Locale.ROOT).contains(q)
+                            || ds.title.toLowerCase(Locale.ROOT).contains(q)) {
+                        out.add(new Entry(ds.id, ds.title + " (" + ds.id + ")",
+                                ds.mode.getLabelRu() + " · " + ds.shots.size() + " кадр.", null));
+                    }
+                }
+                break;
         }
         return out;
     }
@@ -163,7 +176,7 @@ public final class EditorPickers {
         gui.chamfer(BOX[0], BOX[1], BOX[2], BOX[3], 18, true, 0xFF1A1C20, 0xFF3E4450, 0xFFFFFFFF, 1.5F);
         gui.text(title, 550, 194, 17.5F, 0xFFFFFFFF, 0.0F, true, 760);
 
-        gui.box(FLD_SEARCH[0], FLD_SEARCH[1], FLD_SEARCH[2], FLD_SEARCH[3], 0xFF121316, 0xFFE8B84A);
+        gui.box(FLD_SEARCH[0], FLD_SEARCH[1], FLD_SEARCH[2], FLD_SEARCH[3], 0xFF121316, 0xFFFFFFFF);
         String shown = query.isEmpty() ? "Поиск (введите текст)..." : (query + "_");
         gui.textMid(shown, FLD_SEARCH[0] + 12, (FLD_SEARCH[1] + FLD_SEARCH[3]) / 2.0F, 13.5F,
                 query.isEmpty() ? 0xFF707580 : 0xFFEAEAEA, 0.0F, false, 620);

@@ -108,6 +108,34 @@ public class GuiNpcDialog extends GuiCanvasScreen {
             return;
         }
 
+        if (ru.despitechernobyl.mc.client.scene.ClientScenePlayer.isInDialogActive()) {
+            // Режим «Внутри диалога»: скрываем кнопки ответа, показываем только аккуратную реплику внизу
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(offX, offY, 0.0);
+            GlStateManager.scale(cs, cs, 1.0);
+            String spk = ru.despitechernobyl.mc.client.scene.ClientScenePlayer.getCurrentSpeaker();
+            String sub = ru.despitechernobyl.mc.client.scene.ClientScenePlayer.getCurrentSubtitle();
+            if (spk.isEmpty()) {
+                spk = ClientNpcState.getTitleName();
+            }
+            if (sub.isEmpty()) {
+                DialogView dv = ClientNpcState.getDialogView();
+                sub = (dv != null && !dv.getNpcText().isEmpty()) ? dv.getNpcText() : profile.getGreeting();
+            }
+            List<String> subLines = wrapPlain(sub, 1140, 18);
+            int boxH = 34 + subLines.size() * 28 + 24;
+            int y1 = 1030;
+            int y0 = y1 - boxH;
+            box(340, y0, 1580, y1, C_CARD_TRANS, C_CARD_BORDER);
+            drawRect(340, y0, 1580, y0 + 2, C_ACCENT);
+            textCentered(spk, 960.0F, y0 + 12, 16.0F, C_ACCENT, 0.4F, true, 1120);
+            for (int i = 0; i < subLines.size(); i++) {
+                textCentered(subLines.get(i), 960.0F, y0 + 44 + i * 28, 17.5F, C_TEXT, 0.1F, false, 1160);
+            }
+            GlStateManager.popMatrix();
+            return;
+        }
+
         double dmx = toDesignX(mouseX);
         double dmy = toDesignY(mouseY);
         DialogView view = ClientNpcState.getDialogView();
@@ -221,7 +249,7 @@ public class GuiNpcDialog extends GuiCanvasScreen {
         }
 
         if (ClientNpcState.canEdit()) {
-            drawSmallButton(BTN_ADMIN, "Настроить (ОП)", hoveredAdmin);
+            drawSmallButton(BTN_ADMIN, "Настроить", hoveredAdmin);
         }
 
         String hintPrefix = options.size() > 1 ? ("1.." + options.size()) : "1";
@@ -313,6 +341,9 @@ public class GuiNpcDialog extends GuiCanvasScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+        if (ru.despitechernobyl.mc.client.scene.ClientScenePlayer.isInDialogActive()) {
+            return; // во время сцены внутри диалога ввод заблокирован
+        }
         if (mouseButton != 0) {
             super.mouseClicked(mouseX, mouseY, mouseButton);
             return;
@@ -360,6 +391,9 @@ public class GuiNpcDialog extends GuiCanvasScreen {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
+        if (ru.despitechernobyl.mc.client.scene.ClientScenePlayer.isInDialogActive()) {
+            return; // сцену нельзя пропустить
+        }
         TraderProfile profile = ClientNpcState.getProfile();
         if (profile != null) {
             List<DialogOption> options = buildOptions(profile, ClientNpcState.getDialogView());

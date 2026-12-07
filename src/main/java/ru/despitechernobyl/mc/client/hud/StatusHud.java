@@ -1,99 +1,80 @@
 package ru.despitechernobyl.mc.client.hud;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.resources.I18n;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
-import org.lwjgl.opengl.GL11;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.bleeding.BleedingLevel;
 import ru.despitechernobyl.core.inventory.Encumbrance;
+import ru.despitechernobyl.core.radiation.HazardType;
+import ru.despitechernobyl.core.ui.HudLayout;
 import ru.despitechernobyl.core.ui.TrailBar;
+import ru.despitechernobyl.mc.client.bleeding.ClientBleedingState;
 import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
 import ru.despitechernobyl.mc.client.stamina.ClientStaminaState;
-import ru.despitechernobyl.mc.client.ui.UiDraw;
 import ru.despitechernobyl.mc.client.ui.UiFont;
-import ru.despitechernobyl.mc.client.ui.UiText;
 import ru.despitechernobyl.mc.config.ModConfig;
 
 /**
- * Панель состояния внизу справа (или слева, настройка ui.statusHudSide) по макету автора (art/ui/hud-status-mockup-v2.png): здоровье, выносливость,
- * значки еды, воды и веса, слот калибра и патроны. Координаты в пикселях макета (680 на 256, макет 340 на 128 в двойном размере), дальше масштаб из настроек.
- * Вместо неё ванильные сердечки, еда и броня не рисуются (настройка ui.showStatusHud). Слева чат поднимается над панелью.
- *
- * Что здесь настоящее: здоровье, выносливость (запас и запрет бега, `mc/stamina`), значки потребностей: еда при голоде и вес при перегрузе.
- * Значки потребностей появляются только когда потребность возникла и плавно выезжают слева направо.
- * Пока заглушки: вода (значок появится вместе с жаждой, самой жажды в игре нет), калибр и патроны (оружия нет).
- * Шкалы показывают значения плавно: здоровье растёт по 5% раз в полсекунды, но шкала идёт к нему без рывков.
+ * Новый правый нижний блок HUD v3 по авторским макетам (art/ui/new_VIEW.png, 1920x1080):
+ * - Нижний ярус: плашка патронов (212x76, пока заглушка 30 /120, если нет оружия в руках).
+ * - Средний ярус: панель здоровья и выносливости (273x116, 4-секционные полосы, крупные числа /100).
+ * - Верхний ярус: строка статусов (еда, вода, вес, кровотечение — появляются по мере необходимости)
+ *   + разделитель | + свёрнутые мини-иконки заражений с убывающей шкалой накопленной дозы.
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 public final class StatusHud {
 
-    private static final double CANVAS_W = 1920.0;
-    private static final double CANVAS_H = 1080.0;
-    private static final int PANEL_W = 680;
-    private static final int PANEL_H = 256;
-    private static final int MARGIN = 24;
+    public static final int HEALTH_W = 273;
+    public static final int HEALTH_H = 116;
+    public static final int AMMO_W = 212;
+    public static final int AMMO_H = 76;
+    public static final int TILE_SIZE = 36;
+    public static final int TILE_GAP = 8;
+    public static final int BLOCK_GAP = 20;
+    public static final int HAZARD_GAP = 24;
 
-    private static final int C_BG = 0xF0262626;
-    private static final int C_EDGE = 0xFF2E2E2E;
-    private static final int C_ACCENT = 0xFFFFFFFF;
-    private static final int C_HEALTH = 0xFFC43B2D;
-    private static final int C_HEALTH_TRAIL = 0xFF7A2E27;
-    private static final int C_STAMINA = 0xFF3B7DB8;
-    private static final int C_STAMINA_TIRED = 0xFFB57A2E; // выдохся: бежать нельзя
-    private static final int C_LOCKED = 0xFF141414; // часть запаса, закрытая болезнью
-    private static final int C_SEG_OFF = 0xFF1C1C1C;
-    private static final int C_TEXT = 0xFFF0F0F0;
-    private static final int C_LABEL = 0xFF5E5E5E;
-    private static final int C_ICON_DARK = 0xFF1A1A1A;
-    private static final int C_NEED_SEVERE = 0xFFC43B2D;
+    private static final int HUNGRY_FOOD_LEVEL = 6;
+    private static final int STARVING_FOOD_LEVEL = 2;
+    private static final int STATUS_COUNT = 4; // 0=еда, 1=вода, 2=вес, 3=кровотечение
+    private static final double FADE_PER_SECOND = 4.5;
 
-    private static final int BAR_X = 78;
-    private static final int SEGMENTS = 20; // деления по 20 пикселей с зазором 4, каждое 5% (макет v2 показывает 21, но три цифры «100» не помещаются)
-    private static final int SEG_W = 20;
-    private static final int SEG_PITCH = 24;
-    private static final int HUNGRY_FOOD_LEVEL = 6; // 3 «окорочка» из 10: значок еды появляется (бег тоже запрещён)
-    private static final int STARVING_FOOD_LEVEL = 2; // совсем плохо: значок краснеет
-    private static final int NEEDS = 3; // еда, вода, вес
-    private static final double NEED_FADE_PER_SECOND = 4.0;
-
-    private static final String DIR = "textures/gui/hud/";
-    private static final ResourceLocation CROSS = icon("cross");
-    private static final ResourceLocation BOLT = icon("bolt");
-    private static final ResourceLocation FOOD = icon("food");
-    private static final ResourceLocation DROP = icon("drop");
-    private static final ResourceLocation WEIGHT = icon("weight");
-    private static final ResourceLocation AMMO = icon("ammo");
+    private static final HazardType[] MINI_ORDER = {
+            HazardType.CHEMICAL, HazardType.RADIATION, HazardType.THERMAL, HazardType.PSIONIC
+    };
 
     private static final TrailBar HEALTH_BAR = new TrailBar();
     private static final TrailBar STAMINA_BAR = new TrailBar();
-    private static final double[] NEED_FADE = new double[NEEDS];
-    private static long lastNanos = -1;
+    private static final double[] STATUS_FADE = new double[STATUS_COUNT];
+    private static long lastNanos = -1L;
 
     private StatusHud() {
     }
 
-    private static ResourceLocation icon(String name) {
-        return new ResourceLocation(Reference.MOD_ID, DIR + name + ".png");
+    /** Панель в правом нижнем углу (по умолчанию) или в левом: настройка ui.statusHudSide. */
+    public static boolean onRight() {
+        return !"left".equalsIgnoreCase(ModConfig.ui.statusHudSide);
     }
 
-    /** Панель в правом нижнем углу (по умолчанию) или в левом: настройка ui.statusHudSide. */
-    private static boolean onRight() {
-        return !"left".equalsIgnoreCase(ModConfig.ui.statusHudSide);
+    /** Нижняя Y-граница стека больших карточек заражений в дизайн-единицах кадра (ровно 740 на 1080p при scale=1). */
+    public static double hazardStackBottomY(HudLayout.Frame hud) {
+        double stackH = AMMO_H + BLOCK_GAP + HEALTH_H + BLOCK_GAP + TILE_SIZE + HAZARD_GAP;
+        return hud.bottomY() - stackH;
     }
 
     private static boolean enabled(Minecraft mc) {
         return ModConfig.ui.showStatusHud && mc.player != null && mc.world != null && !mc.player.isSpectator();
     }
 
-    /** Прячем ванильные сердечки, еду и броню и поднимаем чат над панелью. */
+    /** Прячем ванильные сердечки, еду и броню и поднимаем чат, если панель стоит слева. */
     @SubscribeEvent
     public static void onPre(RenderGameOverlayEvent.Pre event) {
         Minecraft mc = Minecraft.getMinecraft();
@@ -108,10 +89,9 @@ public final class StatusHud {
                 event.setCanceled(true);
                 break;
             case CHAT:
-                if (!onRight() && event instanceof RenderGameOverlayEvent.Chat) { // чат слева, поднимаем его только если панель тоже слева
-                    ScaledResolution sr = new ScaledResolution(mc);
-                    double cs = canvasScale(mc, sr);
-                    double lift = (PANEL_H * ModConfig.ui.statusHudScale + MARGIN) * cs;
+                if (!onRight() && event instanceof RenderGameOverlayEvent.Chat) {
+                    HudLayout.Frame hud = HudScreen.current(mc);
+                    double lift = (AMMO_H + BLOCK_GAP + HEALTH_H + BLOCK_GAP + TILE_SIZE + hud.marginY) * hud.guiScale;
                     RenderGameOverlayEvent.Chat chat = (RenderGameOverlayEvent.Chat) event;
                     chat.setPosY(chat.getPosY() - (int) Math.round(lift));
                 }
@@ -128,7 +108,7 @@ public final class StatusHud {
         }
         Minecraft mc = Minecraft.getMinecraft();
         long now = System.nanoTime();
-        double dt = lastNanos < 0 ? 0.0 : Math.min(0.1, (now - lastNanos) / 1.0e9);
+        double dt = lastNanos < 0L ? 0.0 : Math.min(0.1, (now - lastNanos) / 1.0e9);
         lastNanos = now;
         if (!enabled(mc)) {
             HEALTH_BAR.reset();
@@ -140,19 +120,23 @@ public final class StatusHud {
         double healthShare = Math.max(0.0, Math.min(1.0, player.getHealth() / max));
         float capacity = ClientStaminaState.getCapacity();
         double staminaShare = Math.max(0.0, Math.min(1.0, ClientStaminaState.getValue() / capacity));
-        // потребности: 0 нет, 1 есть, 2 острая (значок краснеет)
+
+        // Уровни статусов: 0=нет, 1=лёгкий, 2=средний, 3=критический
+        int[] severity = new int[STATUS_COUNT];
         int food = player.getFoodStats().getFoodLevel();
-        int[] need = new int[NEEDS];
-        need[0] = food <= STARVING_FOOD_LEVEL ? 2 : (food <= HUNGRY_FOOD_LEVEL ? 1 : 0);
-        need[1] = 0; // жажды в игре ещё нет
+        severity[0] = food <= STARVING_FOOD_LEVEL ? 3 : (food <= HUNGRY_FOOD_LEVEL ? 2 : 0);
+        severity[1] = 0; // жажды в игре ещё нет — скрыто
         Encumbrance.Level load = ClientInventoryState.get().encumbrance().getLevel();
-        need[2] = load == Encumbrance.Level.IMMOBILE ? 2 : (load == Encumbrance.Level.HEAVY ? 1 : 0);
+        severity[2] = load == Encumbrance.Level.IMMOBILE ? 3 : (load == Encumbrance.Level.HEAVY ? 2 : 0);
+        BleedingLevel bleedKind = ClientBleedingState.getKind();
+        severity[3] = bleedKind == BleedingLevel.HEAVY ? 3 : (bleedKind == BleedingLevel.MEDIUM ? 2 : (bleedKind == BleedingLevel.LIGHT ? 1 : 0));
+
         if (!mc.isGamePaused()) {
             HEALTH_BAR.update(dt, healthShare);
             STAMINA_BAR.update(dt, staminaShare);
-            for (int i = 0; i < NEEDS; i++) {
-                double goal = need[i] > 0 ? 1.0 : 0.0;
-                NEED_FADE[i] += Math.max(-NEED_FADE_PER_SECOND * dt, Math.min(NEED_FADE_PER_SECOND * dt, goal - NEED_FADE[i]));
+            for (int i = 0; i < STATUS_COUNT; i++) {
+                double goal = severity[i] > 0 ? 1.0 : 0.0;
+                STATUS_FADE[i] += Math.max(-FADE_PER_SECOND * dt, Math.min(FADE_PER_SECOND * dt, goal - STATUS_FADE[i]));
             }
         }
         if (HudVisibility.isHidden()) {
@@ -161,135 +145,261 @@ public final class StatusHud {
         int health = (int) Math.ceil(healthShare * 100.0 - 1.0e-9);
         int stamina = (int) Math.round(ClientStaminaState.getValue() / capacity * 100.0);
         double lockedFrom = Math.max(0.0, Math.min(1.0, ClientStaminaState.getMax() / capacity));
-        draw(mc, health, stamina, lockedFrom, ClientStaminaState.isExhausted(), need);
+        draw(mc, health, stamina, lockedFrom, ClientStaminaState.isExhausted(), severity);
     }
 
-    private static double canvasScale(Minecraft mc, ScaledResolution sr) {
-        return Math.min(mc.displayWidth / CANVAS_W, mc.displayHeight / CANVAS_H) / sr.getScaleFactor();
-    }
+    private static void draw(Minecraft mc, int health, int stamina, double lockedFrom, boolean tired, int[] severity) {
+        HudLayout.Frame hud = HudScreen.begin(mc);
 
-    private static void draw(Minecraft mc, int health, int stamina, double lockedFrom, boolean tired, int[] need) {
-        ScaledResolution sr = new ScaledResolution(mc);
-        double cs = canvasScale(mc, sr);
-        double offX = (sr.getScaledWidth_double() - CANVAS_W * cs) / 2.0;
-        double offY = (sr.getScaledHeight_double() - CANVAS_H * cs) / 2.0;
-        double scale = ModConfig.ui.statusHudScale;
+        boolean right = onRight();
+        double anchorX = right ? hud.rightX() : hud.leftX();
+        double bottomY = hud.bottomY();
 
+        // 1. Плашка патронов (самый низ: 212x76, выровнена по краю)
+        double ammoX = right ? (anchorX - AMMO_W) : anchorX;
+        double ammoY = bottomY - AMMO_H;
         GlStateManager.pushMatrix();
-        GlStateManager.translate((float) offX, (float) offY, 0.0F);
-        GlStateManager.scale((float) cs, (float) cs, 1.0F);
-        double panelX = onRight() ? CANVAS_W - MARGIN - PANEL_W * scale : MARGIN;
-        GlStateManager.translate((float) panelX, (float) (CANVAS_H - MARGIN - PANEL_H * scale), 0.0F);
-        GlStateManager.scale((float) scale, (float) scale, 1.0F);
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
-        GlStateManager.disableLighting();
+        GlStateManager.translate((float) ammoX, (float) ammoY, 0.0F);
+        drawAmmoPanel();
+        GlStateManager.popMatrix();
 
-        // рамка: кромка, заливка, белая полоса слева сверху и скошенный правый верхний угол с белой диагональю (макет v2)
-        int cut = 28;
-        UiDraw.polygon(C_EDGE, 0, 0, PANEL_W - cut, 0, PANEL_W, cut, PANEL_W, PANEL_H, 0, PANEL_H);
-        UiDraw.polygon(C_BG, 2, 2, PANEL_W - cut - 1, 2, PANEL_W - 2, cut + 1, PANEL_W - 2, PANEL_H - 2, 2, PANEL_H - 2);
-        Gui.drawRect(2, 2, 74, 6, C_ACCENT);
-        UiDraw.line(PANEL_W - cut, 0, PANEL_W, cut, 3.0F, C_ACCENT);
+        // 2. Панель здоровья и выносливости (над патронами: 273x116)
+        double hpX = right ? (anchorX - HEALTH_W) : anchorX;
+        double hpY = ammoY - (BLOCK_GAP + HEALTH_H);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) hpX, (float) hpY, 0.0F);
+        drawHealthStaminaPanel(health, stamina, lockedFrom, tired);
+        GlStateManager.popMatrix();
 
-        UiFont bold = UiFont.bold();
-        // здоровье и выносливость: значок, 21 деление, число справа (макет v2)
-        drawIcon(CROSS, 32, 34, 24, 24, C_HEALTH);
-        drawBar(34, 24, HEALTH_BAR.getValue(), HEALTH_BAR.getTrail(), 1.0, C_HEALTH, C_HEALTH_TRAIL);
-        number(bold, String.valueOf(health), 58);
-        int staminaColor = tired ? C_STAMINA_TIRED : C_STAMINA;
-        drawIcon(BOLT, 34, 90, 18, 22, staminaColor);
-        drawBar(92, 20, STAMINA_BAR.getValue(), STAMINA_BAR.getValue(), lockedFrom, staminaColor, staminaColor);
-        number(bold, String.valueOf(stamina), 114);
+        // 3. Строка статусов + разделитель | + свёрнутые мини-иконки заражений (над здоровьем: h=36)
+        double rowY = hpY - (BLOCK_GAP + TILE_SIZE);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) anchorX, (float) rowY, 0.0F);
+        drawStatusAndMiniRow(right, severity);
+        GlStateManager.popMatrix();
 
-        Gui.drawRect(32, 143, 646, 145, 0xFF323232);
-
-        // значки потребностей: только те, что возникли; ряд слева направо без пропусков
-        ResourceLocation[] icons = {FOOD, DROP, WEIGHT};
-        int slot = 0;
-        for (int i = 0; i < NEEDS; i++) {
-            if (NEED_FADE[i] > 0.01) {
-                needTile(32 + 72 * slot, icons[i], need[i] >= 2, NEED_FADE[i]);
-                slot++;
-            }
+        // 4. В режиме /dchud preview показываем демо-карточки заражений над строкой статусов (как в new_VIEW.png)
+        if (HudPreviewState.isActive()) {
+            drawPreviewHazardCards(hud, anchorX, right);
         }
 
-        // слот калибра и патроны (патроны из оружия в руках; калибр пока заглушка)
-        Gui.drawRect(438, 176, 530, 214, 0xFF383838);
-        Gui.drawRect(440, 178, 528, 212, 0xFF202020);
-        String ammoType = UiText.sentenceCase(I18n.format("ui.despitechernobyl.hud.ammo_type"));
-        bold.drawMiddle(ammoType, 484, 195, 18, 0xFF9A9A9A, 1.5F);
-        ru.despitechernobyl.mc.client.weapon.WeaponHandler.Instance weapon = ru.despitechernobyl.mc.client.weapon.WeaponHandler.drawn();
-        int ammoNow = weapon == null ? 0 : weapon.animator.getAmmo();
-        int ammoMax = weapon == null ? 30 : weapon.animator.getCapacity();
-        text(bold, String.valueOf(ammoNow), 556, 220, 66, ammoNow == 0 ? 0xFFC64A3C : C_TEXT, 0.0F);
-        String total = "/ " + ammoMax;
-        UiFont regular = UiFont.regular();
-        text(regular, total, 646 - regular.width(total, 24, 1.0F), 220, 24, C_LABEL, 1.0F);
+        HudScreen.end();
+    }
 
-        GlStateManager.enableTexture2D();
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    private static void drawPreviewHazardCards(HudLayout.Frame hud, double anchorX, boolean right) {
+        double cardW = ZoneHudV2.W;
+        double cardH = ZoneHudV2.H;
+        double step = ZoneHudV2.H + ZoneHudV2.GAP;
+        double x = right ? (anchorX - cardW) : anchorX;
+        double bottom = hazardStackBottomY(hud);
+
+        // Нижняя карточка: ПСИ-ИЗЛУЧЕНИЕ (УР. 3 • КРИТИЧЕСКОЕ, 78 %)
+        ZoneHudV2.Data psi = new ZoneHudV2.Data();
+        psi.title = net.minecraft.client.resources.I18n.format("ui.despitechernobyl.hud.psi_title");
+        psi.tier = 3;
+        psi.value = "78";
+        psi.unit = "%";
+        psi.fill = 0.78;
+        psi.icon = HudV3Draw.ICON_HAZARD_PSI;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) x, (float) (bottom - cardH), 0.0F);
+        ZoneHudV2.drawCard(psi, 1.0);
+        GlStateManager.popMatrix();
+
+        // Верхняя карточка: РАДИАЦИЯ (обычный preview: 0.48 мЗв/ч, crit: 60.00 мЗв/ч УР. 3 • КРИТИЧЕСКОЕ)
+        boolean crit = HudPreviewState.isCriticalDemo();
+        ZoneHudV2.Data rad = new ZoneHudV2.Data();
+        rad.title = net.minecraft.client.resources.I18n.format("ui.despitechernobyl.hud.rad_title");
+        rad.tier = crit ? 3 : 2;
+        rad.value = crit ? "60.00" : "0.48";
+        rad.unit = net.minecraft.client.resources.I18n.format("ui.despitechernobyl.rad.unit");
+        rad.fill = crit ? 0.94 : 0.54;
+        rad.icon = HudV3Draw.ICON_HAZARD_RAD;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) x, (float) (bottom - cardH - step), 0.0F);
+        ZoneHudV2.drawCard(rad, 1.0);
         GlStateManager.popMatrix();
     }
 
-    /** Число справа от шкалы (прижато к правому краю 646), базовая линия на {@code baseline}. */
-    private static void number(UiFont font, String text, float baseline) {
-        float size = 32;
-        text(font, text, 646 - font.width(text, size, 0.0F), baseline, size, C_TEXT, 0.0F);
+    /** Панель здоровья и выносливости 273x116 (точно по new_stamina_health.png). */
+    private static void drawHealthStaminaPanel(int health, int stamina, double lockedFrom, boolean tired) {
+        HudV3Draw.drawStaminaHealthFrame(1.0);
+        UiFont regular = UiFont.regular();
+
+        boolean preview = HudPreviewState.isActive();
+        int shownHp = preview ? 84 : health;
+        double shownHpFill = preview ? 0.84 : HEALTH_BAR.getValue();
+        double shownHpTrail = preview ? 0.84 : HEALTH_BAR.getTrail();
+        int shownSt = preview ? 67 : stamina;
+        double shownStFill = preview ? 0.67 : STAMINA_BAR.getValue();
+
+        // Верхняя секция: здоровье
+        Gui.drawRect(16, 18, 18, 49, 0xFF949494);
+        HudV3Draw.drawIcon(HudV3Draw.ICON_HEART, 26, 17, 22, 22, 0xFFB0B0B0);
+        drawFractionValue(regular, String.valueOf(shownHp), "/100", 256.0F, 36.0F, HudV3Draw.C_TEXT);
+        HudV3Draw.drawQuadBar(28, 45, 228, 4, shownHpFill, shownHpTrail, 1.0,
+                HudV3Draw.C_HEALTH, HudV3Draw.C_HEALTH_TRAIL, 1.0);
+
+        // Нижняя секция: выносливость
+        Gui.drawRect(16, 66, 18, 97, 0xFF6A6A6A);
+        HudV3Draw.drawIcon(HudV3Draw.ICON_BOLT, 26, 65, 22, 22, 0xFF9A9A9A);
+        int stCol = (!preview && tired) ? HudV3Draw.C_STAMINA_TIRED : HudV3Draw.C_STAMINA;
+        drawFractionValue(regular, String.valueOf(shownSt), "/100", 256.0F, 84.0F, 0xFFB5B5B5);
+        HudV3Draw.drawQuadBar(28, 93, 228, 4, shownStFill, shownStFill, preview ? 1.0 : lockedFrom,
+                stCol, stCol, 1.0);
     }
 
-    private static void text(UiFont font, String text, float x, float baseline, float size, int color, float spacing) {
-        font.draw(text, x, baseline - font.baselineOffset(size), size, color, spacing);
+    /** Панель патронов 212x76 (точно по new_amuniton.png; при отсутствии оружия — заглушка 30 /120). */
+    private static void drawAmmoPanel() {
+        HudV3Draw.drawAmmoFrame(1.0);
+        ru.despitechernobyl.mc.client.weapon.WeaponHandler.Instance weapon = ru.despitechernobyl.mc.client.weapon.WeaponHandler.drawn();
+        int ammoNow = weapon == null ? 30 : weapon.animator.getAmmo();
+        int ammoReserve = weapon == null ? 120 : weapon.animator.getCapacity() * 4;
+
+        UiFont regular = UiFont.regular();
+        String nowStr = String.valueOf(ammoNow);
+        String resStr = "/" + ammoReserve;
+        float valSize = 26.0F;
+        float subSize = 11.5F;
+        float baseline = 48.0F;
+        float valCol = ammoNow == 0 ? 1.0F : 0.0F;
+        int mainColor = valCol > 0.5F ? HudV3Draw.C_HEALTH : HudV3Draw.C_TEXT;
+
+        float valX = 22.0F;
+        regular.draw(nowStr, valX, baseline - regular.baselineOffset(valSize), valSize, mainColor, 0.0F);
+        float resX = valX + regular.width(nowStr, valSize, 0.0F) + 6.0F;
+        regular.draw(resStr, resX, baseline - regular.baselineOffset(subSize), subSize, HudV3Draw.C_MUTED, 0.2F);
+
+        // Вертикальный разделитель по центру (x=109, y=26..50)
+        Gui.drawRect(109, 26, 110, 50, 0xFF6E6E6E);
+
+        // Иконки режима огня (одиночный тусклый, очередь яркая с подчёркиванием)
+        HudV3Draw.drawIcon(HudV3Draw.ICON_FIRE_SINGLE, 132, 29, 18, 18, 0xFF7A7A7A);
+        HudV3Draw.drawIcon(HudV3Draw.ICON_FIRE_AUTO, 163, 24, 28, 28, HudV3Draw.C_TEXT);
     }
 
     /**
-     * Шкала из 20 квадратных делений (20 на 4 пикселя зазора) высотой {@code h}, верх {@code y0}. Заполнение непрерывное (78% закрашивает 16 делений
-     * и часть семнадцатого), «след потери» дальше заполнения штрихуется, закрытая болезнью часть запаса темнее.
+     * Общая строка статусов и мини-иконок заражений (y=764..800 на 1080p):
+     * [мини-иконки заражений]  |  [еда, вода, вес, кровотечение]
      */
-    private static void drawBar(int y0, int h, double fill, double trail, double lockedFrom, int color, int trailColor) {
-        int y1 = y0 + h;
-        double f = Math.max(0.0, Math.min(1.0, fill)) * SEGMENTS;
-        double t = Math.max(0.0, Math.min(1.0, trail)) * SEGMENTS;
-        for (int i = 0; i < SEGMENTS; i++) {
-            int sx = BAR_X + i * SEG_PITCH;
-            boolean locked = i >= Math.round(lockedFrom * SEGMENTS) && lockedFrom < 1.0;
-            Gui.drawRect(sx, y0, sx + SEG_W, y1, locked ? C_LOCKED : C_SEG_OFF);
-            double own = Math.max(0.0, Math.min(1.0, f - i));
-            double ownTrail = Math.max(0.0, Math.min(1.0, t - i));
-            int fx = sx + (int) Math.round(SEG_W * own);
-            int tx = sx + (int) Math.round(SEG_W * ownTrail);
-            if (tx - fx >= 4) {
-                UiDraw.hatch(fx, y0, tx, y1, 8, 4, 0xFF2B1B19, trailColor);
-            } else if (tx > fx) {
-                Gui.drawRect(fx, y0, tx, y1, trailColor);
+    private static void drawStatusAndMiniRow(boolean alignRight, int[] severity) {
+        boolean preview = HudPreviewState.isActive();
+        ResourceLocation[] statusIcons = {
+                HudV3Draw.ICON_FOOD, HudV3Draw.ICON_WATER, HudV3Draw.ICON_WEIGHT, HudV3Draw.ICON_BLEED
+        };
+        List<Integer> activeStatuses = new ArrayList<>();
+        if (preview) {
+            for (int i = 0; i < STATUS_COUNT; i++) {
+                activeStatuses.add(i);
             }
-            if (fx > sx) {
-                Gui.drawRect(sx, y0, fx, y1, color);
+        } else {
+            for (int i = 0; i < STATUS_COUNT; i++) {
+                if (STATUS_FADE[i] > 0.01) {
+                    activeStatuses.add(i);
+                }
             }
+        }
+        List<ZoneHudV2.MiniEntry> activeMinis = new ArrayList<>();
+        if (preview) {
+            activeMinis.add(new ZoneHudV2.MiniEntry(HudV3Draw.ICON_HAZARD_CHEM, 0.22, 1, 1.0));
+            activeMinis.add(new ZoneHudV2.MiniEntry(HudV3Draw.ICON_HAZARD_THERM, 0.58, 2, 1.0));
+        } else {
+            for (HazardType type : MINI_ORDER) {
+                ZoneHudV2.MiniEntry m = ZoneHudV2.getMini(type);
+                if (m != null && m.alpha > 0.01) {
+                    activeMinis.add(m);
+                }
+            }
+        }
+        if (activeStatuses.isEmpty() && activeMinis.isEmpty()) {
+            return;
+        }
+
+        int statusCount = activeStatuses.size();
+        int miniCount = activeMinis.size();
+        int statusW = statusCount > 0 ? statusCount * TILE_SIZE + (statusCount - 1) * TILE_GAP : 0;
+        int miniW = miniCount > 0 ? miniCount * TILE_SIZE + (miniCount - 1) * TILE_GAP : 0;
+        boolean drawDivider = statusCount > 0;
+        int divGapRight = drawDivider ? 12 : 0;
+        int divGapLeft = (drawDivider && miniCount > 0) ? 12 : 0;
+        int divW = drawDivider ? 1 : 0;
+
+        float statusStartX;
+        float divX;
+        float miniStartX;
+        if (alignRight) {
+            // Прижато к x=0 (anchorX справа)
+            statusStartX = -statusW;
+            divX = statusStartX - divGapRight - divW;
+            miniStartX = (drawDivider ? divX - divGapLeft : 0.0F) - miniW;
+        } else {
+            miniStartX = 0.0F;
+            divX = miniStartX + miniW + divGapLeft;
+            statusStartX = divX + divW + divGapRight;
+        }
+
+        // 1. Мини-иконки заражений (слева от разделителя)
+        for (int i = 0; i < miniCount; i++) {
+            float tx = miniStartX + i * (TILE_SIZE + TILE_GAP);
+            ZoneHudV2.drawMiniTile(tx, 0.0F, activeMinis.get(i));
+        }
+
+        // 2. Вертикальный разделитель | (1x24, как new_razdel_status.png)
+        if (drawDivider) {
+            double maxAlpha = preview ? 1.0 : 0.0;
+            if (!preview) {
+                for (int idx : activeStatuses) {
+                    maxAlpha = Math.max(maxAlpha, STATUS_FADE[idx]);
+                }
+            }
+            int dx = Math.round(divX);
+            Gui.drawRect(dx, 6, dx + 1, 30, HudV3Draw.withAlpha(0xFF707070, maxAlpha));
+        }
+
+        // 3. Плитки статусов (справа: еда, вода, вес, кровотечение)
+        double nowSec = System.nanoTime() / 1.0e9;
+        int[] previewColors = {HudV3Draw.C_STATUS_GREEN, HudV3Draw.C_STATUS_WHITE, HudV3Draw.C_STATUS_YELLOW, HudV3Draw.C_STATUS_RED};
+        for (int i = 0; i < statusCount; i++) {
+            int idx = activeStatuses.get(i);
+            float tx = statusStartX + i * (TILE_SIZE + TILE_GAP);
+            double alpha = preview ? 1.0 : STATUS_FADE[idx];
+            HudV3Draw.drawTileFrame(tx, 0.0F, TILE_SIZE, alpha);
+            int iconCol = preview ? previewColors[idx] : statusColor(idx, severity[idx]);
+            double pulse = (!preview && idx == 3 && severity[idx] >= 3) ? (0.72 + 0.28 * Math.sin(nowSec * 6.0)) : 1.0;
+            HudV3Draw.drawIcon(statusIcons[idx], tx + 8.0F, 8.0F, 20.0F, 20.0F,
+                    HudV3Draw.withAlpha(iconCol, alpha * pulse));
         }
     }
 
-    private static int withAlpha(int argb, double alpha) {
-        int a = (int) Math.round((argb >>> 24) * Math.max(0.0, Math.min(1.0, alpha)));
-        return (a << 24) | (argb & 0xFFFFFF);
+    private static int statusColor(int idx, int sev) {
+        // Кровотечение: слабое (1) — зелёный/жёлтый -> жёлтый; среднее (2) — жёлтый/оранжевый; сильное (3) — красный
+        if (idx == 3) {
+            if (sev >= 3) {
+                return HudV3Draw.C_STATUS_RED;
+            }
+            if (sev == 2) {
+                return HudV3Draw.C_STATUS_YELLOW;
+            }
+            return HudV3Draw.C_STATUS_GREEN;
+        }
+        // Еда, вода, вес: лёгкое — зелёный, среднее — жёлтый, критическое — красный
+        if (sev >= 3) {
+            return HudV3Draw.C_STATUS_RED;
+        }
+        if (sev == 2) {
+            return HudV3Draw.C_STATUS_YELLOW;
+        }
+        return HudV3Draw.C_STATUS_GREEN;
     }
 
-    /** Плитка потребности 60 на 60 со срезанным правым нижним углом: белая с тёмным значком, при острой нужде красная со светлым; {@code alpha} плавное появление. */
-    private static void needTile(int x, ResourceLocation icon, boolean severe, double alpha) {
-        int fill = withAlpha(severe ? C_NEED_SEVERE : C_ACCENT, alpha);
-        UiDraw.polygon(fill, x, 166, x + 60, 166, x + 60, 210, x + 44, 226, x, 226);
-        drawIcon(icon, x + 12, 178, 36, 36, withAlpha(severe ? 0xFFF4F4F4 : C_ICON_DARK, alpha));
-    }
-
-    private static void drawIcon(ResourceLocation texture, int x, int y, int w, int h, int argb) {
-        Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GlStateManager.enableTexture2D();
-        GlStateManager.enableBlend();
-        GlStateManager.color((argb >> 16 & 255) / 255.0F, (argb >> 8 & 255) / 255.0F, (argb & 255) / 255.0F, (argb >>> 24 & 255) / 255.0F);
-        Gui.drawModalRectWithCustomSizedTexture(x, y, 0, 0, w, h, w, h);
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    private static void drawFractionValue(UiFont font, String num, String denom, float right, float baseline, int numColor) {
+        float valSize = 22.0F;
+        float subSize = 10.5F;
+        float subW = font.width(denom, subSize, 0.2F);
+        float numW = font.width(num, valSize, 0.0F);
+        float subX = right - subW;
+        float numX = subX - 5.0F - numW;
+        font.draw(num, numX, baseline - font.baselineOffset(valSize), valSize, numColor, 0.0F);
+        font.draw(denom, subX, baseline - font.baselineOffset(subSize), subSize, HudV3Draw.C_MUTED, 0.2F);
     }
 }

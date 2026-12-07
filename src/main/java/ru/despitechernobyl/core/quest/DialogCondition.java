@@ -26,6 +26,7 @@ public final class DialogCondition {
     private final int hasItemCount;
     private final Boolean hasItemStudied;
     private final long minMoney;
+    private final TimeOfDayFilter timeOfDay;
 
     private DialogCondition(Builder b) {
         this.requiredFlags = Collections.unmodifiableList(new ArrayList<>(b.requiredFlags));
@@ -43,6 +44,7 @@ public final class DialogCondition {
         this.hasItemCount = Math.max(1, b.hasItemCount);
         this.hasItemStudied = b.hasItemStudied;
         this.minMoney = Math.max(0L, b.minMoney);
+        this.timeOfDay = b.timeOfDay == null ? TimeOfDayFilter.ANY : b.timeOfDay;
     }
 
     public List<String> getRequiredFlags() {
@@ -105,6 +107,10 @@ public final class DialogCondition {
         return minMoney;
     }
 
+    public TimeOfDayFilter getTimeOfDay() {
+        return timeOfDay;
+    }
+
     public static final class Builder {
         private final List<String> requiredFlags = new ArrayList<>();
         private final List<String> forbiddenFlags = new ArrayList<>();
@@ -121,6 +127,7 @@ public final class DialogCondition {
         private int hasItemCount = 1;
         private Boolean hasItemStudied = null;
         private long minMoney = 0L;
+        private TimeOfDayFilter timeOfDay = TimeOfDayFilter.ANY;
 
         public Builder requiredFlags(List<String> list) {
             this.requiredFlags.clear();
@@ -200,6 +207,11 @@ public final class DialogCondition {
 
         public Builder minMoney(long minMoney) {
             this.minMoney = minMoney;
+            return this;
+        }
+
+        public Builder timeOfDay(TimeOfDayFilter filter) {
+            this.timeOfDay = filter == null ? TimeOfDayFilter.ANY : filter;
             return this;
         }
 

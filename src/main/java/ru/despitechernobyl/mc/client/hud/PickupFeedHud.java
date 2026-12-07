@@ -1,8 +1,6 @@
 package ru.despitechernobyl.mc.client.hud;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -12,6 +10,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import ru.despitechernobyl.Reference;
+import ru.despitechernobyl.core.ui.HudLayout;
 import ru.despitechernobyl.core.ui.PickupFeed;
 import ru.despitechernobyl.mc.client.ui.UiFont;
 import ru.despitechernobyl.mc.config.ModConfig;
@@ -23,8 +22,6 @@ import ru.despitechernobyl.mc.config.ModConfig;
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 public final class PickupFeedHud {
 
-    private static final double CANVAS_W = 1920.0;
-    private static final double CANVAS_H = 1080.0;
     private static final PickupFeed FEED = new PickupFeed(3.2, 0.7, 5);
     private static long lastNanos = -1L;
 
@@ -65,20 +62,10 @@ public final class PickupFeedHud {
         if (FEED.entries().isEmpty() || HudVisibility.isHidden() || mc.player == null) {
             return;
         }
-        ScaledResolution sr = new ScaledResolution(mc);
-        double cs = Math.min(mc.displayWidth / CANVAS_W, mc.displayHeight / CANVAS_H) / sr.getScaleFactor();
-        double offX = (sr.getScaledWidth_double() - CANVAS_W * cs) / 2.0;
-        double offY = (sr.getScaledHeight_double() - CANVAS_H * cs) / 2.0;
-        GlStateManager.pushMatrix();
-        GlStateManager.translate((float) offX, (float) offY, 0.0F);
-        GlStateManager.scale((float) cs, (float) cs, 1.0F);
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
-        GlStateManager.disableLighting();
-        // над панелью здоровья (справа внизу): нижняя строка на 40 точек выше её верхнего края
-        double bottom = CANVAS_H - 24 - 232 * ModConfig.ui.statusHudScale - 40;
-        int lineH = 38;
+        HudLayout.Frame hud = HudScreen.begin(mc);
+        // над панелью здоровья и статусами (справа внизу)
+        double bottom = StatusHud.hazardStackBottomY(hud) - 16.0;
+        double lineH = 38.0;
         java.util.List<PickupFeed.Entry> list = FEED.entries();
         UiFont font = UiFont.regular();
         for (int i = list.size() - 1, row = 0; i >= 0; i--, row++) {
@@ -86,17 +73,20 @@ public final class PickupFeedHud {
             double a = FEED.alpha(e);
             int alpha = (int) Math.max(1, Math.round(a * 255.0));
             String text = e.isWarning() ? e.getLabel() : "+ " + e.getLabel() + (e.getCount() > 1 ? "  \u00D7" + e.getCount() : "");
-            float size = 20;
+            float size = 20.0F;
             float width = font.width(text, size, 0.0F);
-            double right = CANVAS_W - 40;
+            double right = hud.rightX();
             double y = bottom - row * lineH;
+            int pad = 14;
+            int padY = 8;
+            int rowH = 28;
             int back = ((int) Math.round(a * 0xB0) << 24) | 0x1A1A1A;
-            net.minecraft.client.gui.Gui.drawRect((int) (right - width - 28), (int) (y - 8), (int) right, (int) (y + 28), back);
+            net.minecraft.client.gui.Gui.drawRect((int) (right - width - pad * 2), (int) (y - padY), (int) right, (int) (y + rowH), back);
             int accent = e.isWarning() ? 0xD2503F : 0x9A9A9A;
-            net.minecraft.client.gui.Gui.drawRect((int) (right - width - 28), (int) (y - 8), (int) (right - width - 25), (int) (y + 28), (alpha << 24) | accent);
+            net.minecraft.client.gui.Gui.drawRect((int) (right - width - pad * 2), (int) (y - padY), (int) (right - width - pad * 2 + 3), (int) (y + rowH), (alpha << 24) | accent);
             int color = (alpha << 24) | (e.isWarning() ? 0xE8604C : 0xEDEDED);
-            font.draw(text, (float) (right - width - 14), (float) y, size, color, 0.0F);
+            font.draw(text, (float) (right - width - pad), (float) y, size, color, 0.0F);
         }
-        GlStateManager.popMatrix();
+        HudScreen.end();
     }
 }

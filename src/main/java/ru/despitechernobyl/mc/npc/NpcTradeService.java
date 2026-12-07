@@ -75,6 +75,11 @@ public final class NpcTradeService {
         sendSession(player, npc, PacketNpcSession.MODE_DIALOG, "", false);
     }
 
+    public static void openDialogAtNode(EntityPlayerMP player, Entity npc, String nodeId) {
+        facePlayer(npc, player);
+        sendSession(player, npc, PacketNpcSession.MODE_DIALOG, "", false, nodeId);
+    }
+
     /** Поворачивает NPC лицом к собеседнику на сервере (если это живое существо и не в бою). */
     private static void facePlayer(Entity npc, EntityPlayerMP player) {
         if (!(npc instanceof net.minecraft.entity.EntityLivingBase)) {
@@ -534,7 +539,23 @@ public final class NpcTradeService {
             handleMedicHeal(player, npc);
             return;
         }
-        if ("close".equals(act) || "close".equals(out.getNextNodeId())) {
+        String sceneId = out.getPlaySceneId();
+        boolean closeAfter = "close".equals(act) || "close".equals(out.getNextNodeId());
+        if (sceneId != null && !sceneId.isEmpty()) {
+            ru.despitechernobyl.core.scene.SceneDefinition sc = QuestCatalog.current().scene(sceneId);
+            if (sc != null && !sc.getShots().isEmpty()) {
+                if (sc.getMode() == ru.despitechernobyl.core.scene.SceneMode.IN_DIALOG && !closeAfter) {
+                    sendSession(player, npc, PacketNpcSession.MODE_DIALOG, out.getNotice(), false, out.getNextNodeId());
+                } else if (closeAfter) {
+                    ModNetwork.CHANNEL.sendTo(new PacketNpcSession(
+                            PacketNpcSession.MODE_CLOSE, npc.getEntityId(), "", null, null, "", false, false, null), player);
+                }
+                ru.despitechernobyl.mc.scene.SceneServerService.startScene(
+                        player, sceneId, npc.getEntityId(), closeAfter ? "close" : out.getNextNodeId());
+                return;
+            }
+        }
+        if (closeAfter) {
             ModNetwork.CHANNEL.sendTo(new PacketNpcSession(
                     PacketNpcSession.MODE_CLOSE, npc.getEntityId(), "", null, null, "", false, false, null), player);
             return;

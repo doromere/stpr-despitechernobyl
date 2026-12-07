@@ -157,7 +157,7 @@ public class GridOperationsTest {
 
     @Test
     public void actionsSurviveTheWireAndPlayerInventoryAppliesThem() throws Exception {
-        PlayerInventory inv = new PlayerInventory();
+        PlayerInventory inv = new PlayerInventory(new InventoryGrid(8, 10, true), new EquipmentLoadout(), EncumbranceSettings.defaults());
         inv.getGrid().place(RIFLE, 1, 0, 0, false);
         inv.getGrid().place(CAN, 4, 0, 4, false);
         assertTrue(inv.apply(roundTrip(InventoryAction.rotate(0, 0))));

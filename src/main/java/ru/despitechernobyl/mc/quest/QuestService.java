@@ -404,6 +404,18 @@ public final class QuestService {
                     ? n.getQuestTitle()
                     : n.getQuestTitle() + " · " + n.getDetail();
             Notifier.send(player, kind, 7, "quest:" + n.getQuestId(), titleKey, "=" + body);
+            // Триггер скриптовой сцены при старте квеста или переходе на новый этап
+            if (n.getKind() == QuestNotification.Kind.STARTED || n.getKind() == QuestNotification.Kind.STAGE_ADVANCED) {
+                PlayerQuestData qd = PlayerQuestHolder.of(player);
+                QuestDefinition def = QuestCatalog.current().quest(n.getQuestId());
+                ru.despitechernobyl.core.quest.QuestProgress prog = qd == null ? null : qd.getActive(n.getQuestId());
+                if (def != null && prog != null) {
+                    ru.despitechernobyl.core.quest.QuestStage st = def.getStage(prog.getStageIndex());
+                    if (st != null && !st.getOnStartSceneId().isEmpty()) {
+                        ru.despitechernobyl.mc.scene.SceneServerService.startScene(player, st.getOnStartSceneId(), -1, "");
+                    }
+                }
+            }
         }
     }
 }

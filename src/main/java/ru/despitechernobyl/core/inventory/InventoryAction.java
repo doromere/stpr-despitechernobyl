@@ -10,7 +10,7 @@ import java.io.IOException;
  */
 public final class InventoryAction {
 
-    public enum Type { MOVE, EQUIP, UNEQUIP, DROP, ROTATE, SORT }
+    public enum Type { MOVE, EQUIP, UNEQUIP, DROP, ROTATE, SORT, SET_QUICK_SLOT, CLEAR_QUICK_SLOT }
 
     private final Type type;
     private final int a;
@@ -74,6 +74,16 @@ public final class InventoryAction {
     /** Выбросить из клетки (x, y) только {@code count} штук (меньше 1: всю стопку). */
     public static InventoryAction drop(int cellX, int cellY, int count) {
         return new InventoryAction(Type.DROP, cellX, cellY, 0, 0, null, false, count);
+    }
+
+    /** Назначить предмет из клетки сетки (x, y) в быстрый слот F1..F5 ({@code slot} от 0 до 4). */
+    public static InventoryAction setQuickSlot(int cellX, int cellY, int slot) {
+        return new InventoryAction(Type.SET_QUICK_SLOT, cellX, cellY, slot, 0, null);
+    }
+
+    /** Очистить быстрый слот F1..F5 ({@code slot} от 0 до 4). */
+    public static InventoryAction clearQuickSlot(int slot) {
+        return new InventoryAction(Type.CLEAR_QUICK_SLOT, 0, 0, slot, 0, null);
     }
 
     /** Для DROP: сколько штук выбросить (0 значит всю стопку). */

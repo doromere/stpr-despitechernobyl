@@ -107,6 +107,12 @@ public class CommandDc extends CommandBase {
             case "quest":
                 ru.despitechernobyl.mc.quest.QuestCommands.execute(player, args);
                 break;
+            case "scene":
+                ru.despitechernobyl.mc.scene.SceneCommands.execute(player, args);
+                break;
+            case "bleed":
+                ru.despitechernobyl.mc.bleeding.BleedingCommands.execute(player, args);
+                break;
             default:
                 throw new WrongUsageException(getUsage(sender));
         }
@@ -160,7 +166,10 @@ public class CommandDc extends CommandBase {
     public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
                                           @Nullable BlockPos targetPos) {
         if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args, Arrays.asList("help", "info", "refill", "inv", "rad", "tox", "psi", "therm", "emission", "notify", "artifact", "money", "npc", "quest"));
+            return getListOfStringsMatchingLastWord(args, Arrays.asList("help", "info", "refill", "inv", "rad", "tox", "psi", "therm", "bleed", "emission", "notify", "artifact", "money", "npc", "quest", "scene"));
+        }
+        if (args.length >= 2 && "bleed".equalsIgnoreCase(args[0])) {
+            return ru.despitechernobyl.mc.bleeding.BleedingCommands.tabComplete(args);
         }
         if (args.length == 2 && "help".equalsIgnoreCase(args[0])) {
             return getListOfStringsMatchingLastWord(args, Arrays.asList("npc", "player", "zone", "world"));

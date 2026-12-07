@@ -24,7 +24,7 @@ public class InventoryCodecTest {
     public void roundTripKeepsPositionsStacksAndEquipment() {
         PlayerInventory inv = new PlayerInventory();
         inv.getGrid().place(RIFLE, 1, 3, 2, false);
-        inv.getGrid().place(MEDKIT, 4, 8, 5, false);
+        inv.getGrid().place(MEDKIT, 4, 7, 5, false);
         inv.getLoadout().equip(ARMOR, SlotKind.ARMOR, 0);
 
         InventoryCodec.Decoded d = InventoryCodec.decode(InventoryCodec.encode(inv), CATALOG);
@@ -33,7 +33,7 @@ public class InventoryCodecTest {
         PlayerInventory back = d.getInventory();
         assertEquals(3, back.getGrid().itemAt(7, 3).getX());
         assertEquals(2, back.getGrid().itemAt(7, 3).getY());
-        assertEquals(4, back.getGrid().itemAt(8, 5).getCount());
+        assertEquals(4, back.getGrid().itemAt(7, 5).getCount());
         assertEquals("armor", back.getLoadout().get(SlotKind.ARMOR, 0).getId());
         assertEquals(inv.totalWeight(), back.totalWeight(), 1e-9);
     }

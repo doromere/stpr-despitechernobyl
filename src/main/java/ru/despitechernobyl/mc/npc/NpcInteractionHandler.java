@@ -40,7 +40,15 @@ public final class NpcInteractionHandler {
             if (CustomNpcCleanupRules.isAdminOnlyItem(itemId)
                     && player.canUseCommand(2, "")
                     && player.capabilities.isCreativeMode) {
-                return; // даём оператору редактировать NPC инструментом Custom NPCs
+                if ("customnpcs:npcwand".equalsIgnoreCase(itemId)) {
+                    // Вместо стандартных фэнтези-меню палочки Custom NPCs сразу открываем наш редактор NPC
+                    event.setCanceled(true);
+                    if (!player.world.isRemote && player instanceof EntityPlayerMP) {
+                        NpcStudioService.openStudio((EntityPlayerMP) player, target);
+                    }
+                    return;
+                }
+                return; // остальные админ-инструменты (клонер, путь и т.д.) не блокируем
             }
         }
 
@@ -51,6 +59,13 @@ public final class NpcInteractionHandler {
         EntityPlayerMP mp = (EntityPlayerMP) player;
         NpcTraderWorldData data = NpcTraderWorldData.get(mp.world);
         NpcTraderWorldData.Entry entry = data.getEntry(target.getUniqueID());
+        if (entry != null && !entry.getVisibilityRule().isDefaultAlways() && !mp.canUseCommand(2, "")) {
+            ru.despitechernobyl.core.quest.PlayerQuestData qd = ru.despitechernobyl.mc.quest.PlayerQuestHolder.of(mp);
+            java.util.Set<String> flags = qd == null ? java.util.Collections.<String>emptySet() : qd.getFlags();
+            if (!entry.getVisibilityRule().isVisibleFor(flags, mp.world.getWorldTime())) {
+                return; // NPC скрыт условием видимости для этого игрока
+            }
+        }
         if (entry != null && entry.resolveProfile() != null) {
             NpcTradeService.openDialog(mp, target);
         } else if (mp.canUseCommand(2, "")) {

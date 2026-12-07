@@ -69,14 +69,16 @@ public class PacketQuickUse implements IMessage {
                 if (ItemUseHandler.isUsing(player)) {
                     return; // уже что-то применяется
                 }
-                double missing = ItemUseHandler.needsOf(player).missingHealth();
-                if (missing <= 1.0e-6) {
+                ru.despitechernobyl.core.inventory.PlayerNeeds needs = ItemUseHandler.needsOf(player);
+                double missing = needs.missingHealth();
+                boolean bleeding = needs.isBleeding();
+                if (missing <= 1.0e-6 && !bleeding) {
                     say(player, "msg.despitechernobyl.heal.full");
                     return;
                 }
-                spec = QuickUse.chooseHealing(QuickUse.healingItems(inv.getGrid()), missing);
+                spec = QuickUse.chooseQuickHeal(QuickUse.healingItems(inv.getGrid()), missing, bleeding);
                 if (spec == null) {
-                    say(player, "msg.despitechernobyl.heal.none");
+                    say(player, missing <= 1.0e-6 ? "msg.despitechernobyl.heal.full" : "msg.despitechernobyl.heal.none");
                     return;
                 }
             } else if (mode == MODE_ITEM) {
@@ -90,7 +92,7 @@ public class PacketQuickUse implements IMessage {
             if (spec == null) {
                 return;
             }
-            if (spec.getHeal() > 0.0 && spec.getRadiationCure() <= 0.0 && spec.getUse().getFoodHunger() <= 0.0 && healingBlocked(player)) {
+            if (spec.getHeal() > 0.0 && spec.getBleedCure() <= 0.0 && spec.getRadiationCure() <= 0.0 && spec.getUse().getFoodHunger() <= 0.0 && healingBlocked(player)) {
                 say(player, "msg.despitechernobyl.heal.blocked"); // не тратим предмет впустую
                 return;
             }

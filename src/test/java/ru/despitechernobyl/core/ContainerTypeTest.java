@@ -10,10 +10,10 @@ import org.junit.Test;
 public class ContainerTypeTest {
 
     @Test
-    public void gridIsNineWideWithAtLeastOneRowAndFitsOnScreen() {
+    public void gridIsEightWideWithAtLeastOneRowAndFitsOnScreen() {
         for (ContainerType type : ContainerType.values()) {
-            assertEquals(type.getName(), 9, type.getGridWidth());
-            assertTrue(type.getName(), type.getGridHeight() >= 1 && type.getGridHeight() <= 8); // на экране видно 8 строк
+            assertEquals(type.getName(), 8, type.getGridWidth());
+            assertTrue(type.getName(), type.getGridHeight() >= 1 && type.getGridHeight() <= 6); // на экране видно 6 строк (до 48 клеток)
             assertEquals(type.getGridWidth() * type.getGridHeight(), type.getSize());
         }
     }

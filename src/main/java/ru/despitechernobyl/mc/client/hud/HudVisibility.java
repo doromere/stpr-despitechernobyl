@@ -46,12 +46,16 @@ public final class HudVisibility {
 
     /** Скрыты ли окна интерфейса (нажали F1 или открыт диалог с NPC). Окна мода проверяют это вместо ванильного hideGUI. */
     public static boolean isHidden() {
-        return TOGGLE.isHudHidden() || ru.despitechernobyl.mc.client.npc.NpcDialogCamera.isDialogueOpen();
+        return TOGGLE.isHudHidden()
+                || ru.despitechernobyl.mc.client.npc.NpcDialogCamera.isDialogueOpen()
+                || ru.despitechernobyl.mc.client.scene.ClientScenePlayer.isActive();
     }
 
-    /** Скрыта ли рука с оружием (F1 + Insert или открыт диалог с NPC). */
+    /** Скрыта ли рука с оружием (F1 + Insert, открыт диалог с NPC или идёт скриптовая сцена). */
     public static boolean isHandHidden() {
-        return TOGGLE.isHandHidden() || ru.despitechernobyl.mc.client.npc.NpcDialogCamera.isDialogueOpen();
+        return TOGGLE.isHandHidden()
+                || ru.despitechernobyl.mc.client.npc.NpcDialogCamera.isDialogueOpen()
+                || ru.despitechernobyl.mc.client.scene.ClientScenePlayer.isActive();
     }
 
     /** Нажатие F1. Вынесено в метод, чтобы его можно было проверить без клавиатуры. */
@@ -65,12 +69,18 @@ public final class HudVisibility {
 
     // ---------------------------------------------------------------- клавиши
 
-    /** F1 ловим сами: ванильное нажатие тоже сработает, но мы сбросим его следом (см. {@link #onClientTick}). */
+    /**
+     * Скрытие HUD: если F1 занят быстрыми слотами, скрытие HUD работает по Alt+F1;
+     * если игрок переназначил быстрые слоты с F1 — по обычному F1.
+     */
     @SubscribeEvent
     public static void onKey(InputEvent.KeyInputEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.currentScreen == null && Keyboard.getEventKeyState() && !Keyboard.isRepeatEvent() && Keyboard.getEventKey() == Keyboard.KEY_F1) {
-            TOGGLE.pressHudKey();
+            boolean alt = Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU);
+            if (!QuickSlotsHud.isKeyBound(Keyboard.KEY_F1) || alt) {
+                TOGGLE.pressHudKey();
+            }
         }
         while (HIDE_HAND.isPressed()) {
             TOGGLE.pressHandKey();

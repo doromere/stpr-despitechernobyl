@@ -1,7 +1,7 @@
 # Despite Chernobyl — правила для агентов Antigravity
 
 ## Проект
-Мод `Despite Chernobyl` (v0.2.0), Minecraft 1.12.2, Forge 14.23.5.2860.  
+Мод `Despite Chernobyl` (v0.3.0), Minecraft 1.12.2, Forge 14.23.5.2860.  
 Цель — S.T.A.L.K.E.R.-атмосфера в Minecraft; ядро `core/` написано так, чтобы его можно было перенести на другой движок (Стратегия A, `docs/10-engine-and-graphics-strategy.md`).  
 Ветка разработки: `claude/ecstatic-rubin-vxwvit`.
 
@@ -50,7 +50,8 @@ uv run python -m unittest discover -s tools -p "test_*.py"
 - Новые окна HUD проверяют `HudVisibility.isHidden()`, **не** `gameSettings.hideGUI` (он сбрасывается каждый тик).
 - Эффекты рисовать в `RenderGameOverlayEvent.Pre` (`ALL`).
 - Руку, оружие и ПДА рисовать через `RenderHandEvent`.
-- Новые canvas-экраны: **не копировать** макет `GuiCanvasScreen` вслепую — спросить автора.
+- Новые canvas-экраны: **не копировать** макет `GuiCanvasScreen` вслепую — спросить автора. Все экраны HUD v3 используют общую палитру `HudV3Draw` (`C_BG = 0xE01E1E1E`, `C_EDGE = 0xE1727272`, `UI_SCALE = 1.22`) и иконки предметов из `textures/gui/icons/`.
+- После `gradlew build` напоминать автору **перезапустить `runClient`**, если игра была открыта во время сборки (иначе `LaunchClassLoader` может словить `NoClassDefFoundError` на незагруженных классах).
 
 ---
 
@@ -74,7 +75,7 @@ uv run python -m unittest discover -s tools -p "test_*.py"
 | Python-тесты `tools/test_*.py` | Анимации в движении, звук |
 | Компиляция и сборка `.jar` | Шейдеры, блики, нормали |
 
-Команды проверки в игре: `/dcanim`, `/dcwpn`, `/dcrad`, `F3` для FPS.
+Команды проверки в игре: `/dchud preview [on|off|crit]`, `/dchud scale <число>`, `/dc quest editor`, `/dc npc edit`, `/dc scene editor`, `/dc bleed`, `/dcanim`, `/dcwpn`, `/dcrad`, **`Alt + F3`** для FPS (чистые `F1–F5` заняты быстрыми слотами, ваниль работает с `Alt`).
 
 ---
 
@@ -97,11 +98,13 @@ uv run python -m unittest discover -s tools -p "test_*.py"
 
 | Тема | Файл |
 |---|---|
-| Хроника решений, специфика рендера | `CLAUDE.md` |
+| Хроника решений, специфика рендера, память проекта | `CLAUDE.md` |
 | Дорожная карта M0–M10 | `docs/02-roadmap.md` |
 | Карта пакетов | `docs/04-architecture.md` |
 | Открытые вопросы | `docs/07-open-questions.md` |
 | Git-гайд для автора | `docs/35-git-guide.md` |
+| Гайд по редактору диалогов, квестов и сцен | `docs/42-quests-and-dialog-editor-guide.md` |
 | Анимации предметов | `docs/41-item-animations.md` |
 | Оружейный пайплайн | `docs/40-weapon-workflow-guide.md` |
 | Blender → GLB | `docs/27-glb-check-and-blender-export.md` |
+| План и разбор Gunslinger → плавные 60 FPS анимации ПДА и оружия в Blender MCP | `docs/43-animation-study-gunslinger.md` |

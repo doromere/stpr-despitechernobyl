@@ -14,16 +14,23 @@ public final class QuestStage {
     private final String description;
     private final List<QuestObjective> objectives;
     private final QuestConstraints constraints;
+    private final String onStartSceneId;
     private final int uiX;
     private final int uiY;
 
     public QuestStage(int index, String title, String description,
                       List<QuestObjective> objectives, QuestConstraints constraints) {
-        this(index, title, description, objectives, constraints, 0, 0);
+        this(index, title, description, objectives, constraints, "", 0, 0);
     }
 
     public QuestStage(int index, String title, String description,
                       List<QuestObjective> objectives, QuestConstraints constraints, int uiX, int uiY) {
+        this(index, title, description, objectives, constraints, "", uiX, uiY);
+    }
+
+    public QuestStage(int index, String title, String description,
+                      List<QuestObjective> objectives, QuestConstraints constraints,
+                      String onStartSceneId, int uiX, int uiY) {
         this.index = Math.max(0, index);
         this.title = title == null ? "" : title;
         this.description = description == null ? "" : description;
@@ -31,8 +38,13 @@ public final class QuestStage {
                 ? Collections.<QuestObjective>emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(objectives));
         this.constraints = constraints == null ? QuestConstraints.NONE : constraints;
+        this.onStartSceneId = onStartSceneId == null ? "" : onStartSceneId.trim();
         this.uiX = uiX;
         this.uiY = uiY;
+    }
+
+    public String getOnStartSceneId() {
+        return onStartSceneId;
     }
 
     public int getUiX() {

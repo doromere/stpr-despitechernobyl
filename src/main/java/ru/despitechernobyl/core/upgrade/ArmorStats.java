@@ -13,6 +13,8 @@ public final class ArmorStats {
 
     /** Выше этого пулестойкость не бывает (процентов): одна броня не делает владельца неуязвимым. */
     public static final double MAX_BULLET_RESIST = 90.0;
+    /** Верхний предел защиты от кровотечения (процентов). */
+    public static final double MAX_BLEED_PROTECTION = 95.0;
 
     private ArmorStats() {
     }
@@ -50,6 +52,15 @@ public final class ArmorStats {
             }
         }
         return Math.min(MAX_BULLET_RESIST, value * wear(spec, state));
+    }
+
+    /** Защита брони от кровотечения в процентах (0..95%), зависит от износа: сломанная броня не защищает. */
+    public static double bleedProtection(ItemSpec spec, ItemState state) {
+        double value = spec.getBleedProtection();
+        if (value <= 0.0) {
+            return 0.0;
+        }
+        return Math.min(MAX_BLEED_PROTECTION, value * wear(spec, state));
     }
 
     /** Во сколько раз изменился вес предмета из-за модификаций (полимерные материалы облегчают). */

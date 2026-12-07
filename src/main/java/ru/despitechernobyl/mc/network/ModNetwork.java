@@ -50,6 +50,12 @@ public final class ModNetwork {
         CHANNEL.registerMessage(PacketQuestAction.Handler.class, PacketQuestAction.class, 29, Side.SERVER);
         CHANNEL.registerMessage(PacketQuestCatalogSync.Handler.class, PacketQuestCatalogSync.class, 30, Side.CLIENT);
         CHANNEL.registerMessage(PacketQuestEditorAction.Handler.class, PacketQuestEditorAction.class, 31, Side.SERVER);
+        CHANNEL.registerMessage(PacketNpcStudioOpen.Handler.class, PacketNpcStudioOpen.class, 32, Side.CLIENT);
+        CHANNEL.registerMessage(PacketNpcStudioAction.Handler.class, PacketNpcStudioAction.class, 33, Side.SERVER);
+        CHANNEL.registerMessage(PacketNpcVisibilitySync.Handler.class, PacketNpcVisibilitySync.class, 34, Side.CLIENT);
+        CHANNEL.registerMessage(PacketScenePlay.Handler.class, PacketScenePlay.class, 35, Side.CLIENT);
+        CHANNEL.registerMessage(PacketSceneControl.Handler.class, PacketSceneControl.class, 36, Side.SERVER);
+        CHANNEL.registerMessage(PacketBleedingLevel.Handler.class, PacketBleedingLevel.class, 37, Side.CLIENT);
     }
 
     /** Отправляет игроку актуальное состояние его инвентаря. */

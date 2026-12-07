@@ -8,6 +8,7 @@ import ru.despitechernobyl.core.quest.AreaPoint;
 import ru.despitechernobyl.core.quest.DialogChoice;
 import ru.despitechernobyl.core.quest.DialogCondition;
 import ru.despitechernobyl.core.quest.DialogEffect;
+import ru.despitechernobyl.core.quest.DialogEntryRule;
 import ru.despitechernobyl.core.quest.DialogHighlight;
 import ru.despitechernobyl.core.quest.DialogNode;
 import ru.despitechernobyl.core.quest.DialogTree;
@@ -20,6 +21,11 @@ import ru.despitechernobyl.core.quest.QuestObjective;
 import ru.despitechernobyl.core.quest.QuestRewards;
 import ru.despitechernobyl.core.quest.QuestSchematicLayout;
 import ru.despitechernobyl.core.quest.QuestStage;
+import ru.despitechernobyl.core.quest.TimeOfDayFilter;
+import ru.despitechernobyl.core.scene.SceneDefinition;
+import ru.despitechernobyl.core.scene.SceneMode;
+import ru.despitechernobyl.core.scene.SceneShot;
+import ru.despitechernobyl.core.scene.SceneShotType;
 
 /**
  * Изменяемый черновик всего каталога квестов и диалогов в визуальном редакторе.
@@ -47,6 +53,7 @@ public final class QuestDraftModel {
         public int condHasItemCount = 1;
         public Boolean condHasItemStudied = null;
         public long condMinMoney = 0L;
+        public TimeOfDayFilter condTimeOfDay = TimeOfDayFilter.ANY;
 
         public List<String> effSetFlags = new ArrayList<>();
         public List<String> effClearFlags = new ArrayList<>();
@@ -62,6 +69,7 @@ public final class QuestDraftModel {
         public long effTakeMoney = 0L;
         public String effServiceAction = "";
         public String effNextNodeId = "";
+        public String effPlaySceneId = "";
 
         public static DraftChoice from(DialogChoice c) {
             DraftChoice out = new DraftChoice();
@@ -85,6 +93,7 @@ public final class QuestDraftModel {
             out.condHasItemCount = dc.getHasItemCount();
             out.condHasItemStudied = dc.getHasItemStudied();
             out.condMinMoney = dc.getMinMoney();
+            out.condTimeOfDay = dc.getTimeOfDay();
 
             DialogEffect de = c.getEffect();
             out.effSetFlags.addAll(de.getSetFlags());
@@ -101,6 +110,7 @@ public final class QuestDraftModel {
             out.effTakeMoney = de.getTakeMoney();
             out.effServiceAction = de.getServiceAction();
             out.effNextNodeId = de.getNextNodeId();
+            out.effPlaySceneId = de.getPlaySceneId();
             return out;
         }
 
@@ -117,7 +127,8 @@ public final class QuestDraftModel {
                     .activeStage(condActiveQuest, condActiveStage)
                     .talkStepQuestId(condTalkStepQuest)
                     .hasItem(condHasItemId, condHasItemCount, condHasItemStudied)
-                    .minMoney(condMinMoney);
+                    .minMoney(condMinMoney)
+                    .timeOfDay(condTimeOfDay);
             DialogEffect.Builder eb = new DialogEffect.Builder()
                     .setFlags(effSetFlags)
                     .clearFlags(effClearFlags)
@@ -129,7 +140,8 @@ public final class QuestDraftModel {
                     .giveMoney(effGiveMoney)
                     .takeMoney(effTakeMoney)
                     .serviceAction(effServiceAction)
-                    .nextNodeId(effNextNodeId);
+                    .nextNodeId(effNextNodeId)
+                    .playSceneId(effPlaySceneId);
             return new DialogChoice(id, text, tag, highlight, cb.build(), eb.build());
         }
     }
@@ -164,10 +176,75 @@ public final class QuestDraftModel {
         }
     }
 
+    public static final class DraftEntryRule {
+        public String targetNodeId = "";
+        public String label = "";
+        public List<String> condRequiredFlags = new ArrayList<>();
+        public List<String> condForbiddenFlags = new ArrayList<>();
+        public List<String> condRequiredCompleted = new ArrayList<>();
+        public List<String> condNotCompleted = new ArrayList<>();
+        public List<String> condRequiredActive = new ArrayList<>();
+        public List<String> condNotActive = new ArrayList<>();
+        public String condCanStartQuest = "";
+        public String condReadyTurnInQuest = "";
+        public String condActiveQuest = "";
+        public Integer condActiveStage = null;
+        public String condTalkStepQuest = "";
+        public String condHasItemId = "";
+        public int condHasItemCount = 1;
+        public Boolean condHasItemStudied = null;
+        public long condMinMoney = 0L;
+        public TimeOfDayFilter condTimeOfDay = TimeOfDayFilter.ANY;
+
+        public static DraftEntryRule from(DialogEntryRule r) {
+            DraftEntryRule out = new DraftEntryRule();
+            out.targetNodeId = r.getTargetNodeId();
+            out.label = r.getLabel();
+            DialogCondition dc = r.getCondition();
+            out.condRequiredFlags.addAll(dc.getRequiredFlags());
+            out.condForbiddenFlags.addAll(dc.getForbiddenFlags());
+            out.condRequiredCompleted.addAll(dc.getRequiredCompletedQuests());
+            out.condNotCompleted.addAll(dc.getNotCompletedQuests());
+            out.condRequiredActive.addAll(dc.getRequiredActiveQuests());
+            out.condNotActive.addAll(dc.getNotActiveQuests());
+            out.condCanStartQuest = dc.getCanStartQuestId();
+            out.condReadyTurnInQuest = dc.getReadyTurnInQuestId();
+            out.condActiveQuest = dc.getActiveQuestId();
+            out.condActiveStage = dc.getActiveStageIndex();
+            out.condTalkStepQuest = dc.getTalkStepQuestId();
+            out.condHasItemId = dc.getHasItemId();
+            out.condHasItemCount = dc.getHasItemCount();
+            out.condHasItemStudied = dc.getHasItemStudied();
+            out.condMinMoney = dc.getMinMoney();
+            out.condTimeOfDay = dc.getTimeOfDay();
+            return out;
+        }
+
+        public DialogEntryRule toCore() {
+            DialogCondition cond = new DialogCondition.Builder()
+                    .requiredFlags(condRequiredFlags)
+                    .forbiddenFlags(condForbiddenFlags)
+                    .requiredCompletedQuests(condRequiredCompleted)
+                    .notCompletedQuests(condNotCompleted)
+                    .requiredActiveQuests(condRequiredActive)
+                    .notActiveQuests(condNotActive)
+                    .canStartQuestId(condCanStartQuest)
+                    .readyTurnInQuestId(condReadyTurnInQuest)
+                    .activeStage(condActiveQuest, condActiveStage)
+                    .talkStepQuestId(condTalkStepQuest)
+                    .hasItem(condHasItemId, condHasItemCount, condHasItemStudied)
+                    .minMoney(condMinMoney)
+                    .timeOfDay(condTimeOfDay)
+                    .build();
+            return new DialogEntryRule(targetNodeId, cond, label);
+        }
+    }
+
     public static final class DraftDialog {
         public String id;
         public String rootNodeId = "root";
         public final List<DraftNode> nodes = new ArrayList<>();
+        public final List<DraftEntryRule> entryRules = new ArrayList<>();
 
         public DraftNode findNode(String id) {
             for (DraftNode n : nodes) {
@@ -210,6 +287,9 @@ public final class QuestDraftModel {
             for (DialogNode n : t.getNodes().values()) {
                 out.nodes.add(DraftNode.from(n));
             }
+            for (DialogEntryRule r : t.getEntryRules()) {
+                out.entryRules.add(DraftEntryRule.from(r));
+            }
             out.applyAutoLayoutIfUnset();
             return out;
         }
@@ -221,7 +301,13 @@ public final class QuestDraftModel {
                     map.put(n.id.trim(), n.toCore());
                 }
             }
-            return new DialogTree(id, rootNodeId, map);
+            List<DialogEntryRule> rules = new ArrayList<>(entryRules.size());
+            for (DraftEntryRule r : entryRules) {
+                if (r.targetNodeId != null && !r.targetNodeId.trim().isEmpty()) {
+                    rules.add(r.toCore());
+                }
+            }
+            return new DialogTree(id, rootNodeId, map, rules);
         }
     }
 
@@ -277,6 +363,7 @@ public final class QuestDraftModel {
         public boolean beforeEmissionWave = false;
         public boolean nightOnly = false;
         public boolean noDeath = false;
+        public String onStartSceneId = "";
         public int uiX = 0;
         public int uiY = 0;
         public final List<DraftObjective> objectives = new ArrayList<>();
@@ -289,6 +376,7 @@ public final class QuestDraftModel {
             out.beforeEmissionWave = s.getConstraints().isBeforeEmissionWave();
             out.nightOnly = s.getConstraints().isNightOnly();
             out.noDeath = s.getConstraints().isNoDeath();
+            out.onStartSceneId = s.getOnStartSceneId();
             out.uiX = s.getUiX();
             out.uiY = s.getUiY();
             for (QuestObjective o : s.getObjectives()) {
@@ -303,7 +391,8 @@ public final class QuestDraftModel {
                 objs.add(d.toCore());
             }
             return new QuestStage(index, title, description, objs,
-                    new QuestConstraints(timeLimitSeconds, beforeEmissionWave, nightOnly, noDeath), uiX, uiY);
+                    new QuestConstraints(timeLimitSeconds, beforeEmissionWave, nightOnly, noDeath),
+                    onStartSceneId, uiX, uiY);
         }
     }
 
@@ -400,9 +489,137 @@ public final class QuestDraftModel {
         }
     }
 
+    public static final class DraftShot {
+        public SceneShotType type = SceneShotType.LOOK_AT_POINT;
+        public double durationSeconds = SceneShot.DEFAULT_DURATION;
+        public double camX;
+        public double camY = 64.0;
+        public double camZ;
+        public float camYaw;
+        public float camPitch;
+        public double targetX;
+        public double targetY = 64.0;
+        public double targetZ;
+        public String targetNpcId = "";
+        public float fov = SceneShot.DEFAULT_FOV;
+        public String speaker = "";
+        public String subtitle = "";
+        public String soundId = "";
+
+        public static DraftShot from(SceneShot s) {
+            DraftShot out = new DraftShot();
+            out.type = s.getType();
+            out.durationSeconds = s.getDurationSeconds();
+            out.camX = s.getCamX();
+            out.camY = s.getCamY();
+            out.camZ = s.getCamZ();
+            out.camYaw = s.getCamYaw();
+            out.camPitch = s.getCamPitch();
+            out.targetX = s.getTargetX();
+            out.targetY = s.getTargetY();
+            out.targetZ = s.getTargetZ();
+            out.targetNpcId = s.getTargetNpcId();
+            out.fov = s.getFov();
+            out.speaker = s.getSpeaker();
+            out.subtitle = s.getSubtitle();
+            out.soundId = s.getSoundId();
+            return out;
+        }
+
+        public DraftShot copy() {
+            return from(toCore());
+        }
+
+        public SceneShot toCore() {
+            return new SceneShot.Builder()
+                    .type(type)
+                    .durationSeconds(durationSeconds)
+                    .camera(camX, camY, camZ, camYaw, camPitch)
+                    .target(targetX, targetY, targetZ)
+                    .targetNpcId(targetNpcId)
+                    .fov(fov)
+                    .speaker(speaker)
+                    .subtitle(subtitle)
+                    .soundId(soundId)
+                    .build();
+        }
+    }
+
+    public static final class DraftScene {
+        public String id = "";
+        public String title = "";
+        public SceneMode mode = SceneMode.IN_DIALOG;
+        public boolean letterbox = true;
+        public float fadeInSeconds = SceneDefinition.DEFAULT_FADE_SECONDS;
+        public float fadeOutSeconds = SceneDefinition.DEFAULT_FADE_SECONDS;
+        public float returnBlendSeconds = SceneDefinition.DEFAULT_RETURN_SECONDS;
+        public final List<DraftShot> shots = new ArrayList<>();
+
+        public static DraftScene from(SceneDefinition s) {
+            DraftScene out = new DraftScene();
+            out.id = s.getId();
+            out.title = s.getTitle();
+            out.mode = s.getMode();
+            out.letterbox = s.isLetterbox();
+            out.fadeInSeconds = s.getFadeInSeconds();
+            out.fadeOutSeconds = s.getFadeOutSeconds();
+            out.returnBlendSeconds = s.getReturnBlendSeconds();
+            for (SceneShot sh : s.getShots()) {
+                out.shots.add(DraftShot.from(sh));
+            }
+            return out;
+        }
+
+        public SceneDefinition toCore() {
+            SceneDefinition.Builder b = new SceneDefinition.Builder(id)
+                    .title(title)
+                    .mode(mode)
+                    .letterbox(letterbox)
+                    .fadeInSeconds(fadeInSeconds)
+                    .fadeOutSeconds(fadeOutSeconds)
+                    .returnBlendSeconds(returnBlendSeconds);
+            for (DraftShot sh : shots) {
+                b.addShot(sh.toCore());
+            }
+            return b.build();
+        }
+
+        public double totalDuration() {
+            double sum = 0.0;
+            for (DraftShot s : shots) {
+                sum += s.durationSeconds;
+            }
+            if (mode == SceneMode.IN_DIALOG && !shots.isEmpty()) {
+                sum += returnBlendSeconds;
+            }
+            return sum;
+        }
+    }
+
     public final List<DraftDialog> dialogs = new ArrayList<>();
     public final List<DraftQuest> quests = new ArrayList<>();
+    public final List<DraftScene> scenes = new ArrayList<>();
     public boolean dirty = false;
+    private int revision = 1;
+    private int cachedRevision = -1;
+    private QuestCatalog cachedCatalog;
+
+    public void touch() {
+        dirty = true;
+        revision++;
+    }
+
+    public int getRevision() {
+        return revision;
+    }
+
+    public QuestCatalog cachedCatalog() {
+        if (cachedCatalog == null || cachedRevision != revision) {
+            cachedCatalog = toCatalog();
+            cachedRevision = revision;
+        }
+        return cachedCatalog;
+    }
 
     public static QuestDraftModel from(QuestCatalog catalog) {
         QuestDraftModel m = new QuestDraftModel();
@@ -412,6 +629,9 @@ public final class QuestDraftModel {
             }
             for (DialogTree d : catalog.allDialogs()) {
                 m.dialogs.add(DraftDialog.from(d));
+            }
+            for (SceneDefinition s : catalog.allScenes()) {
+                m.scenes.add(DraftScene.from(s));
             }
         }
         return m;
@@ -430,7 +650,61 @@ public final class QuestDraftModel {
                 dList.add(dd.toCore());
             }
         }
-        return new QuestCatalog(qList, dList);
+        List<SceneDefinition> sList = new ArrayList<>(scenes.size());
+        for (DraftScene ds : scenes) {
+            if (ds.id != null && !ds.id.trim().isEmpty()) {
+                sList.add(ds.toCore());
+            }
+        }
+        return new QuestCatalog(qList, dList, sList);
+    }
+
+    public DraftScene findScene(String id) {
+        for (DraftScene s : scenes) {
+            if (s.id.equals(id)) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    public String uniqueSceneId(String base) {
+        int n = 1;
+        while (true) {
+            String candidate = n == 1 ? base : base + "_" + n;
+            if (findScene(candidate) == null) {
+                return candidate;
+            }
+            n++;
+        }
+    }
+
+    public DraftDialog duplicateDialog(DraftDialog src) {
+        if (src == null) {
+            return null;
+        }
+        DraftDialog copy = DraftDialog.from(src.toCore());
+        copy.id = uniqueDialogId(src.id + "_copy");
+        dialogs.add(copy);
+        touch();
+        return copy;
+    }
+
+    public DraftNode duplicateNode(DraftDialog d, DraftNode src) {
+        if (d == null || src == null) {
+            return null;
+        }
+        DraftNode copy = DraftNode.from(src.toCore());
+        int n = 1;
+        while (d.findNode(src.id + "_copy_" + n) != null) {
+            n++;
+        }
+        copy.id = src.id + "_copy_" + n;
+        copy.uiX = src.uiX + 48;
+        copy.uiY = src.uiY + 48;
+        d.nodes.add(copy);
+        touch();
+        return copy;
     }
 
     public DraftDialog findDialog(String id) {

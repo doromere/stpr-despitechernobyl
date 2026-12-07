@@ -13,7 +13,7 @@ apply plugin: 'net.minecraftforge.gradle'
 apply plugin: 'eclipse'
 apply plugin: 'maven-publish'
 
-version = '0.2.0'
+version = '0.3.0'
 group = 'ru.despitechernobyl'
 archivesBaseName = 'despitechernobyl'
 
@@ -57,6 +57,9 @@ minecraft {
     runs {
         client {
             workingDirectory project.file('run')
+
+            // Фиксированный ник в тестовом runClient (чтобы не менялся Player### и не сбрасывались инвентарь/квесты).
+            args '--username', 'SEDEDOV'
 
             // Recommended logging data for a userdev environment
             property 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'

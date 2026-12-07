@@ -5,7 +5,7 @@ trigger: always_on
 # Despite Chernobyl — Project Rules for Antigravity
 
 ## Project Overview
-- **Mod:** `Despite Chernobyl` (`despitechernobyl`, v`0.2.0`), Minecraft **1.12.2**, Forge `14.23.5.2860`, JDK 8, UTF-8 compilation (`build.gradle`).
+- **Mod:** `Despite Chernobyl` (`despitechernobyl`, v`0.3.0`), Minecraft **1.12.2**, Forge `14.23.5.2860`, JDK 8, UTF-8 compilation (`build.gradle`).
 - **Strategy (Line A):** Prototype in Minecraft 1.12.2 with strict separation between pure game rules and Minecraft integration so core logic can later move to another engine if decided after the vertical slice (`docs/10-engine-and-graphics-strategy.md`).
 
 ## Architecture Boundary (Strict)

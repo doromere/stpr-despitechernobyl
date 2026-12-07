@@ -18,7 +18,7 @@ import ru.despitechernobyl.core.upgrade.ArmorStats;
  */
 public final class EquipmentLoadout {
 
-    public static final int DEFAULT_DEVICE_SLOTS = 5;
+    public static final int DEFAULT_DEVICE_SLOTS = 6;
 
     private final Map<SlotKind, ItemSpec[]> slots = new EnumMap<>(SlotKind.class);
     private final Map<SlotKind, ItemState[]> states = new EnumMap<>(SlotKind.class); // состояние надетого (износ, ступень, модификации), параллельно slots
@@ -230,6 +230,20 @@ public final class EquipmentLoadout {
             }
         }
         return Math.max(0.0, Math.min(ArmorStats.MAX_BULLET_RESIST, sum + artifactBuild().bulletResist()));
+    }
+
+    /** Суммарная защита надетой брони от кровотечения в процентах (0..95%). */
+    public double totalBleedProtection() {
+        double sum = 0.0;
+        for (Map.Entry<SlotKind, ItemSpec[]> e : slots.entrySet()) {
+            ItemSpec[] arr = e.getValue();
+            for (int i = 0; i < arr.length; i++) {
+                if (arr[i] != null) {
+                    sum += ArmorStats.bleedProtection(arr[i], getState(e.getKey(), i));
+                }
+            }
+        }
+        return Math.max(0.0, Math.min(ArmorStats.MAX_BLEED_PROTECTION, sum));
     }
 
     /** Сколько здоровья в секунду возвращает надетое (модификации вроде стимуляции свёртывания крови). */

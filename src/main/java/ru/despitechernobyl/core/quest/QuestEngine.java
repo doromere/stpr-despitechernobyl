@@ -56,15 +56,22 @@ public final class QuestEngine {
         private final boolean applied;
         private final String nextNodeId;
         private final String serviceAction;
+        private final String playSceneId;
         private final String notice;
         private final boolean noticeError;
         private final List<QuestNotification> notifications;
 
         public ChoiceOutcome(boolean applied, String nextNodeId, String serviceAction,
                              String notice, boolean noticeError, List<QuestNotification> notifications) {
+            this(applied, nextNodeId, serviceAction, "", notice, noticeError, notifications);
+        }
+
+        public ChoiceOutcome(boolean applied, String nextNodeId, String serviceAction, String playSceneId,
+                             String notice, boolean noticeError, List<QuestNotification> notifications) {
             this.applied = applied;
             this.nextNodeId = nextNodeId == null ? "" : nextNodeId;
             this.serviceAction = serviceAction == null ? "" : serviceAction;
+            this.playSceneId = playSceneId == null ? "" : playSceneId;
             this.notice = notice == null ? "" : notice;
             this.noticeError = noticeError;
             this.notifications = notifications == null
@@ -82,6 +89,10 @@ public final class QuestEngine {
 
         public String getServiceAction() {
             return serviceAction;
+        }
+
+        public String getPlaySceneId() {
+            return playSceneId;
         }
 
         public String getNotice() {
@@ -459,7 +470,35 @@ public final class QuestEngine {
                 return false;
             }
         }
+        if (!c.getTimeOfDay().matches(isNight)) {
+            return false;
+        }
         return true;
+    }
+
+    /**
+     * Выбирает стартовый узел диалога по списку условных правил входа (сверху вниз).
+     * Если ни одно правило не совпало или его целевой узел отсутствует — возвращает {@link DialogTree#getRootNodeId()}.
+     */
+    public static String resolveEntryNodeId(DialogTree tree, String npcProfileId,
+                                            PlayerQuestData data, PlayerInventory inv,
+                                            MoneyBalance balance, QuestCatalog catalog,
+                                            boolean isNight, long nowEpochSec) {
+        if (tree == null) {
+            return "";
+        }
+        for (DialogEntryRule rule : tree.getEntryRules()) {
+            if (rule == null || rule.getTargetNodeId().isEmpty()) {
+                continue;
+            }
+            if (!tree.getNodes().containsKey(rule.getTargetNodeId())) {
+                continue;
+            }
+            if (evaluateCondition(rule.getCondition(), npcProfileId, data, inv, balance, catalog, isNight, nowEpochSec)) {
+                return rule.getTargetNodeId();
+            }
+        }
+        return tree.getRootNodeId();
     }
 
     private static int findMatchingTalkIndex(QuestStage stage, QuestProgress prog, String npcProfileId) {
@@ -487,7 +526,10 @@ public final class QuestEngine {
         if (tree == null) {
             return new DialogView("", fallbackGreeting, true, Collections.<DialogChoiceView>emptyList());
         }
-        DialogNode node = tree.getNode(nodeId);
+        String resolvedId = (nodeId == null || nodeId.trim().isEmpty())
+                ? resolveEntryNodeId(tree, npcProfileId, data, inv, balance, catalog, isNight, nowEpochSec)
+                : nodeId;
+        DialogNode node = tree.getNode(resolvedId);
         if (node == null) {
             return new DialogView("", fallbackGreeting, true, Collections.<DialogChoiceView>emptyList());
         }
@@ -667,8 +709,10 @@ public final class QuestEngine {
             }
         }
 
-        String next = e.getNextNodeId().isEmpty() ? tree.getRootNodeId() : e.getNextNodeId();
-        return new ChoiceOutcome(true, next, e.getServiceAction(), noticeBuf.toString(), false, notes);
+        String next = e.getNextNodeId().isEmpty()
+                ? resolveEntryNodeId(tree, npcProfileId, data, inv, balance, catalog, isNight, nowEpochSec)
+                : e.getNextNodeId();
+        return new ChoiceOutcome(true, next, e.getServiceAction(), e.getPlaySceneId(), noticeBuf.toString(), false, notes);
     }
 
     private static void appendNotice(StringBuilder sb, String part) {

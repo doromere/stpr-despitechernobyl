@@ -19,6 +19,7 @@ import ru.despitechernobyl.core.quest.DialogChoice;
 import ru.despitechernobyl.core.quest.DialogChoiceView;
 import ru.despitechernobyl.core.quest.DialogCondition;
 import ru.despitechernobyl.core.quest.DialogEffect;
+import ru.despitechernobyl.core.quest.DialogEntryRule;
 import ru.despitechernobyl.core.quest.DialogHighlight;
 import ru.despitechernobyl.core.quest.DialogNode;
 import ru.despitechernobyl.core.quest.DialogTree;
@@ -31,6 +32,11 @@ import ru.despitechernobyl.core.quest.QuestDefinition;
 import ru.despitechernobyl.core.quest.QuestObjective;
 import ru.despitechernobyl.core.quest.QuestRewards;
 import ru.despitechernobyl.core.quest.QuestStage;
+import ru.despitechernobyl.core.quest.TimeOfDayFilter;
+import ru.despitechernobyl.core.scene.SceneDefinition;
+import ru.despitechernobyl.core.scene.SceneMode;
+import ru.despitechernobyl.core.scene.SceneShot;
+import ru.despitechernobyl.core.scene.SceneShotType;
 
 /**
  * Разбор quests.json в {@link QuestCatalog} и сетевая сериализация {@link DialogView}.
@@ -63,7 +69,49 @@ public final class QuestSerializer {
                 }
             }
         }
-        return new QuestCatalog(quests, dialogs);
+        List<SceneDefinition> scenes = new ArrayList<>();
+        if (root.has("scenes") && root.get("scenes").isJsonArray()) {
+            for (JsonElement el : root.getAsJsonArray("scenes")) {
+                if (el.isJsonObject()) {
+                    SceneDefinition s = parseScene(el.getAsJsonObject());
+                    if (s != null && !s.getId().isEmpty()) {
+                        scenes.add(s);
+                    }
+                }
+            }
+        }
+        return new QuestCatalog(quests, dialogs, scenes);
+    }
+
+    public static SceneDefinition parseScene(JsonObject o) {
+        String id = str(o, "id", "");
+        SceneDefinition.Builder b = new SceneDefinition.Builder(id)
+                .title(str(o, "title", id))
+                .mode(SceneMode.fromId(str(o, "mode", "fullscreen")))
+                .letterbox(bool(o, "letterbox", true))
+                .fadeInSeconds((float) dbl(o, "fadeInSeconds", SceneDefinition.DEFAULT_FADE_SECONDS))
+                .fadeOutSeconds((float) dbl(o, "fadeOutSeconds", SceneDefinition.DEFAULT_FADE_SECONDS))
+                .returnBlendSeconds((float) dbl(o, "returnBlendSeconds", SceneDefinition.DEFAULT_RETURN_SECONDS));
+        if (o.has("shots") && o.get("shots").isJsonArray()) {
+            for (JsonElement el : o.getAsJsonArray("shots")) {
+                if (el.isJsonObject()) {
+                    JsonObject so = el.getAsJsonObject();
+                    b.addShot(new SceneShot.Builder()
+                            .type(SceneShotType.fromId(str(so, "type", "look_at_point")))
+                            .durationSeconds(dbl(so, "durationSeconds", SceneShot.DEFAULT_DURATION))
+                            .camera(dbl(so, "camX", 0.0), dbl(so, "camY", 64.0), dbl(so, "camZ", 0.0),
+                                    (float) dbl(so, "camYaw", 0.0), (float) dbl(so, "camPitch", 0.0))
+                            .target(dbl(so, "targetX", 0.0), dbl(so, "targetY", 64.0), dbl(so, "targetZ", 0.0))
+                            .targetNpcId(str(so, "targetNpcId", ""))
+                            .fov((float) dbl(so, "fov", SceneShot.DEFAULT_FOV))
+                            .speaker(str(so, "speaker", ""))
+                            .subtitle(str(so, "subtitle", ""))
+                            .soundId(str(so, "soundId", ""))
+                            .build());
+                }
+            }
+        }
+        return b.build();
     }
 
     private static QuestDefinition parseQuest(JsonObject o) {
@@ -104,6 +152,7 @@ public final class QuestSerializer {
         }
         return new QuestStage(index, str(o, "title", ""), str(o, "description", ""),
                 objs, parseConstraints(obj(o, "constraints")),
+                str(o, "onStartSceneId", ""),
                 num(o, "uiX", 0), num(o, "uiY", 0));
     }
 
@@ -195,7 +244,22 @@ public final class QuestSerializer {
                 }
             }
         }
-        return new DialogTree(id, rootId, nodes);
+        List<DialogEntryRule> entryRules = new ArrayList<>();
+        if (o.has("entryRules") && o.get("entryRules").isJsonArray()) {
+            for (JsonElement re : o.getAsJsonArray("entryRules")) {
+                if (re.isJsonObject()) {
+                    JsonObject ro = re.getAsJsonObject();
+                    String targetId = str(ro, "targetNodeId", "");
+                    if (!targetId.isEmpty()) {
+                        entryRules.add(new DialogEntryRule(
+                                targetId,
+                                parseCondition(obj(ro, "condition")),
+                                str(ro, "label", "")));
+                    }
+                }
+            }
+        }
+        return new DialogTree(id, rootId, nodes, entryRules);
     }
 
     private static DialogNode parseNode(String mapKey, JsonObject o) {
@@ -238,7 +302,8 @@ public final class QuestSerializer {
                 .canStartQuestId(str(o, "canStartQuestId", ""))
                 .readyTurnInQuestId(str(o, "readyTurnInQuestId", ""))
                 .talkStepQuestId(str(o, "talkStepQuestId", ""))
-                .minMoney(o.has("minMoney") ? o.get("minMoney").getAsLong() : 0L);
+                .minMoney(o.has("minMoney") ? o.get("minMoney").getAsLong() : 0L)
+                .timeOfDay(TimeOfDayFilter.fromId(str(o, "timeOfDay", "")));
         if (o.has("activeQuestId")) {
             Integer stageIdx = o.has("activeStageIndex") && !o.get("activeStageIndex").isJsonNull()
                     ? Integer.valueOf(o.get("activeStageIndex").getAsInt())
@@ -267,7 +332,8 @@ public final class QuestSerializer {
                 .giveMoney(o.has("giveMoney") ? o.get("giveMoney").getAsLong() : 0L)
                 .takeMoney(o.has("takeMoney") ? o.get("takeMoney").getAsLong() : 0L)
                 .serviceAction(str(o, "serviceAction", ""))
-                .nextNodeId(str(o, "nextNodeId", ""));
+                .nextNodeId(str(o, "nextNodeId", ""))
+                .playSceneId(str(o, "playSceneId", ""));
         if (o.has("takeItemId")) {
             Boolean studied = o.has("takeItemStudied") && !o.get("takeItemStudied").isJsonNull()
                     ? Boolean.valueOf(o.get("takeItemStudied").getAsBoolean())
@@ -336,6 +402,7 @@ public final class QuestSerializer {
         root.addProperty("_comment", "Квесты и ветвящиеся диалоги NPC Despite Chernobyl. Можно править вручную или в визуальном редакторе (/dc quest editor).");
         JsonArray questsArr = new JsonArray();
         JsonArray dialogsArr = new JsonArray();
+        JsonArray scenesArr = new JsonArray();
         if (catalog != null) {
             for (QuestDefinition q : catalog.allQuests()) {
                 questsArr.add(serializeQuest(q));
@@ -343,10 +410,53 @@ public final class QuestSerializer {
             for (DialogTree d : catalog.allDialogs()) {
                 dialogsArr.add(serializeDialog(d));
             }
+            for (SceneDefinition s : catalog.allScenes()) {
+                scenesArr.add(serializeScene(s));
+            }
         }
         root.add("quests", questsArr);
         root.add("dialogs", dialogsArr);
+        if (scenesArr.size() > 0) {
+            root.add("scenes", scenesArr);
+        }
         return root;
+    }
+
+    public static JsonObject serializeScene(SceneDefinition s) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", s.getId());
+        if (!s.getTitle().isEmpty()) o.addProperty("title", s.getTitle());
+        o.addProperty("mode", s.getMode().getId());
+        o.addProperty("letterbox", s.isLetterbox());
+        o.addProperty("fadeInSeconds", s.getFadeInSeconds());
+        o.addProperty("fadeOutSeconds", s.getFadeOutSeconds());
+        o.addProperty("returnBlendSeconds", s.getReturnBlendSeconds());
+        JsonArray shots = new JsonArray();
+        for (SceneShot sh : s.getShots()) {
+            JsonObject so = new JsonObject();
+            so.addProperty("type", sh.getType().getId());
+            so.addProperty("durationSeconds", sh.getDurationSeconds());
+            if (sh.getType() == SceneShotType.FLY_POINT) {
+                so.addProperty("camX", sh.getCamX());
+                so.addProperty("camY", sh.getCamY());
+                so.addProperty("camZ", sh.getCamZ());
+                so.addProperty("camYaw", sh.getCamYaw());
+                so.addProperty("camPitch", sh.getCamPitch());
+            }
+            if (sh.getType() == SceneShotType.LOOK_AT_POINT || sh.getType() == SceneShotType.LOOK_AT_NPC) {
+                so.addProperty("targetX", sh.getTargetX());
+                so.addProperty("targetY", sh.getTargetY());
+                so.addProperty("targetZ", sh.getTargetZ());
+            }
+            if (!sh.getTargetNpcId().isEmpty()) so.addProperty("targetNpcId", sh.getTargetNpcId());
+            so.addProperty("fov", sh.getFov());
+            if (!sh.getSpeaker().isEmpty()) so.addProperty("speaker", sh.getSpeaker());
+            if (!sh.getSubtitle().isEmpty()) so.addProperty("subtitle", sh.getSubtitle());
+            if (!sh.getSoundId().isEmpty()) so.addProperty("soundId", sh.getSoundId());
+            shots.add(so);
+        }
+        o.add("shots", shots);
+        return o;
     }
 
     private static JsonObject serializeQuest(QuestDefinition q) {
@@ -373,6 +483,9 @@ public final class QuestSerializer {
             if (st.hasExplicitUiPos()) {
                 so.addProperty("uiX", st.getUiX());
                 so.addProperty("uiY", st.getUiY());
+            }
+            if (!st.getOnStartSceneId().isEmpty()) {
+                so.addProperty("onStartSceneId", st.getOnStartSceneId());
             }
             if (!st.getConstraints().isEmpty()) {
                 so.add("constraints", serializeConstraints(st.getConstraints()));
@@ -455,6 +568,22 @@ public final class QuestSerializer {
         JsonObject o = new JsonObject();
         o.addProperty("id", d.getId());
         o.addProperty("rootNodeId", d.getRootNodeId());
+        if (!d.getEntryRules().isEmpty()) {
+            JsonArray rules = new JsonArray();
+            for (DialogEntryRule r : d.getEntryRules()) {
+                JsonObject ro = new JsonObject();
+                ro.addProperty("targetNodeId", r.getTargetNodeId());
+                if (!r.getLabel().isEmpty()) {
+                    ro.addProperty("label", r.getLabel());
+                }
+                JsonObject cond = serializeCondition(r.getCondition());
+                if (cond.size() > 0) {
+                    ro.add("condition", cond);
+                }
+                rules.add(ro);
+            }
+            o.add("entryRules", rules);
+        }
         JsonArray nodes = new JsonArray();
         for (DialogNode n : d.getNodes().values()) {
             JsonObject no = new JsonObject();
@@ -514,6 +643,7 @@ public final class QuestSerializer {
             if (c.getHasItemStudied() != null) o.addProperty("hasItemStudied", c.getHasItemStudied());
         }
         if (c.getMinMoney() > 0L) o.addProperty("minMoney", c.getMinMoney());
+        if (c.getTimeOfDay() != TimeOfDayFilter.ANY) o.addProperty("timeOfDay", c.getTimeOfDay().getId());
         return o;
     }
 
@@ -537,6 +667,7 @@ public final class QuestSerializer {
         if (e.getTakeMoney() > 0L) o.addProperty("takeMoney", e.getTakeMoney());
         if (!e.getServiceAction().isEmpty()) o.addProperty("serviceAction", e.getServiceAction());
         if (!e.getNextNodeId().isEmpty()) o.addProperty("nextNodeId", e.getNextNodeId());
+        if (!e.getPlaySceneId().isEmpty()) o.addProperty("playSceneId", e.getPlaySceneId());
         return o;
     }
 

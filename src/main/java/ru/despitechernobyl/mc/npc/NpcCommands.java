@@ -23,7 +23,7 @@ import ru.despitechernobyl.core.npc.TraderProfile;
  */
 public final class NpcCommands {
 
-    private static final String USAGE = "/dc npc [list | assign <профиль> | edit | restock | clear]";
+    private static final String USAGE = "/dc npc [list | spawn [имя] | assign <профиль> | edit | tradeedit | restock | clear]";
     private static final double REACH = 8.0;
 
     private NpcCommands() {
@@ -68,7 +68,34 @@ public final class NpcCommands {
                 say(player, "NPC " + npc.getName() + " назначен профиль " + id);
                 return;
             }
+            case "spawn": {
+                StringBuilder nameBuf = new StringBuilder();
+                for (int i = 2; i < args.length; i++) {
+                    if (i > 2) {
+                        nameBuf.append(' ');
+                    }
+                    nameBuf.append(args[i]);
+                }
+                String npcName = nameBuf.length() == 0 ? "Сталкер" : nameBuf.toString();
+                Vec3d look = player.getLookVec();
+                double sx = player.posX + look.x * 2.0;
+                double sy = player.posY;
+                double sz = player.posZ + look.z * 2.0;
+                float yaw = (player.rotationYaw + 180.0F) % 360.0F;
+                Entity spawned = CustomNpcReflect.spawnHumanNpc(player.world, sx, sy, sz, yaw, npcName);
+                if (spawned == null) {
+                    throw new CommandException("Не удалось создать NPC: убедитесь, что мод Custom NPCs установлен");
+                }
+                say(player, "Создан NPC: " + npcName);
+                NpcStudioService.openStudio(player, spawned);
+                return;
+            }
             case "edit": {
+                Entity npc = lookedAtNpc(player);
+                NpcStudioService.openStudio(player, npc);
+                return;
+            }
+            case "tradeedit": {
                 Entity npc = lookedAtNpc(player);
                 NpcTradeService.openAdmin(player, npc);
                 return;

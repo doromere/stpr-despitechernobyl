@@ -254,6 +254,9 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         float dx = x1 - x0;
         float dy = y1 - y0;
         float len = (float) Math.sqrt(dx * dx + dy * dy);
+        if (len < 1.0e-4F) {
+            return;
+        }
         float nx = -dy / len * thickness / 2.0F;
         float ny = dx / len * thickness / 2.0F;
         polygon(color, x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
@@ -537,7 +540,13 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         }
         if (count > 1) {
             String text = String.valueOf(count);
-            textRight(text, x + w - 6, y + h - 17, 13, C_LABEL, 0.0F, false);
+            UiFont f = UiFont.bold();
+            float sz = 11.0F;
+            float tw = f.width(text, sz, 0.0F);
+            float tx = x + w - 5.0F - tw;
+            float ty = y + h - 15.0F;
+            f.draw(text, tx + 0.8F, ty + 0.8F, sz, 0xCC000000, 0.0F);
+            f.draw(text, tx, ty, sz, 0xFFEAEAEA, 0.0F);
         }
     }
 
@@ -778,6 +787,12 @@ public abstract class GuiCanvasScreen extends GuiScreen {
             double bulletFull = ArmorStats.bulletResist(spec, state.withCondition(Condition.MAX));
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.bullet", Math.round(bullet) + "%"
                     + (bullet < bulletFull - 0.5 ? " / " + Math.round(bulletFull) + "%" : "")));
+            double bleedFull = ArmorStats.bleedProtection(spec, state.withCondition(Condition.MAX));
+            if (bleedFull > 0.0) {
+                double bleedNow = ArmorStats.bleedProtection(spec, state);
+                lines.add(I18n.format("gui.despitechernobyl.inventory.tip.bleed_prot", Math.round(bleedNow) + "%"
+                        + (bleedNow < bleedFull - 0.5 ? " / " + Math.round(bleedFull) + "%" : "")));
+            }
             if (rules.getMaxGrade() > 0) {
                 lines.add(I18n.format("gui.despitechernobyl.inventory.tip.grade", state.getGrade(), rules.getMaxGrade()));
             }
@@ -807,6 +822,9 @@ public abstract class GuiCanvasScreen extends GuiScreen {
         }
         if (spec.getUse().getThermalCure() > 0.0) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.thermal_cure", (int) spec.getUse().getThermalCure()));
+        }
+        if (spec.getUse().getBleedCure() > 0.0) {
+            lines.add(I18n.format("gui.despitechernobyl.inventory.tip.bleed_cure", (int) Math.round(spec.getUse().getBleedCure())));
         }
         if (spec.getHeal() > 0.0) {
             lines.add(I18n.format("gui.despitechernobyl.inventory.tip.heal", (int) Math.round(spec.getHeal() / 20.0 * 100.0)));

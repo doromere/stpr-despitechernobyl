@@ -11,21 +11,25 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
-import ru.despitechernobyl.core.inventory.Condition;
 import ru.despitechernobyl.core.inventory.ContainerAction;
+import ru.despitechernobyl.core.inventory.Encumbrance;
 import ru.despitechernobyl.core.inventory.GridCodec;
 import ru.despitechernobyl.core.inventory.GridTransfer;
 import ru.despitechernobyl.core.inventory.InventoryAction;
+import ru.despitechernobyl.core.inventory.InventoryFilter;
 import ru.despitechernobyl.core.inventory.InventoryGrid;
 import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.inventory.ItemState;
 import ru.despitechernobyl.core.inventory.MoveResult;
 import ru.despitechernobyl.core.inventory.PlacedItem;
+import ru.despitechernobyl.core.inventory.PlayerInventory;
+import ru.despitechernobyl.mc.client.hud.HudV3Draw;
 import ru.despitechernobyl.mc.client.inventory.ClientInventoryState;
 import ru.despitechernobyl.mc.client.inventory.InventoryScreenHandler;
 import ru.despitechernobyl.mc.client.sound.UiSounds;
 import ru.despitechernobyl.mc.client.ui.GuiCanvasScreen;
 import ru.despitechernobyl.mc.client.ui.SmoothScroll;
+import ru.despitechernobyl.mc.client.ui.UiDraw;
 import ru.despitechernobyl.mc.client.ui.UiFont;
 import ru.despitechernobyl.mc.inventory.ModItemCatalog;
 import ru.despitechernobyl.mc.network.ModNetwork;
@@ -35,37 +39,67 @@ import ru.despitechernobyl.mc.network.PacketInventoryAction;
 import ru.despitechernobyl.mc.sound.ModSounds;
 
 /**
- * Окно контейнера (ящик, шкафчик) по макету автора: слева сетка контейнера, справа рюкзак. Рисуется на «виртуальном холсте» 1920×1080,
- * как инвентарь.
- *
- * Управление: клик берёт предмет, клик по месту кладёт (в любую из двух сеток), правая кнопка отменяет. Быстрый перенос в другую сетку:
- * клавиша F над предметом или Shift + зажатая левая кнопка, ведя курсор по предметам. Клавиша R или кнопка «Взять всё» забирает всё,
- * что поместится в рюкзак. Окно ничего не меняет само: оно шлёт серверу запросы и показывает то, что сервер прислал.
+ * Окно облутывания ящика / контейнера / личного схрона HUD v3 по макету автора (art/ui/new_loot.png, 1200×597):
+ * - Масштаб 1.22× по центру 1920×1080 и единая палитра HUD v3 (HudV3Draw.C_BG / C_EDGE / глубокие ячейки 0xCC121212).
+ * - Слева: ящик / контейнер (8 колонок × до 6 видимых строк со скроллом), сортировка, вес и кнопка «ВЗЯТЬ ВСЁ [R]».
+ * - Справа: рюкзак игрока (8×10, 6 видимых строк), 5 вкладок-фильтров, сортировка и 4-секционная шкала нагрузки.
+ * - Поддерживает многоклеточные размеры предметов, поворот R, Shift+ЛКМ (в т.ч. ведение мышью), F и Ctrl+ЛКМ / ПКМ разделение.
  */
 @SideOnly(Side.CLIENT)
 public class GuiContainerGrid extends GuiCanvasScreen {
 
-    // --- макет
-    private static final int[] PANEL_CHEST = {271, 152, 930, 880};
-    private static final int[] PANEL_PACK = {960, 152, 1619, 880};
-    private static final int CHEST_X = 316;
-    private static final int PACK_X = 1005;
-    private static final int GRID_Y = 236;
-    private static final int STEP = 64;
+    // --- Базовый сдвиг макета 1200×597 по центру 1920×1080 и единый масштаб 1.22× с инвентарём
+    private static final int OX = 360;
+    private static final int OY = 242;
+    private static final double UI_SCALE = 1.22;
+
+    // --- Единая палитра HUD v3
+    private static final int C_SLOT_BG = 0xCC121212;
+    private static final int C_SLOT_EDGE = 0x99565656;
+    private static final int C_SLOT_HOV = 0xFFEAEAEA;
+    private static final int C_BTN_BG = 0xCC161616;
+    private static final int C_BTN_ACTIVE = 0xDD282828;
+
+    // --- 2 симметричные панели 584×556 (точные координаты из art/ui/new_loot.png)
+    private static final int[] PANEL_CHEST = {OX,       OY, OX + 584,  OY + 556};
+    private static final int[] PANEL_PACK  = {OX + 616, OY, OX + 1200, OY + 556};
+
+    private static final int CHEST_X = OX + 19;
+    private static final int PACK_X  = OX + 635;
+    private static final int GRID_Y  = OY + 87;
     private static final int CELL = 58;
-    private static final int VISIBLE_ROWS = 8;
-    private static final int[] BUTTON = {707, 763, 885, 811};
+    private static final int STEP = 68;
+    private static final int VISIBLE_ROWS = 6;
+
+    // --- Кнопки и фильтры
+    private static final int[] BTN_SORT_CHEST = {OX + 438, OY + 45, OX + 554, OY + 71};
+    private static final int[] BTN_TAKE_ALL   = {OX + 422, OY + 506, OX + 554, OY + 536};
+    private static final int[] BTN_SORT_PACK  = {OX + 1054, OY + 45, OX + 1170, OY + 71};
+
+    private static final int FILTER_Y0 = OY + 45;
+    private static final int FILTER_Y1 = OY + 71;
+    private static final int[][] FILTER_RECTS = {
+            {OX + 635, FILTER_Y0, OX + 676, FILTER_Y1}, // ВСЕ
+            {OX + 682, FILTER_Y0, OX + 744, FILTER_Y1}, // ОРУЖИЕ
+            {OX + 750, FILTER_Y0, OX + 826, FILTER_Y1}, // МЕДИЦИНА
+            {OX + 832, FILTER_Y0, OX + 914, FILTER_Y1}, // АРТЕФАКТЫ
+            {OX + 920, FILTER_Y0, OX + 984, FILTER_Y1}  // ПРОЧЕЕ
+    };
 
     private static final int HIT_NONE = 0;
     private static final int HIT_PANEL = 1;
     private static final int HIT_CHEST = 2;
     private static final int HIT_PACK = 3;
-    private static final int HIT_BUTTON = 4;
+    private static final int HIT_TAKE_ALL = 4;
+    private static final int HIT_SORT_CHEST = 5;
+    private static final int HIT_SORT_PACK = 6;
+    private static final int HIT_FILTER = 7;
 
     private final SmoothScroll scrollChest = new SmoothScroll();
     private final SmoothScroll scrollPack = new SmoothScroll();
+    private InventoryFilter activeFilter = InventoryFilter.ALL;
 
-    // --- что игрок «держит» в руке (предмет остаётся на месте до ответа сервера)
+    // --- предмет в руке
     private boolean holding;
     private boolean heldFromChest;
     private int heldX;
@@ -75,14 +109,15 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private ItemSpec heldSpec;
     private ItemState heldState = ItemState.NEW;
     private int heldCount;
-    private boolean heldRotated; // предмет в руке повёрнут (R)
-    private boolean heldSplit; // в руке только часть стопки (правая кнопка или Ctrl+клик)
+    private boolean heldRotated;
+    private boolean heldSplit;
 
     private int hitType;
     private int hitX;
     private int hitY;
+    private int hitIndex;
 
-    /** Стопки, уже отправленные быстрым переносом за это движение мыши с Shift (чтобы не слать одну и ту же дважды). */
+    /** Стопки, уже отправленные быстрым переносом за это движение мыши с Shift. */
     private final Set<Long> swept = new HashSet<>();
 
     private InventoryGrid scratchChest;
@@ -91,6 +126,15 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     private boolean scratchValid;
 
     private boolean openSoundPlayed;
+
+    @Override
+    protected void updateCanvas() {
+        super.updateCanvas();
+        cs *= UI_SCALE;
+        offX = (width - CANVAS_W * cs) / 2.0;
+        offY = (height - CANVAS_H * cs) / 2.0;
+        UiFont.setPixelSnap(this, (float) (cs * sf), (float) (offX * sf), (float) (offY * sf));
+    }
 
     @Override
     public void initGui() {
@@ -136,20 +180,56 @@ public class GuiContainerGrid extends GuiCanvasScreen {
 
     private void updateHit(double dx, double dy) {
         hitType = HIT_NONE;
+        hitIndex = -1;
         InventoryGrid chest = chest();
         InventoryGrid pack = pack();
-        if (dx >= CHEST_X && dy >= GRID_Y && dx < CHEST_X + chest.getWidth() * STEP && dy < GRID_Y + chestVisibleRows() * STEP) {
-            hitType = HIT_CHEST;
-            hitX = (int) ((dx - CHEST_X) / STEP);
-            hitY = (int) Math.floor((dy - GRID_Y) / STEP + scrollChest.offset());
-        } else if (dx >= PACK_X && dy >= GRID_Y && dx < PACK_X + pack.getWidth() * STEP && dy < GRID_Y + VISIBLE_ROWS * STEP) {
-            hitType = HIT_PACK;
-            hitX = (int) ((dx - PACK_X) / STEP);
-            hitY = (int) Math.floor((dy - GRID_Y) / STEP + scrollPack.offset());
-        } else if (in(dx, dy, BUTTON)) {
-            hitType = HIT_BUTTON;
 
-        } else if (in(dx, dy, PANEL_CHEST) || in(dx, dy, PANEL_PACK)) {
+        int chestViewW = chest.getWidth() * STEP - (STEP - CELL);
+        int chestViewH = chestVisibleRows() * STEP - (STEP - CELL);
+        if (dx >= CHEST_X && dy >= GRID_Y && dx < CHEST_X + chestViewW && dy < GRID_Y + chestViewH) {
+            int cx = (int) ((dx - CHEST_X) / STEP);
+            int cy = (int) Math.floor((dy - GRID_Y) / STEP + scrollChest.offset());
+            if (cx >= 0 && cx < chest.getWidth() && cy >= 0 && cy < chest.getHeight()) {
+                hitType = HIT_CHEST;
+                hitX = cx;
+                hitY = cy;
+                return;
+            }
+        }
+
+        int packViewW = pack.getWidth() * STEP - (STEP - CELL);
+        int packViewH = VISIBLE_ROWS * STEP - (STEP - CELL);
+        if (dx >= PACK_X && dy >= GRID_Y && dx < PACK_X + packViewW && dy < GRID_Y + packViewH) {
+            int px = (int) ((dx - PACK_X) / STEP);
+            int py = (int) Math.floor((dy - GRID_Y) / STEP + scrollPack.offset());
+            if (px >= 0 && px < pack.getWidth() && py >= 0 && py < pack.getHeight()) {
+                hitType = HIT_PACK;
+                hitX = px;
+                hitY = py;
+                return;
+            }
+        }
+
+        if (in(dx, dy, BTN_TAKE_ALL)) {
+            hitType = HIT_TAKE_ALL;
+            return;
+        }
+        if (in(dx, dy, BTN_SORT_CHEST)) {
+            hitType = HIT_SORT_CHEST;
+            return;
+        }
+        if (in(dx, dy, BTN_SORT_PACK)) {
+            hitType = HIT_SORT_PACK;
+            return;
+        }
+        for (int i = 0; i < FILTER_RECTS.length; i++) {
+            if (in(dx, dy, FILTER_RECTS[i])) {
+                hitType = HIT_FILTER;
+                hitIndex = i;
+                return;
+            }
+        }
+        if (in(dx, dy, PANEL_CHEST) || in(dx, dy, PANEL_PACK)) {
             hitType = HIT_PANEL;
         }
     }
@@ -161,9 +241,9 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         updateCanvas();
         if (mouseButton == 1) {
             if (holding) {
-                holding = false; // правая кнопка с предметом в руке отменяет перенос
+                holding = false;
             } else {
-                clickDesign(toDesignX(mouseX), toDesignY(mouseY), false, true); // без предмета берёт половину стопки
+                clickDesign(toDesignX(mouseX), toDesignY(mouseY), false, true);
             }
             return;
         }
@@ -174,16 +254,35 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         clickDesign(toDesignX(mouseX), toDesignY(mouseY), isShiftKeyDown(), isCtrlKeyDown());
     }
 
-    /** Клик левой кнопкой в координатах макета (отдельный метод, чтобы его можно было проверить без мыши). */
     public void clickDesign(double dx, double dy, boolean shift) {
         clickDesign(dx, dy, shift, false);
     }
 
-    /** {@code split}: взять половину стопки (Ctrl+клик или правая кнопка). */
     public void clickDesign(double dx, double dy, boolean shift, boolean split) {
         updateHit(dx, dy);
-        if (hitType == HIT_BUTTON) {
+        if (hitType == HIT_TAKE_ALL) {
             takeAll();
+            return;
+        }
+        if (hitType == HIT_SORT_CHEST) {
+            if (!holding) {
+                send(ContainerAction.sortContainer());
+            }
+            return;
+        }
+        if (hitType == HIT_SORT_PACK) {
+            if (!holding) {
+                UiSounds.play(ModSounds.ITEM_MOVE);
+                ModNetwork.CHANNEL.sendToServer(new PacketInventoryAction(InventoryAction.sort()));
+            }
+            return;
+        }
+        if (hitType == HIT_FILTER && !holding) {
+            InventoryFilter[] vals = InventoryFilter.values();
+            if (hitIndex >= 0 && hitIndex < vals.length) {
+                activeFilter = vals[hitIndex];
+                UiSounds.play(ModSounds.ITEM_MOVE, 0.5F, 1.15F);
+            }
             return;
         }
         if (shift && !holding) {
@@ -219,7 +318,7 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
             updateCanvas();
-            double dx = toDesignX(Mouse.getEventX() * width / mc.displayWidth);
+            double dx = toDesignX(Mouse.getEventX() * width / Math.max(1, mc.displayWidth));
             int delta = wheel > 0 ? -1 : 1;
             if (dx >= PANEL_PACK[0]) {
                 scrollPack.by(delta, maxScroll(pack()));
@@ -231,13 +330,15 @@ public class GuiContainerGrid extends GuiCanvasScreen {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
-        if (keyCode == mc.gameSettings.keyBindInventory.getKeyCode() || keyCode == InventoryScreenHandler.OPEN.getKeyCode()) {
+        if (keyCode == mc.gameSettings.keyBindInventory.getKeyCode()
+                || keyCode == InventoryScreenHandler.OPEN.getKeyCode()
+                || keyCode == Keyboard.KEY_TAB) {
             mc.displayGuiScreen(null);
             return;
         }
         if (keyCode == Keyboard.KEY_R) {
             if (holding) {
-                rotateHeld(); // с предметом в руке R поворачивает его, без предмета забирает всё
+                rotateHeld();
             } else {
                 takeAll();
             }
@@ -257,7 +358,6 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         ModNetwork.CHANNEL.sendToServer(new PacketContainerAction(action));
     }
 
-    /** Поворачивает предмет в руке на 90 градусов (если он не квадратный и поворачиваемый); положение курсора внутри предмета пересчитывается. */
     public void rotateHeld() {
         if (!holding || !heldSpec.isRotatable() || heldSpec.getWidth() == heldSpec.getHeight()) {
             return;
@@ -280,10 +380,6 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         send(ContainerAction.takeAll());
     }
 
-    /**
-     * Быстрый перенос стопки под курсором в другую сетку (из контейнера в рюкзак и обратно). {@code sweep}: запоминать стопку,
-     * чтобы при движении мыши с Shift она не отправлялась повторно.
-     */
     private void quickTransferHovered(boolean sweep) {
         if (hitType != HIT_CHEST && hitType != HIT_PACK) {
             return;
@@ -326,7 +422,6 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         heldCount = heldSplit ? (item.getCount() + 1) / 2 : item.getCount();
     }
 
-    /** Какое действие соответствует «положить удержанное сюда», или null, если ничего делать не нужно. */
     private Object actionFor(int targetType, int tx, int ty) {
         int count = heldSplit ? heldCount : 0;
         InventoryGrid sourceGrid = heldFromChest ? chest() : pack();
@@ -348,8 +443,9 @@ public class GuiContainerGrid extends GuiCanvasScreen {
     }
 
     private void putDown() {
-        if (hitType == HIT_PANEL || hitType == HIT_BUTTON) {
-            return; // клик по рамке: предмет остаётся в руке
+        if (hitType == HIT_PANEL || hitType == HIT_TAKE_ALL || hitType == HIT_SORT_CHEST
+                || hitType == HIT_SORT_PACK || hitType == HIT_FILTER) {
+            return;
         }
         Object action = (hitType == HIT_CHEST || hitType == HIT_PACK) ? actionFor(hitType, hitX - heldOffX, hitY - heldOffY) : null;
         holding = false;
@@ -374,144 +470,242 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         if (holding) {
             InventoryGrid source = heldFromChest ? chest() : pack();
             if (source.itemAt(heldX, heldY) == null) {
-                holding = false; // сервер уже убрал предмет
+                holding = false;
             }
         }
 
-        drawRect(0, 0, width, height, C_BG);
+        drawRect(0, 0, width, height, 0x66000000);
 
         GlStateManager.pushMatrix();
         GlStateManager.translate((float) offX, (float) offY, 0.0F);
         GlStateManager.scale((float) cs, (float) cs, 1.0F);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.disableLighting();
 
         drawChestPanel();
         drawPackPanel();
-        drawArrows();
-        drawKeyHints("ui.despitechernobyl.hint.container", 912, 280);
+        drawTransferArrows();
+        drawBottomHints();
         drawPreview();
         drawHeld(dmx, dmy);
         drawTooltip(dmx, dmy);
 
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
-    }
-
-    private void panelHeading(int[] panel, String number, String title, String right) {
-        headingV2(panel, 45, number, title, right);
-    }
-
-    private void panelHeading(int[] panel, String number, String title, String rightLabel, String rightValue) {
-        headingV2(panel, 45, number, title, rightLabel, rightValue);
     }
 
     private void drawChestPanel() {
         int[] p = PANEL_CHEST;
+        HudV3Draw.drawPanelFrame(p[0], p[1], p[2], p[3], true, false, true, 1.0);
+
+        UiFont bold = UiFont.bold();
+        UiFont regular = UiFont.regular();
         InventoryGrid grid = chest();
         int total = grid.getWidth() * grid.getHeight();
-        chamferBox(p[0], p[1], p[2], p[3], 22, true, C_PANEL, C_PANEL_EDGE, C_ACCENT, 2.0F);
-        panelHeading(p, "01", I18n.format(ClientContainerState.getNameKey()), up("ui.despitechernobyl.container.items"), String.valueOf(grid.items().size()));
-        drawGrid(grid, CHEST_X, scrollChest, chestVisibleRows(), HIT_CHEST, heldFromChest);
-        drawScrollbar(grid, scrollChest, 904, chestVisibleRows());
+        int used = total - grid.freeCells();
 
-        // вес содержимого: подпись, число и предел (у схрона 450 кг) на одной линии с центром кнопки справа
-        int midY = (BUTTON[1] + BUTTON[3]) / 2;
-        float x = CHEST_X;
-        x += textMiddleLeft(up("ui.despitechernobyl.container.weight"), x, midY, 11.5F, C_LABEL, 0.8F, true, 0.0F) + 12;
+        // Шапка: | ЯЩИК     ЯЧЕЕК: N / 48
+        drawRect(p[0] + 19, p[1] + 17, p[0] + 21, p[1] + 30, 0xFFEAEAEA);
+        String title = I18n.format(ClientContainerState.getNameKey()).toUpperCase(Locale.ROOT);
+        bold.draw(title, p[0] + 28, p[1] + 17, 12.0F, HudV3Draw.C_TEXT, 0.4F);
+        String capStr = "ЯЧЕЕК: " + used + " / " + total;
+        float cw = regular.width(capStr, 9.5F, 0.3F);
+        regular.draw(capStr, p[2] - 19 - cw, p[1] + 18, 9.5F, HudV3Draw.C_MUTED, 0.3F);
+
+        // Кнопка ↑↓ СОРТИРОВКА
+        boolean hovSort = !holding && hitType == HIT_SORT_CHEST;
+        box(BTN_SORT_CHEST[0], BTN_SORT_CHEST[1], BTN_SORT_CHEST[2], BTN_SORT_CHEST[3],
+                hovSort ? C_BTN_ACTIVE : C_BTN_BG, hovSort ? C_SLOT_HOV : C_SLOT_EDGE);
+        regular.drawMiddle("\u2191\u2193 СОРТИРОВКА",
+                (BTN_SORT_CHEST[0] + BTN_SORT_CHEST[2]) * 0.5F, (BTN_SORT_CHEST[1] + BTN_SORT_CHEST[3]) * 0.5F,
+                9.0F, hovSort ? 0xFFFFFFFF : 0xFFCCCCCC, 0.3F);
+
+        // Сетка ящика (до 6 видимых строк)
+        drawGrid(grid, CHEST_X, scrollChest, chestVisibleRows(), HIT_CHEST, heldFromChest, false);
+        drawScrollbar(grid, scrollChest, CHEST_X + grid.getWidth() * STEP - (STEP - CELL) + 10, chestVisibleRows());
+
+        // Низ слева: ВЕС 0.0 кг (или 0.0 / 450 кг для официального схрона)
+        int midY = (BTN_TAKE_ALL[1] + BTN_TAKE_ALL[3]) / 2;
         double weight = grid.totalWeight();
-        String value = String.format(Locale.ROOT, "%.1f", weight);
         boolean fullWeight = grid.hasWeightLimit() && weight >= grid.getMaxWeight() - 0.01;
-        x += textMiddleLeft(value, x, midY, 21, fullWeight ? C_RED : C_TEXT, 0.0F, true, 0.0F) + 6;
-        String suffix;
+        regular.draw("ВЕС", CHEST_X, midY - 5.0F, 9.5F, HudV3Draw.C_MUTED, 0.5F);
+        String wVal;
         if (grid.hasWeightLimit()) {
-            double maxW = grid.getMaxWeight();
-            String maxText = Math.abs(maxW - Math.round(maxW)) < 0.05
-                    ? String.valueOf(Math.round(maxW))
-                    : String.format(Locale.ROOT, "%.1f", maxW);
-            suffix = "/ " + maxText + " " + I18n.format("ui.despitechernobyl.kg");
+            wVal = String.format(Locale.ROOT, "%.1f / %.0f кг", weight, grid.getMaxWeight());
         } else {
-            suffix = I18n.format("ui.despitechernobyl.kg");
+            wVal = String.format(Locale.ROOT, "%.1f кг", weight);
         }
-        textMiddleLeft(suffix, x, midY, 11.5F, C_LABEL, 0.0F, false, 0.0F);
+        bold.draw(wVal, CHEST_X + 32, midY - 5.5F, 11.0F, fullWeight ? HudV3Draw.C_LVL_3 : HudV3Draw.C_TEXT, 0.2F);
 
-        drawButton();
-    }
-
-    /** Кнопка «Взять всё»: белая плашка со срезанным правым нижним углом, тёмная подпись и тёмная клавиша R справа (макет v2). */
-    private void drawButton() {
-        boolean hover = hitType == HIT_BUTTON;
-        int fill = hover ? 0xFFE2E2E2 : C_ACCENT;
-        chamferBox(BUTTON[0], BUTTON[1], BUTTON[2], BUTTON[3], 12, false, fill, fill, fill, 1.0F);
-        int midY = (BUTTON[1] + BUTTON[3]) / 2;
-        int badge = 20;
-        int bx = BUTTON[2] - 22 - badge;
-        textMiddleLeft(up("ui.despitechernobyl.container.take_all"), BUTTON[0] + 22, midY, 14.5F, C_ON_ACCENT, 0.8F, true, bx - 12 - (BUTTON[0] + 22));
-        drawRect(bx, midY - badge / 2, bx + badge, midY + badge / 2, C_ON_ACCENT);
-        UiFont.bold().drawMiddle("R", bx + badge / 2.0F, midY, 11 * ts(), C_ACCENT, 0.0F);
+        // Низ справа: кнопка ВЗЯТЬ ВСЁ [R]
+        boolean empty = grid.items().isEmpty();
+        boolean hovTake = !empty && !holding && hitType == HIT_TAKE_ALL;
+        box(BTN_TAKE_ALL[0], BTN_TAKE_ALL[1], BTN_TAKE_ALL[2], BTN_TAKE_ALL[3],
+                hovTake ? C_BTN_ACTIVE : C_BTN_BG,
+                empty ? 0x55444444 : (hovTake ? C_SLOT_HOV : C_SLOT_EDGE));
+        String takeLbl = "ВЗЯТЬ ВСЁ";
+        int lblCol = empty ? 0xFF555555 : (hovTake ? 0xFFFFFFFF : 0xFFD8D8D8);
+        bold.draw(takeLbl, BTN_TAKE_ALL[0] + 18, midY - 5.0F, 9.5F, lblCol, 0.4F);
+        // Мини-значок [R] справа внутри кнопки
+        int rx0 = BTN_TAKE_ALL[2] - 26;
+        int rx1 = BTN_TAKE_ALL[2] - 10;
+        box(rx0, midY - 8, rx1, midY + 8, 0xCC121212, empty ? 0x55444444 : 0xAA7A7A7A);
+        regular.drawMiddle("R", (rx0 + rx1) * 0.5F, midY, 8.5F, lblCol, 0.0F);
     }
 
     private void drawPackPanel() {
         int[] p = PANEL_PACK;
-        InventoryGrid grid = pack();
+        HudV3Draw.drawPanelFrame(p[0], p[1], p[2], p[3], true, true, false, 1.0);
+
+        UiFont bold = UiFont.bold();
+        UiFont regular = UiFont.regular();
+        PlayerInventory inv = ClientInventoryState.get();
+        InventoryGrid grid = inv.getGrid();
         int total = grid.getWidth() * grid.getHeight();
-        chamferBox(p[0], p[1], p[2], p[3], 22, true, C_PANEL, C_PANEL_EDGE, C_ACCENT, 2.0F);
-        panelHeading(p, "02", up("ui.despitechernobyl.pack"), (total - grid.freeCells()) + " / " + total);
-        drawGrid(grid, PACK_X, scrollPack, VISIBLE_ROWS, HIT_PACK, !heldFromChest);
-        drawScrollbar(grid, scrollPack, 1593, VISIBLE_ROWS);
-        drawLoadMeter(ClientInventoryState.get(), 1005, 1575, 782, 828);
+        int used = total - grid.freeCells();
+
+        // Шапка: | РЮКЗАК     ЯЧЕЕК: N / 80
+        drawRect(p[0] + 19, p[1] + 17, p[0] + 21, p[1] + 30, 0xFFEAEAEA);
+        bold.draw("РЮКЗАК", p[0] + 28, p[1] + 17, 12.0F, HudV3Draw.C_TEXT, 0.4F);
+        String capStr = "ЯЧЕЕК: " + used + " / " + total;
+        float cw = regular.width(capStr, 9.5F, 0.3F);
+        regular.draw(capStr, p[2] - 19 - cw, p[1] + 18, 9.5F, HudV3Draw.C_MUTED, 0.3F);
+
+        // 5 вкладок-фильтров
+        InventoryFilter[] filters = InventoryFilter.values();
+        for (int i = 0; i < filters.length; i++) {
+            int[] r = FILTER_RECTS[i];
+            boolean sel = filters[i] == activeFilter;
+            boolean hov = !holding && hitType == HIT_FILTER && hitIndex == i;
+            box(r[0], r[1], r[2], r[3],
+                    sel ? C_BTN_ACTIVE : (hov ? 0xCC222222 : C_BTN_BG),
+                    sel ? C_SLOT_HOV : (hov ? 0xAA888888 : C_SLOT_EDGE));
+            (sel ? bold : regular).drawMiddle(filters[i].getLabelRu(),
+                    (r[0] + r[2]) * 0.5F, (r[1] + r[3]) * 0.5F, 9.0F,
+                    sel ? 0xFFFFFFFF : 0xFF969696, 0.3F);
+        }
+
+        // Кнопка ↑↓ СОРТИРОВКА
+        boolean hovSort = !holding && hitType == HIT_SORT_PACK;
+        box(BTN_SORT_PACK[0], BTN_SORT_PACK[1], BTN_SORT_PACK[2], BTN_SORT_PACK[3],
+                hovSort ? C_BTN_ACTIVE : C_BTN_BG, hovSort ? C_SLOT_HOV : C_SLOT_EDGE);
+        regular.drawMiddle("\u2191\u2193 СОРТИРОВКА",
+                (BTN_SORT_PACK[0] + BTN_SORT_PACK[2]) * 0.5F, (BTN_SORT_PACK[1] + BTN_SORT_PACK[3]) * 0.5F,
+                9.0F, hovSort ? 0xFFFFFFFF : 0xFFCCCCCC, 0.3F);
+
+        // Сетка рюкзака (8×6 видимых, скролл до 80)
+        drawGrid(grid, PACK_X, scrollPack, VISIBLE_ROWS, HIT_PACK, !heldFromChest, true);
+        drawScrollbar(grid, scrollPack, PACK_X + grid.getWidth() * STEP - (STEP - CELL) + 10, VISIBLE_ROWS);
+
+        // Низ: 4-секционная шкала НАГРУЗКА (как в new_loot.png)
+        double weight = inv.totalWeight();
+        double cap = inv.carryProfile().getCapacity();
+        Encumbrance.Level lvl = inv.encumbrance().getLevel();
+        int barCol = lvl == Encumbrance.Level.IMMOBILE ? HudV3Draw.C_LVL_3
+                : (lvl == Encumbrance.Level.HEAVY ? HudV3Draw.C_LVL_2 : 0xFFD8D8D8);
+
+        int barX = PACK_X;
+        int barW = grid.getWidth() * STEP - (STEP - CELL);
+        regular.draw("НАГРУЗКА", barX, OY + 506, 9.0F, HudV3Draw.C_MUTED, 0.5F);
+        String loadStr = String.format(Locale.ROOT, "%.1f / %.1f кг", weight, cap);
+        float lw = regular.width(loadStr, 9.5F, 0.2F);
+        regular.draw(loadStr, barX + barW - lw, OY + 505.5F, 9.5F, HudV3Draw.C_TEXT, 0.2F);
+        HudV3Draw.drawQuadBar(barX, OY + 523, barW, 4,
+                cap > 0.0 ? weight / cap : 0.0, 0.0, 1.0, barCol, barCol, 1.0);
     }
 
-    /** Сетка: клетки, предметы, подсветка предмета под курсором. {@code dimHeld}: предмет в руке из этой сетки рисуется бледным. */
-    private void drawGrid(InventoryGrid grid, int gridX, SmoothScroll scroll, int rows, int hitSide, boolean dimHeld) {
+    private void drawGrid(InventoryGrid grid, int baseX, SmoothScroll scroll, int visRows, int myHit, boolean heldFromHere, boolean applyFilter) {
         int viewW = grid.getWidth() * STEP - (STEP - CELL);
-        int viewH = rows * STEP - (STEP - CELL);
-        scissor(gridX, GRID_Y, gridX + viewW, GRID_Y + viewH);
-        int shift = scroll.pixels(STEP); // на сколько пикселей сетка уже прокручена
-        for (int cx = 0; cx < grid.getWidth(); cx++) {
-            for (int row = shift / STEP; row <= shift / STEP + rows && row < grid.getHeight(); row++) {
-                int x = gridX + cx * STEP;
+        int viewH = visRows * STEP - (STEP - CELL);
+        scissor(baseX - 2, GRID_Y - 2, baseX + viewW + 2, GRID_Y + viewH + 2);
+        int shift = scroll.pixels(STEP);
+
+        for (int row = Math.max(0, shift / STEP); row <= shift / STEP + visRows && row < grid.getHeight(); row++) {
+            for (int col = 0; col < grid.getWidth(); col++) {
+                int x = baseX + col * STEP;
                 int y = GRID_Y + row * STEP - shift;
-                box(x, y, x + CELL, y + CELL, C_CELL, C_CELL_EDGE);
+                box(x, y, x + CELL, y + CELL, C_SLOT_BG, C_SLOT_EDGE);
             }
         }
+
         for (PlacedItem item : grid.items()) {
             int y = GRID_Y + item.getY() * STEP - shift;
-            if (y + item.getHeight() * STEP <= GRID_Y || y >= GRID_Y + rows * STEP) {
+            if (y + item.getHeight() * STEP <= GRID_Y || y >= GRID_Y + visRows * STEP) {
                 continue;
             }
-            int x = gridX + item.getX() * STEP;
+            int x = baseX + item.getX() * STEP;
             int w = item.getWidth() * STEP - (STEP - CELL);
             int h = item.getHeight() * STEP - (STEP - CELL);
+            boolean matches = !applyFilter || activeFilter.matches(item.getSpec());
             drawItemCell(item.getSpec(), x, y, w, h);
-            boolean dim = holding && dimHeld && !heldSplit && item.getX() == heldX && item.getY() == heldY;
-            drawItem(item.getSpec(), item.getCount(), x, y, w, h, dim, item.isRotated());
+            boolean heldDim = holding && heldFromHere && !heldSplit && item.getX() == heldX && item.getY() == heldY;
+            drawItem(item.getSpec(), item.getCount(), x, y, w, h, heldDim || !matches, item.isRotated());
             drawItemState(item.getSpec(), item.getState(), x, y, w);
-            boolean hovered = hitType == hitSide && !holding && grid.itemAt(hitX, hitY) == item;
-            if (hovered) {
+            if (!matches) {
+                drawRect(x, y, x + w, y + h, 0x99121212);
+            }
+            if (hitType == myHit && !holding && grid.itemAt(hitX, hitY) == item) {
                 selectBox(x, y, x + w, y + h);
             }
         }
         endScissor();
     }
 
-    private void drawScrollbar(InventoryGrid grid, SmoothScroll scroll, int x, int rows) {
+    private void drawScrollbar(InventoryGrid grid, SmoothScroll scroll, int x, int visRows) {
         int max = maxScroll(grid);
         if (max == 0) {
             return;
         }
-        int length = rows * STEP - (STEP - CELL);
-        drawRect(x, GRID_Y, x + 4, GRID_Y + length, 0xFF222222);
-        int thumb = Math.max(24, length * rows / grid.getHeight());
+        int length = visRows * STEP - (STEP - CELL);
+        drawRect(x, GRID_Y, x + 3, GRID_Y + length, 0x88202020);
+        int thumb = Math.max(28, length * visRows / grid.getHeight());
         int thumbY = GRID_Y + (int) Math.round((length - thumb) * scroll.offset() / max);
-        drawRect(x, thumbY, x + 4, thumbY + thumb, 0xFF8A8A8A);
+        drawRect(x, thumbY, x + 3, thumbY + thumb, 0xFF8A8A8A);
     }
 
-    /** Две маленькие стрелки между окнами (как на макете): предметы ходят в обе стороны. */
-    /** Стрелки между панелями (макет v2): вправо белая, влево серая. */
-    private void drawArrows() {
-        fillTriangle(940, 466, 940, 476, 949, 471, C_ACCENT);
-        fillTriangle(949, 488, 949, 498, 940, 493, 0xFF6A6A6A);
+    /** Два маленьких треугольника переноса ▷ ◁ между панелями (как в new_loot.png). */
+    private void drawTransferArrows() {
+        float cx = OX + 600.0F;
+        float cy = OY + 278.0F;
+        int col = 0xAA9A9A9A;
+        UiDraw.polygon(col, cx - 3.5F, cy - 11.0F, cx + 4.0F, cy - 6.5F, cx - 3.5F, cy - 2.0F);
+        UiDraw.polygon(col, cx + 3.5F, cy + 2.0F, cx - 4.0F, cy + 6.5F, cx + 3.5F, cy + 11.0F);
     }
 
-    // --- подсветка места и предмет в руке
+    private void drawBottomHints() {
+        String[][] hints = {
+                {"ЛКМ", "Выбор / Переместить"},
+                {"ПКМ", "Разделить"},
+                {"SHIFT + ЛКМ", "Быстрый перенос"},
+                {"R", "Взять всё"},
+                {"TAB / ESC", "Закрыть"}
+        };
+        UiFont bold = UiFont.bold();
+        UiFont regular = UiFont.regular();
+        float totalW = 0.0F;
+        float[] badgeW = new float[hints.length];
+        float[] labelW = new float[hints.length];
+        for (int i = 0; i < hints.length; i++) {
+            badgeW[i] = bold.width(hints[i][0], 9.0F, 0.3F) + 14.0F;
+            labelW[i] = regular.width(hints[i][1], 10.0F, 0.2F);
+            totalW += badgeW[i] + 6.0F + labelW[i] + (i < hints.length - 1 ? 20.0F : 0.0F);
+        }
+        float x = (1920.0F - totalW) * 0.5F;
+        int yMid = OY + 580;
+        for (int i = 0; i < hints.length; i++) {
+            int bx0 = Math.round(x);
+            int bx1 = Math.round(x + badgeW[i]);
+            box(bx0, yMid - 10, bx1, yMid + 10, HudV3Draw.C_BG, HudV3Draw.C_EDGE);
+            bold.drawMiddle(hints[i][0], (bx0 + bx1) * 0.5F, yMid, 9.0F, 0xFFEAEAEA, 0.3F);
+            regular.draw(hints[i][1], bx1 + 6.0F, yMid - 5.0F, 10.0F, 0xFF9E9E9E, 0.2F);
+            x = bx1 + 6.0F + labelW[i] + 20.0F;
+        }
+    }
+
+    // --- предпросмотр, предмет в руке, подсказка
 
     private void drawPreview() {
         if (!holding || (hitType != HIT_CHEST && hitType != HIT_PACK)) {
@@ -519,39 +713,46 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         }
         int tx = hitX - heldOffX;
         int ty = hitY - heldOffY;
-        boolean ok = previewOk(hitType, tx, ty);
-        InventoryGrid grid = hitType == HIT_CHEST ? chest() : pack();
-        int gridX = hitType == HIT_CHEST ? CHEST_X : PACK_X;
-        SmoothScroll scroll = hitType == HIT_CHEST ? scrollChest : scrollPack;
-        int rows = hitType == HIT_CHEST ? chestVisibleRows() : VISIBLE_ROWS;
-        int x = gridX + tx * STEP;
-        int y = GRID_Y + ty * STEP - scroll.pixels(STEP);
-        int w = (heldRotated ? heldSpec.getHeight() : heldSpec.getWidth()) * STEP - (STEP - CELL);
-        int h = (heldRotated ? heldSpec.getWidth() : heldSpec.getHeight()) * STEP - (STEP - CELL);
-        scissor(gridX, GRID_Y, gridX + grid.getWidth() * STEP - (STEP - CELL), GRID_Y + rows * STEP - (STEP - CELL));
+        boolean toChest = hitType == HIT_CHEST;
+        boolean ok = previewAction(hitType, tx, ty);
+        InventoryGrid target = toChest ? chest() : pack();
+        int baseX = toChest ? CHEST_X : PACK_X;
+        SmoothScroll sc = toChest ? scrollChest : scrollPack;
+        int visRows = toChest ? chestVisibleRows() : VISIBLE_ROWS;
+
+        int heldW = heldRotated ? heldSpec.getHeight() : heldSpec.getWidth();
+        int heldH = heldRotated ? heldSpec.getWidth() : heldSpec.getHeight();
+        int x = baseX + tx * STEP;
+        int y = GRID_Y + ty * STEP - sc.pixels(STEP);
+        int w = heldW * STEP - (STEP - CELL);
+        int h = heldH * STEP - (STEP - CELL);
+        int viewW = target.getWidth() * STEP - (STEP - CELL);
+        int viewH = visRows * STEP - (STEP - CELL);
+        scissor(baseX, GRID_Y, baseX + viewW, GRID_Y + viewH);
         drawRect(x, y, x + w, y + h, ok ? C_GOOD : C_BAD);
         endScissor();
     }
 
-    /** Проверка «разрешит ли сервер положить сюда» на временных копиях обеих сеток (предмет освобождает свои клетки). */
-    private boolean previewOk(int targetType, int tx, int ty) {
-        InventoryGrid chest = chest();
-        InventoryGrid pack = pack();
-        int key = (((targetType * 31 + tx) * 131 + ty) * 7 + (heldFromChest ? 1 : 0) + heldX * 1009 + heldY * 5003) * 8 + (heldRotated ? 1 : 0) + (heldSplit ? 2 : 0) + heldCount * 4;
-        if (scratchChest != chest || scratchPack != pack || scratchKey != key) {
-            scratchChest = chest;
-            scratchPack = pack;
+    private boolean previewAction(int targetType, int tx, int ty) {
+        int key = targetType + tx * 31 + ty * 997 + (heldRotated ? 1 : 0) * 100000 + (heldSplit ? 1 : 0) * 200000 + heldCount * 400000;
+        InventoryGrid c = chest();
+        InventoryGrid p = pack();
+        if (scratchChest != c || scratchPack != p || scratchKey != key) {
+            scratchChest = c;
+            scratchPack = p;
             scratchKey = key;
-            InventoryGrid cc = chest.copy();
-            InventoryGrid cp = pack.copy();
             Object action = actionFor(targetType, tx, ty);
-            if (action instanceof ContainerAction) {
-                scratchValid = ((ContainerAction) action).applyTo(cp, cc);
-            } else if (action instanceof InventoryAction) {
-                MoveResult r = cp.moveCount(heldX, heldY, tx, ty, heldRotated, heldSplit ? heldCount : 0);
-                scratchValid = r == MoveResult.MOVED || r == MoveResult.MERGED || r == MoveResult.PARTIAL;
+            if (action == null) {
+                scratchValid = true;
             } else {
-                scratchValid = false;
+                InventoryGrid cc = GridCodec.decode(GridCodec.encode(c), c.getWidth(), c.getHeight(), c.getMaxWeight(), ModItemCatalog.get());
+                InventoryGrid pc = GridCodec.decode(GridCodec.encode(p), p.getWidth(), p.getHeight(), ModItemCatalog.get());
+                if (action instanceof ContainerAction) {
+                    scratchValid = ((ContainerAction) action).applyTo(pc, cc);
+                } else {
+                    MoveResult r = pc.moveCount(heldX, heldY, tx, ty, heldRotated, heldSplit ? heldCount : 0);
+                    scratchValid = r == MoveResult.MOVED || r == MoveResult.MERGED || r == MoveResult.PARTIAL;
+                }
             }
         }
         return scratchValid;
@@ -576,7 +777,8 @@ public class GuiContainerGrid extends GuiCanvasScreen {
         if (holding || (hitType != HIT_CHEST && hitType != HIT_PACK)) {
             return;
         }
-        PlacedItem item = (hitType == HIT_CHEST ? chest() : pack()).itemAt(hitX, hitY);
+        InventoryGrid grid = hitType == HIT_CHEST ? chest() : pack();
+        PlacedItem item = grid.itemAt(hitX, hitY);
         if (item == null) {
             return;
         }

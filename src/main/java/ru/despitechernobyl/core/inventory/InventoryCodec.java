@@ -15,7 +15,7 @@ import java.util.Map;
  */
 public final class InventoryCodec {
 
-    private static final int VERSION = 4; // 2: износ; 3: улучшения; 4: изучение и эффективность артефактов
+    private static final int VERSION = 5; // 2: износ; 3: улучшения; 4: изучение и эффективность артефактов; 5: быстрые слоты F1..F5
     private static final int MAX_STACKS = 4096;
 
     private InventoryCodec() {
@@ -78,6 +78,10 @@ public final class InventoryCodec {
                     }
                 }
             }
+            for (int i = 0; i < PlayerInventory.QUICK_SLOT_COUNT; i++) {
+                String qid = inv.getQuickSlot(i);
+                out.writeUTF(qid == null ? "" : qid);
+            }
             out.flush();
             return bytes.toByteArray();
         } catch (IOException e) {
@@ -137,6 +141,14 @@ public final class InventoryCodec {
                     // Каталог изменился (предмет больше не подходит слоту): возвращаем в сетку, а если нет места, считаем потерянным.
                     if (inv.getGrid().add(spec, 1, state) > 0) {
                         lost.merge(id, 1, Integer::sum);
+                    }
+                }
+            }
+            if (version >= 5) {
+                for (int i = 0; i < PlayerInventory.QUICK_SLOT_COUNT; i++) {
+                    String qid = in.readUTF();
+                    if (!qid.isEmpty()) {
+                        inv.setQuickSlot(i, qid);
                     }
                 }
             }

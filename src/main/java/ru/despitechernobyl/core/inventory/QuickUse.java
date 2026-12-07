@@ -41,6 +41,54 @@ public final class QuickUse {
         return enough != null ? enough : strongest;
     }
 
+    /**
+     * Выбор предмета для короткого нажатия C (решение автора 2026-12-04):
+     * сначала выбираются аптечки (не бинты), и только если аптечки закончились — в ход идёт бинт.
+     * Бинтом считается предмет, который в основном останавливает кровотечение ({@code bleedCure >= 50}).
+     */
+    public static ItemSpec chooseQuickHeal(Collection<ItemSpec> candidates, double missingHealth, boolean bleeding) {
+        if (!(missingHealth > 1.0e-6) && !bleeding) {
+            return null;
+        }
+        List<ItemSpec> medkits = new ArrayList<>();
+        List<ItemSpec> bandages = new ArrayList<>();
+        for (ItemSpec spec : candidates) {
+            if (spec.getHeal() <= 0.0 && spec.getBleedCure() <= 0.0) {
+                continue;
+            }
+            if (isBandage(spec)) {
+                bandages.add(spec);
+            } else if (spec.getHeal() > 0.0) {
+                medkits.add(spec);
+            }
+        }
+        if (missingHealth > 1.0e-6 && !medkits.isEmpty()) {
+            return chooseHealing(medkits, missingHealth);
+        }
+        if (missingHealth > 1.0e-6 && !bandages.isEmpty()) {
+            return chooseHealing(bandages, missingHealth);
+        }
+        if (bleeding && !medkits.isEmpty()) {
+            // при полном HP и наличии аптечки: по правилу автора на C бинт не применяется, пока не кончится аптечка
+            return null;
+        }
+        if (bleeding && !bandages.isEmpty()) {
+            ItemSpec best = null;
+            for (ItemSpec b : bandages) {
+                if (best == null || b.getBleedCure() > best.getBleedCure()) {
+                    best = b;
+                }
+            }
+            return best;
+        }
+        return null;
+    }
+
+    /** Предмет в первую очередь от кровотечения (бинт), а не основная аптечка. */
+    public static boolean isBandage(ItemSpec spec) {
+        return spec != null && spec.getBleedCure() >= 50.0;
+    }
+
     /** Лучше ли {@code a}, чем {@code b}: меньше лечит (для «самого слабого») или больше (для «самого сильного»); при равенстве по имени. */
     private static boolean better(ItemSpec a, ItemSpec b, boolean weakest) {
         int c = Double.compare(a.getHeal(), b.getHeal());
@@ -101,7 +149,7 @@ public final class QuickUse {
         List<ItemSpec> result = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (PlacedItem item : grid.items()) {
-            if (item.getSpec().getHeal() > 0.0 && seen.add(item.getSpec().getId())) {
+            if ((item.getSpec().getHeal() > 0.0 || item.getSpec().getBleedCure() > 0.0) && seen.add(item.getSpec().getId())) {
                 result.add(item.getSpec());
             }
         }

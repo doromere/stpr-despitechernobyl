@@ -41,6 +41,12 @@
 | `item_move` | переложили предмет в сетке | стерео |
 | `item_equip`, `item_unequip` | надели и сняли предмет | стерео |
 | `item_drop` | выбросили предмет | стерео |
+| `pda_draw` | достали 3D-ПДА (`P`) — из Gunslinger (`items\pda\pda_draw.ogg`) | стерео |
+| `pda_holster` | убрали 3D-ПДА (`P` или открытие меню/инвентаря) — из Gunslinger (`detectorshud\detector_draw.ogg`) | стерео |
+| `pda_zoom_in` | приблизили 3D-ПДА к глазам (ПКМ) — из Gunslinger (`weapons\detector_prepare.ogg`) | стерео |
+| `pda_zoom_out` | отдалили 3D-ПДА от глаз (ПКМ / `Esc`) — из Gunslinger (`detectorshud\detector_hide.ogg`) | стерео |
+| `pda_tab` | переключили вкладку в ПДА (`1`–`6`, `Tab`, `Q`/`E`, клик по вкладке) — из Gunslinger (`weapons\nv_intensity.ogg`) | стерео |
+| `pda_click` | нажали на экран или кнопку внутри ПДА (ЛКМ) — из Gunslinger (`weapons\nv_intensity.ogg`) | стерео |
 
 | `anomaly_springboard_ambient` | трамплин в покое: редкий низкий гул, сам раз в 8..14 секунд, пока игрок ближе 24 блоков | моно |
 | `anomaly_springboard_launch` | трамплин подбросил: удар (слышно в радиусе около 16 блоков) | моно |

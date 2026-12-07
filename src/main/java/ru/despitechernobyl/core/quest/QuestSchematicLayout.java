@@ -35,6 +35,13 @@ public final class QuestSchematicLayout {
             depths.put(root, 0);
             queue.add(root);
         }
+        for (DialogEntryRule rule : tree.getEntryRules()) {
+            if (rule != null && tree.getNodes().containsKey(rule.getTargetNodeId())
+                    && !depths.containsKey(rule.getTargetNodeId())) {
+                depths.put(rule.getTargetNodeId(), 0);
+                queue.add(rule.getTargetNodeId());
+            }
+        }
         while (!queue.isEmpty()) {
             String curId = queue.poll();
             int depth = depths.get(curId);
@@ -93,6 +100,10 @@ public final class QuestSchematicLayout {
             flags.addAll(q.getRewards().getClearFlags());
         }
         for (DialogTree d : catalog.allDialogs()) {
+            for (DialogEntryRule rule : d.getEntryRules()) {
+                flags.addAll(rule.getCondition().getRequiredFlags());
+                flags.addAll(rule.getCondition().getForbiddenFlags());
+            }
             for (DialogNode n : d.getNodes().values()) {
                 for (DialogChoice c : n.getChoices()) {
                     flags.addAll(c.getCondition().getRequiredFlags());

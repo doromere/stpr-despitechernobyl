@@ -1,5 +1,6 @@
 package ru.despitechernobyl.core.inventory;
 
+import ru.despitechernobyl.core.bleeding.BleedingState;
 import ru.despitechernobyl.core.radiation.RadiationState;
 
 /**
@@ -26,6 +27,7 @@ public final class ItemUse {
                 || (use.getToxicCure() > 0.0 && needs.getToxicDose() > 0.0)
                 || (use.getPsiCure() > 0.0 && needs.getPsiDose() > 0.0)
                 || (use.getThermalCure() > 0.0 && needs.getThermalDose() > 0.0)
+                || (use.getBleedCure() > 0.0 && needs.isBleeding())
                 || (use.getHeal() > 0.0 && needs.missingHealth() > 1.0e-6)
                 || (use.getFoodHunger() > 0.0 && needs.isHungry());
     }
@@ -66,5 +68,10 @@ public final class ItemUse {
     /** Применяет эффект предмета к радиации игрока. Возвращает, на сколько реально снизилась доза. */
     public static double applyEffect(ItemSpec spec, RadiationState radiation) {
         return radiation.cure(spec.getRadiationCure());
+    }
+
+    /** Применяет бинт или аптечку к кровотечению игрока. Возвращает, на сколько процентов реально снизилась кровь. */
+    public static double applyBleedingEffect(ItemSpec spec, BleedingState bleeding) {
+        return bleeding.cure(spec.getBleedCure());
     }
 }

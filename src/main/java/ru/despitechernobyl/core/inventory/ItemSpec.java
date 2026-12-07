@@ -27,6 +27,7 @@ public final class ItemSpec {
     private final int repairUses; // 0: обычный предмет; больше 0: это ремнабор с таким числом использований (состояние 100% это все использования)
     private final double repairSeconds; // сколько секунд длится одно использование ремнабора
     private final double bulletResist; // пулестойкость брони в процентах (снижение урона от пуль и снарядов), 0 у остального
+    private final double bleedProtection; // защита брони от кровотечения в процентах (0..100), снижает шанс и силу ран
     private final UseProfile use; // что делает применение (антирад, бинт, аптечка, еда) и сколько секунд длится (под эту длину потом делается анимация)
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable) {
@@ -34,13 +35,13 @@ public final class ItemSpec {
     }
 
     public ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind) {
-        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap(), UseProfile.NONE, null, null, null, 0, 0.0, 0.0);
+        this(id, width, height, maxStack, weight, rotatable, slotKind, 0.0, 0.0, Collections.<HazardType, Double>emptyMap(), UseProfile.NONE, null, null, null, 0, 0.0, 0.0, 0.0);
     }
 
     private ItemSpec(String id, int width, int height, int maxStack, double weight, boolean rotatable, SlotKind slotKind,
                      double capacityBonus, double staminaBonus, Map<HazardType, Double> protection,
                      UseProfile use, Boolean personal, Boolean durable,
-                     String repairClass, int repairUses, double repairSeconds, double bulletResist) {
+                     String repairClass, int repairUses, double repairSeconds, double bulletResist, double bleedProtection) {
         if (id == null || id.isEmpty()) {
             throw new IllegalArgumentException("item id must not be empty");
         }
@@ -76,6 +77,10 @@ public final class ItemSpec {
             throw new IllegalArgumentException("bad bulletResist: " + id);
         }
         this.bulletResist = bulletResist;
+        if (!(bleedProtection >= 0.0) || bleedProtection > 100.0) {
+            throw new IllegalArgumentException("bad bleedProtection: " + id);
+        }
+        this.bleedProtection = bleedProtection;
         this.slotKind = slotKind;
         this.capacityBonus = capacityBonus;
         this.staminaBonus = staminaBonus;
@@ -92,7 +97,7 @@ public final class ItemSpec {
 
     /** Копия с бонусами рюкзака: прибавка к вместимости (вес) и к выносливости. */
     public ItemSpec withBonuses(double capacityBonus, double staminaBonus) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist, bleedProtection);
     }
 
     /** Копия с рейтингом защиты от опасности (100 закрывает уровень 1, 200 уровни 1 и 2 и т.д.). */
@@ -100,27 +105,27 @@ public final class ItemSpec {
         EnumMap<HazardType, Double> next = new EnumMap<>(HazardType.class);
         next.putAll(protection);
         next.put(type, rating);
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, next, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist, bleedProtection);
     }
 
     /** Копия, которую можно применить (антирад): одно применение снижает дозу на {@code radiationCure} и длится {@code useSeconds}. */
     public ItemSpec withUse(double radiationCure, double useSeconds) {
-        return withUse(new UseProfile(radiationCure, use.getHeal(), use.getFoodHunger(), use.getFoodSaturation(), useSeconds, use.getToxicCure(), use.getPsiCure(), use.getThermalCure()));
+        return withUse(new UseProfile(radiationCure, use.getHeal(), use.getFoodHunger(), use.getFoodSaturation(), useSeconds, use.getToxicCure(), use.getPsiCure(), use.getThermalCure(), use.getBleedCure()));
     }
 
     /** Копия с полным описанием применения (лечение радиации, здоровья, еда и время). */
     public ItemSpec withUse(UseProfile profile) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, profile, personal, durable, repairClass, repairUses, repairSeconds, bulletResist);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, profile, personal, durable, repairClass, repairUses, repairSeconds, bulletResist, bleedProtection);
     }
 
     /** Копия с явной пометкой «личный» (остаётся при смерти) или «расходуемый» (теряется). */
     public ItemSpec withPersonal(boolean personal) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist, bleedProtection);
     }
 
     /** Копия с классом ремнабора, который подходит для починки этого предмета (броня и оружие), например {@code armor_light}. */
     public ItemSpec withRepairClass(String repairClass) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist, bleedProtection);
     }
 
     /**
@@ -128,17 +133,27 @@ public final class ItemSpec {
      * Ремнабор изнашивается как броня (состояние 100% это все использования), поэтому он становится предметом с износом.
      */
     public ItemSpec withRepairKit(String repairClass, int uses, double seconds) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, true, repairClass, uses, seconds, bulletResist);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, true, repairClass, uses, seconds, bulletResist, bleedProtection);
     }
 
     /** Копия с базовой пулестойкостью в процентах (0..100): на столько режется урон от пуль и снарядов, до улучшений. */
     public ItemSpec withBulletResist(double percent) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, percent);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, percent, bleedProtection);
+    }
+
+    /** Копия с защитой брони от кровотечения в процентах (0..100): снижает шанс и силу раны при ударе. */
+    public ItemSpec withBleedProtection(double percent) {
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist, percent);
     }
 
     /** Базовая пулестойкость в процентах (без улучшений и износа). */
     public double getBulletResist() {
         return bulletResist;
+    }
+
+    /** Базовая защита брони от кровотечения в процентах (без износа). */
+    public double getBleedProtection() {
+        return bleedProtection;
     }
 
     /** Можно ли улучшать предмет ступенями и модификациями: это броня (слот ARMOR) с классом ремнабора, например лёгкий костюм. */
@@ -172,7 +187,7 @@ public final class ItemSpec {
 
     /** Копия с явной пометкой «изнашивается» (есть состояние в процентах) или «не изнашивается». */
     public ItemSpec withDurable(boolean durable) {
-        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist);
+        return new ItemSpec(id, width, height, maxStack, weight, rotatable, slotKind, capacityBonus, staminaBonus, protection, use, personal, durable, repairClass, repairUses, repairSeconds, bulletResist, bleedProtection);
     }
 
     /**
@@ -230,6 +245,11 @@ public final class ItemSpec {
     /** На сколько единиц дозы снижает термическое заражение одно применение (0, если не охлаждающий гель). */
     public double getThermalCure() {
         return use.getThermalCure();
+    }
+
+    /** На сколько процентов снижает кровотечение одно применение (0, если не останавливает кровь). */
+    public double getBleedCure() {
+        return use.getBleedCure();
     }
 
     /** Сколько здоровья восстанавливает одно применение (0, если не лечит). */

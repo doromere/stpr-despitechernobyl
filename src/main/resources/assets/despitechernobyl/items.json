@@ -8,6 +8,7 @@
       "maxStack": 8,
       "weight": 0.1,
       "heal": 4,
+      "bleedCure": 70,
       "useSeconds": 2.5,
       "descRu": "Стерильный бинт. Останавливает кровь и затягивает мелкие раны.",
       "descEn": "Sterile bandage. Stops bleeding and closes minor wounds."
@@ -51,6 +52,7 @@
       "maxStack": 4,
       "weight": 0.5,
       "heal": 10,
+      "bleedCure": 25,
       "useSeconds": 2.0,
       "descRu": "Армейская аптечка. Быстро восстанавливает много здоровья.",
       "descEn": "Army medkit. Quickly restores a lot of health."
@@ -58,7 +60,7 @@
     {
       "id": "despitechernobyl:gas_mask_filter",
       "width": 1,
-      "height": 2,
+      "height": 1,
       "maxStack": 2,
       "weight": 0.3,
       "descRu": "Сменный фильтр для противогаза.",
@@ -86,6 +88,7 @@
     {
       "id": "despitechernobyl:suit_stalker",
       "bulletResist": 8,
+      "bleedProtection": 35,
       "repairClass": "armor_light",
       "width": 3,
       "height": 3,
@@ -103,9 +106,10 @@
     {
       "id": "despitechernobyl:suit_hazmat",
       "bulletResist": 12,
+      "bleedProtection": 55,
       "repairClass": "armor_heavy",
-      "width": 4,
-      "height": 4,
+      "width": 3,
+      "height": 3,
       "maxStack": 1,
       "weight": 8.0,
       "slot": "ARMOR",
@@ -120,8 +124,8 @@
     },
     {
       "id": "despitechernobyl:backpack_small",
-      "width": 3,
-      "height": 3,
+      "width": 2,
+      "height": 2,
       "maxStack": 1,
       "weight": 1.5,
       "slot": "BACKPACK",
@@ -132,8 +136,8 @@
     },
     {
       "id": "despitechernobyl:backpack_large",
-      "width": 4,
-      "height": 4,
+      "width": 2,
+      "height": 3,
       "maxStack": 1,
       "weight": 3.0,
       "slot": "BACKPACK",
@@ -155,7 +159,7 @@
     {
       "id": "despitechernobyl:nvg_pn14",
       "width": 2,
-      "height": 2,
+      "height": 1,
       "maxStack": 1,
       "weight": 0.8,
       "slot": "NIGHT_VISION",
@@ -165,7 +169,7 @@
     {
       "id": "despitechernobyl:detector_echo",
       "width": 1,
-      "height": 2,
+      "height": 1,
       "maxStack": 1,
       "weight": 0.5,
       "slot": "DETECTOR",
@@ -174,7 +178,7 @@
     },
     {
       "id": "despitechernobyl:module_rad_plate",
-      "width": 2,
+      "width": 1,
       "height": 2,
       "maxStack": 1,
       "weight": 1.5,
@@ -187,7 +191,7 @@
     },
     {
       "id": "despitechernobyl:module_titanium_mesh",
-      "width": 2,
+      "width": 1,
       "height": 2,
       "maxStack": 1,
       "weight": 1.0,
@@ -198,7 +202,7 @@
     },
     {
       "id": "despitechernobyl:ballon",
-      "width": 2,
+      "width": 1,
       "height": 2,
       "maxStack": 1,
       "weight": 6.0,
@@ -496,7 +500,7 @@
       "id": "despitechernobyl:degreaser",
       "nameRu": "Обезжириватель",
       "nameEn": "Degreaser",
-      "width": 2,
+      "width": 1,
       "height": 2,
       "maxStack": 4,
       "weight": 0.3,
@@ -810,8 +814,8 @@
       "id": "despitechernobyl:black_box",
       "nameRu": "Чёрный ящик",
       "nameEn": "Black box",
-      "width": 4,
-      "height": 4,
+      "width": 3,
+      "height": 2,
       "maxStack": 1,
       "weight": 10.0
     },
@@ -829,7 +833,7 @@
       "nameRu": "Ноутбук",
       "nameEn": "Notebook",
       "width": 2,
-      "height": 2,
+      "height": 1,
       "maxStack": 1,
       "weight": 2.0
     },

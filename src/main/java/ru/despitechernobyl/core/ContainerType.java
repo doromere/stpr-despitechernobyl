@@ -7,12 +7,12 @@ package ru.despitechernobyl.core;
  */
 public enum ContainerType {
     //            имя блока        строк  респавн (сек)  редкость контейнера
-    WOODEN_CRATE("wooden_crate",    3,     600,           Rarity.COMMON),
+    WOODEN_CRATE("wooden_crate",    4,     600,           Rarity.COMMON),
     METAL_LOCKER("metal_locker",    5,     900,           Rarity.UNCOMMON),
-    MILITARY_CRATE("military_crate", 8,   1800,           Rarity.RARE);
+    MILITARY_CRATE("military_crate", 6,   1800,           Rarity.RARE);
 
-    /** Ширина сетки у всех контейнеров одинаковая (как у рюкзака): отличается только высота. */
-    public static final int GRID_WIDTH = 9;
+    /** Ширина сетки у всех контейнеров одинаковая (как у рюкзака: 8 колонок, до 48 клеток). */
+    public static final int GRID_WIDTH = 8;
 
     private final String name;
     private final int rows;

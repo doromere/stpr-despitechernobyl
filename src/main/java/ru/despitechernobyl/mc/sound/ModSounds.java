@@ -69,6 +69,12 @@ public final class ModSounds {
     public static final SoundEvent EMISSION_HIT = create("emission_hit");
     public static final SoundEvent EMISSION_END = create("emission_end");
     public static final SoundEvent EMISSION_THUNDER = create("emission_thunder");
+    public static final SoundEvent PDA_DRAW = create("pda_draw");
+    public static final SoundEvent PDA_HOLSTER = create("pda_holster");
+    public static final SoundEvent PDA_ZOOM_IN = create("pda_zoom_in");
+    public static final SoundEvent PDA_ZOOM_OUT = create("pda_zoom_out");
+    public static final SoundEvent PDA_TAB = create("pda_tab");
+    public static final SoundEvent PDA_CLICK = create("pda_click");
 
     private static final SoundEvent[] ALL = {
             RADIATION_LEVEL_1, RADIATION_LEVEL_2, RADIATION_LEVEL_3_DEATH, BIO_LEVEL_1, BIO_LEVEL_2, BIO_LEVEL_3_DEATH, PSI_LEVEL_1, PSI_LEVEL_2, PSI_LEVEL_3_DEATH, RADIATION_PULSE, RAD_LEVEL_UP, RAD_ZONE_ENTER, UI_OPEN, UI_CLOSE, ITEM_PICKUP, ITEM_MOVE, ITEM_EQUIP, ITEM_UNEQUIP, ITEM_DROP,
@@ -79,7 +85,8 @@ public final class ModSounds {
             ANOMALY_PLASMA_IDLE, ANOMALY_PLASMA_ZAP, ANOMALY_PENDULUM_WAVE,
             ANOMALY_KISSEL_IDLE, ANOMALY_KISSEL_HIT, ANOMALY_FUZZ_TOUCH,
             ANOMALY_BUBBLE_IDLE, ANOMALY_BUBBLE_DEPART, ANOMALY_BUBBLE_ARRIVE,
-            EMISSION_SIREN, EMISSION_INTRO, EMISSION_WAVE, EMISSION_HIT, EMISSION_END, EMISSION_THUNDER
+            EMISSION_SIREN, EMISSION_INTRO, EMISSION_WAVE, EMISSION_HIT, EMISSION_END, EMISSION_THUNDER,
+            PDA_DRAW, PDA_HOLSTER, PDA_ZOOM_IN, PDA_ZOOM_OUT, PDA_TAB, PDA_CLICK
     };
 
     private ModSounds() {

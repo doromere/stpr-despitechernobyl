@@ -1,13 +1,20 @@
 package ru.despitechernobyl.mc.client.quest.editor;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
 import ru.despitechernobyl.core.inventory.ItemSpec;
 import ru.despitechernobyl.core.quest.QuestCatalog;
 import ru.despitechernobyl.mc.client.sound.UiSounds;
@@ -26,25 +33,29 @@ public class GuiQuestEditor extends GuiCanvasScreen {
 
     public enum EditorTab {
         DIALOGS,
-        QUESTS
+        QUESTS,
+        SCENES
     }
 
     static final int[] SHELL = {36, 36, 1884, 1044};
-    private static final int[] TAB_DIALOGS = {56, 60, 290, 102};
-    private static final int[] TAB_QUESTS = {300, 60, 534, 102};
+    private static final int[] TAB_DIALOGS = {56, 60, 256, 102};
+    private static final int[] TAB_QUESTS = {264, 60, 464, 102};
+    private static final int[] TAB_SCENES = {472, 60, 688, 102};
 
-    private static final int[] BTN_TEST_RESET = {840, 60, 1048, 102};
-    private static final int[] BTN_TEST_START = {1058, 60, 1260, 102};
-    private static final int[] BTN_SAVE_WORLD = {1270, 60, 1468, 102};
-    private static final int[] BTN_EXPORT_JSON = {1478, 60, 1666, 102};
-    private static final int[] BTN_RESET_WORLD = {1676, 60, 1796, 102};
-    private static final int[] BTN_CLOSE = {1806, 60, 1864, 102};
+    private static final int[] BTN_TEST_RESET = {880, 60, 1072, 102};
+    private static final int[] BTN_TEST_START = {1080, 60, 1266, 102};
+    private static final int[] BTN_SAVE_WORLD = {1274, 60, 1468, 102};
+    private static final int[] BTN_EXPORT_JSON = {1476, 60, 1666, 102};
+    private static final int[] BTN_RESET_WORLD = {1674, 60, 1796, 102};
+    private static final int[] BTN_CLOSE = {1804, 60, 1864, 102};
 
     private final String initialTargetId;
     public final QuestDraftModel draft;
     public final EditorPickers pickers = new EditorPickers();
+    public final EditorContextMenu contextMenu = new EditorContextMenu();
     public final DialogGraphPane dialogPane = new DialogGraphPane();
     public final QuestGraphPane questPane = new QuestGraphPane();
+    public final SceneEditorPane scenePane = new SceneEditorPane();
 
     private EditorTab tab = EditorTab.DIALOGS;
     private String activeFieldId = "";
@@ -64,6 +75,17 @@ public class GuiQuestEditor extends GuiCanvasScreen {
 
     private void initInitialSelection() {
         if (!initialTargetId.isEmpty()) {
+            if (initialTargetId.startsWith("scene:")) {
+                String sid = initialTargetId.substring("scene:".length()).trim();
+                tab = EditorTab.SCENES;
+                scenePane.selectScene(draft, sid);
+                return;
+            }
+            if (draft.findScene(initialTargetId) != null) {
+                tab = EditorTab.SCENES;
+                scenePane.selectScene(draft, initialTargetId);
+                return;
+            }
             if (draft.findQuest(initialTargetId) != null) {
                 tab = EditorTab.QUESTS;
                 questPane.selectQuest(draft, initialTargetId);
@@ -80,6 +102,9 @@ public class GuiQuestEditor extends GuiCanvasScreen {
         }
         if (!draft.quests.isEmpty()) {
             questPane.selectQuest(draft, draft.quests.get(0).id);
+        }
+        if (!draft.scenes.isEmpty()) {
+            scenePane.selectScene(draft, draft.scenes.get(0).id);
         }
     }
 
@@ -103,6 +128,16 @@ public class GuiQuestEditor extends GuiCanvasScreen {
     public void showToast(String msg) {
         statusToast = msg == null ? "" : msg;
         statusToastUntilMs = System.currentTimeMillis() + 3500L;
+    }
+
+    public void openSceneFromEditor(String sceneId) {
+        clearFocus();
+        contextMenu.close();
+        if (sceneId != null && !sceneId.trim().isEmpty()) {
+            scenePane.selectScene(draft, sceneId.trim());
+        }
+        tab = EditorTab.SCENES;
+        UiSounds.play(ModSounds.ITEM_MOVE);
     }
 
     public void openQuestFromDialog(String questId) {
@@ -152,55 +187,83 @@ public class GuiQuestEditor extends GuiCanvasScreen {
         return id != null && id.equals(activeFieldId);
     }
 
+    // Батчинг проводов графа (один OpenGL draw call вместо десятков вызовов polygon + glIsEnabled)
+    private boolean wireBatchActive = false;
+    private boolean wirePrevCull = false;
+    private BufferBuilder wireBuf;
+    private final Map<String, List<String>> wrapCache = new HashMap<>();
+
+    /** Точные координаты курсора в дизайн-пространстве по физическим пикселям экрана (убирает ступеньки GUI-scale при панораме). */
+    private double liveDesignMouseX(int fallbackGuiX) {
+        double physScale = cs * sf;
+        if (physScale <= 1.0e-6 || mc == null || mc.displayWidth <= 0) {
+            return toDesignX(fallbackGuiX);
+        }
+        return (Mouse.getX() - offX * sf) / physScale;
+    }
+
+    private double liveDesignMouseY(int fallbackGuiY) {
+        double physScale = cs * sf;
+        if (physScale <= 1.0e-6 || mc == null || mc.displayHeight <= 0) {
+            return toDesignY(fallbackGuiY);
+        }
+        double physY = mc.displayHeight - Mouse.getY() - 1;
+        return (physY - offY * sf) / physScale;
+    }
+
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         updateCanvas();
         drawRect(0, 0, width, height, C_BG);
 
-        double dmx = toDesignX(mouseX);
-        double dmy = toDesignY(mouseY);
+        double dmx = liveDesignMouseX(mouseX);
+        double dmy = liveDesignMouseY(mouseY);
 
         GlStateManager.pushMatrix();
         GlStateManager.translate(offX, offY, 0.0);
         GlStateManager.scale(cs, cs, 1.0);
 
         chamferBox(SHELL[0], SHELL[1], SHELL[2], SHELL[3], 18, true, C_PANEL, C_PANEL_EDGE, C_ACCENT, 1.5F);
-        drawTopTab(TAB_DIALOGS, "1. Схема диалогов", tab == EditorTab.DIALOGS, dmx, dmy);
-        drawTopTab(TAB_QUESTS, "2. Схема квестов", tab == EditorTab.QUESTS, dmx, dmy);
+        drawTopTab(TAB_DIALOGS, "1. Диалоги", tab == EditorTab.DIALOGS, dmx, dmy);
+        drawTopTab(TAB_QUESTS, "2. Квесты", tab == EditorTab.QUESTS, dmx, dmy);
+        drawTopTab(TAB_SCENES, "3. Скриптовые сцены", tab == EditorTab.SCENES, dmx, dmy);
 
-        String dirtyStr = draft.dirty ? "Есть несохранённые правки" : "Синхронизировано";
-        text(dirtyStr, 560, 74, 13.0F, draft.dirty ? 0xFFE8B84A : 0xFF7FB77E, 0.0F, true, 260);
+        String dirtyStr = draft.dirty ? "Есть правки" : "Сохранено";
+        text(dirtyStr, 704, 74, 13.0F, draft.dirty ? 0xFFE8B84A : 0xFF7FB77E, 0.0F, true, 168);
 
-        drawSmallButton(BTN_TEST_RESET, "Сброс моего прогресса", hit(dmx, dmy, BTN_TEST_RESET));
+        drawSmallButton(BTN_TEST_RESET, "Сброс прогресса", hit(dmx, dmy, BTN_TEST_RESET));
         String selQ = questPane.getSelectedQuestId();
-        drawSmallButton(BTN_TEST_START, "Запустить квест себе", !selQ.isEmpty() && hit(dmx, dmy, BTN_TEST_START));
+        drawSmallButton(BTN_TEST_START, "Тест квеста", !selQ.isEmpty() && hit(dmx, dmy, BTN_TEST_START));
 
         boolean hovSave = hit(dmx, dmy, BTN_SAVE_WORLD);
         chamferBox(BTN_SAVE_WORLD[0], BTN_SAVE_WORLD[1], BTN_SAVE_WORLD[2], BTN_SAVE_WORLD[3], 8, false,
-                hovSave ? 0xFFFFFFFF : (draft.dirty ? 0xFFE8B84A : 0xFFDCDCDC), 0xFFFFFFFF, 0xFFFFFFFF, 1.0F);
+                hovSave ? 0xFFFFFFFF : (draft.dirty ? 0xFFF0F0F0 : 0xFFD8D8D8), 0xFFFFFFFF, 0xFFFFFFFF, 1.0F);
         textCentered("Сохранить в мир", (BTN_SAVE_WORLD[0] + BTN_SAVE_WORLD[2]) / 2.0F, BTN_SAVE_WORLD[1] + 13, 13.5F, C_ON_ACCENT, 0.2F, true, 184);
 
-        drawSmallButton(BTN_EXPORT_JSON, "Экспорт в quests.json", hit(dmx, dmy, BTN_EXPORT_JSON));
+        drawSmallButton(BTN_EXPORT_JSON, "Экспорт JSON", hit(dmx, dmy, BTN_EXPORT_JSON));
         boolean confirmReset = System.currentTimeMillis() < resetConfirmUntilMs;
-        drawSmallButton(BTN_RESET_WORLD, confirmReset ? "Точно сбросить?" : "Сброс к файлу", hit(dmx, dmy, BTN_RESET_WORLD));
+        drawSmallButton(BTN_RESET_WORLD, confirmReset ? "Точно сбросить?" : "К файлу", hit(dmx, dmy, BTN_RESET_WORLD));
         drawSmallButton(BTN_CLOSE, "X", hit(dmx, dmy, BTN_CLOSE));
 
         drawRect(56, 114, 1864, 116, 0xFF2B2E36);
 
         if (tab == EditorTab.DIALOGS) {
             dialogPane.draw(this, draft, dmx, dmy);
-        } else {
+        } else if (tab == EditorTab.QUESTS) {
             questPane.draw(this, draft, dmx, dmy);
+        } else {
+            scenePane.draw(this, draft, dmx, dmy);
         }
 
         if (System.currentTimeMillis() < statusToastUntilMs && !statusToast.isEmpty()) {
             text(statusToast, 56, 1006, 13.5F, 0xFF7FB77E, 0.0F, true, 1300);
         } else {
-            text("ЛКМ на узле — двигать · ПКМ/СКМ по полю — панорама · Колесо — масштаб · Нажмите на любую надпись справа для правки",
-                    56, 1006, 12.5F, C_LABEL, 0.0F, false, 1600);
+            text("ЛКМ — выбрать / двигать · ПКМ (клик) — контекстное меню · ПКМ (тянуть) — панорама · Колесо — плавный масштаб",
+                    56, 1006, 12.5F, C_LABEL, 0.0F, false, 1650);
         }
 
         pickers.draw(this, draft, dmx, dmy);
+        contextMenu.draw(this, dmx, dmy);
         GlStateManager.popMatrix();
     }
 
@@ -215,8 +278,14 @@ public class GuiQuestEditor extends GuiCanvasScreen {
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
         updateCanvas();
-        double dx = toDesignX(mouseX);
-        double dy = toDesignY(mouseY);
+        double dx = liveDesignMouseX(mouseX);
+        double dy = liveDesignMouseY(mouseY);
+
+        if (contextMenu.open) {
+            if (contextMenu.mouseClicked(dx, dy, mouseButton)) {
+                return;
+            }
+        }
 
         if (pickers.active) {
             if (mouseButton == 0) {
@@ -233,6 +302,9 @@ public class GuiQuestEditor extends GuiCanvasScreen {
             }
             if (hit(dx, dy, TAB_QUESTS)) {
                 clearFocus(); tab = EditorTab.QUESTS; UiSounds.play(ModSounds.ITEM_MOVE); return;
+            }
+            if (hit(dx, dy, TAB_SCENES)) {
+                clearFocus(); tab = EditorTab.SCENES; UiSounds.play(ModSounds.ITEM_MOVE); return;
             }
             if (hit(dx, dy, BTN_CLOSE)) {
                 mc.displayGuiScreen(null); return;
@@ -278,8 +350,10 @@ public class GuiQuestEditor extends GuiCanvasScreen {
         clearFocus();
         if (tab == EditorTab.DIALOGS) {
             dialogPane.mouseClicked(this, draft, dx, dy, mouseButton);
-        } else {
+        } else if (tab == EditorTab.QUESTS) {
             questPane.mouseClicked(this, draft, dx, dy, mouseButton);
+        } else {
+            scenePane.mouseClicked(this, draft, dx, dy, mouseButton);
         }
     }
 
@@ -297,24 +371,18 @@ public class GuiQuestEditor extends GuiCanvasScreen {
 
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
-        if (pickers.active) {
-            return;
-        }
-        updateCanvas();
-        double dx = toDesignX(mouseX);
-        double dy = toDesignY(mouseY);
-        if (tab == EditorTab.DIALOGS) {
-            dialogPane.mouseDrag(this, draft, dx, dy, clickedMouseButton);
-        } else {
-            questPane.mouseDrag(this, draft, dx, dy, clickedMouseButton);
-        }
+        // Панорама и перетаскивание узлов обновляются каждый кадр в drawScreen по физическим координатам мыши
+        // (60–144 FPS вместо 20 TPS runTick), поэтому здесь лишних пересчётов не нужно.
     }
 
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
         super.mouseReleased(mouseX, mouseY, state);
-        dialogPane.mouseReleased();
-        questPane.mouseReleased();
+        updateCanvas();
+        double dx = liveDesignMouseX(mouseX);
+        double dy = liveDesignMouseY(mouseY);
+        dialogPane.mouseReleased(this, draft, dx, dy, state);
+        questPane.mouseReleased(this, draft, dx, dy, state);
     }
 
     @Override
@@ -323,8 +391,8 @@ public class GuiQuestEditor extends GuiCanvasScreen {
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
             updateCanvas();
-            double dx = toDesignX(Mouse.getEventX() * width / mc.displayWidth);
-            double dy = toDesignY(height - Mouse.getEventY() * height / mc.displayHeight);
+            double dx = liveDesignMouseX(Mouse.getEventX() * width / mc.displayWidth);
+            double dy = liveDesignMouseY(height - Mouse.getEventY() * height / mc.displayHeight);
             int delta = wheel > 0 ? -1 : 1;
             if (pickers.active) {
                 pickers.mouseWheel(this, draft, delta);
@@ -332,14 +400,22 @@ public class GuiQuestEditor extends GuiCanvasScreen {
             }
             if (tab == EditorTab.DIALOGS) {
                 dialogPane.mouseWheel(this, draft, dx, dy, wheel > 0);
-            } else {
+            } else if (tab == EditorTab.QUESTS) {
                 questPane.mouseWheel(this, draft, dx, dy, wheel > 0);
+            } else {
+                scenePane.mouseWheel(draft, dx, dy, wheel > 0);
             }
         }
     }
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
+        if (contextMenu.open) {
+            if (keyCode == Keyboard.KEY_ESCAPE) {
+                contextMenu.close();
+            }
+            return;
+        }
         if (pickers.active) {
             pickers.keyTyped(typedChar, keyCode);
             return;
@@ -354,7 +430,7 @@ public class GuiQuestEditor extends GuiCanvasScreen {
             if (keyCode == Keyboard.KEY_BACK) {
                 if (!cur.isEmpty()) {
                     fieldSetter.accept(cur.substring(0, cur.length() - 1));
-                    draft.dirty = true;
+                    draft.touch();
                 }
                 return;
             }
@@ -364,14 +440,14 @@ public class GuiQuestEditor extends GuiCanvasScreen {
                     String next = cur + clip;
                     if (next.length() > fieldMaxLen) next = next.substring(0, fieldMaxLen);
                     fieldSetter.accept(next);
-                    draft.dirty = true;
+                    draft.touch();
                 }
                 return;
             }
             if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
                 if (fieldMultiline && cur.length() < fieldMaxLen) {
                     fieldSetter.accept(cur + "\n");
-                    draft.dirty = true;
+                    draft.touch();
                 } else {
                     clearFocus();
                 }
@@ -379,7 +455,7 @@ public class GuiQuestEditor extends GuiCanvasScreen {
             }
             if (typedChar >= 32 && typedChar != 127 && cur.length() < fieldMaxLen) {
                 fieldSetter.accept(cur + typedChar);
-                draft.dirty = true;
+                draft.touch();
             }
             return;
         }
@@ -408,8 +484,61 @@ public class GuiQuestEditor extends GuiCanvasScreen {
         chamferBox(x0, y0, x1, y1, cut, top, fill, edge, cutColor, thick);
     }
 
+    void beginWires() {
+        if (wireBatchActive) {
+            return;
+        }
+        wirePrevCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        GlStateManager.disableTexture2D();
+        GlStateManager.disableCull();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        wireBuf = Tessellator.getInstance().getBuffer();
+        wireBuf.begin(GL11.GL_TRIANGLES, DefaultVertexFormats.POSITION_COLOR);
+        wireBatchActive = true;
+    }
+
+    void endWires() {
+        if (!wireBatchActive) {
+            return;
+        }
+        Tessellator.getInstance().draw();
+        wireBatchActive = false;
+        wireBuf = null;
+        if (wirePrevCull) {
+            GlStateManager.enableCull();
+        }
+        GlStateManager.enableTexture2D();
+    }
+
     void lineSeg(float x0, float y0, float x1, float y1, float thick, int color) {
-        line(x0, y0, x1, y1, thick, color);
+        if (!wireBatchActive) {
+            line(x0, y0, x1, y1, thick, color);
+            return;
+        }
+        float dx = x1 - x0;
+        float dy = y1 - y0;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        if (len < 1.0e-4F) {
+            return;
+        }
+        float nx = -dy / len * thick * 0.5F;
+        float ny = dx / len * thick * 0.5F;
+        float a = (color >>> 24 & 255) / 255.0F;
+        float r = (color >> 16 & 255) / 255.0F;
+        float g = (color >> 8 & 255) / 255.0F;
+        float b = (color & 255) / 255.0F;
+        float ax = x0 + nx, ay = y0 + ny;
+        float bx = x1 + nx, by = y1 + ny;
+        float cx = x1 - nx, cy = y1 - ny;
+        float ex = x0 - nx, ey = y0 - ny;
+        wireBuf.pos(ax, ay, 0.0).color(r, g, b, a).endVertex();
+        wireBuf.pos(bx, by, 0.0).color(r, g, b, a).endVertex();
+        wireBuf.pos(cx, cy, 0.0).color(r, g, b, a).endVertex();
+        wireBuf.pos(ax, ay, 0.0).color(r, g, b, a).endVertex();
+        wireBuf.pos(cx, cy, 0.0).color(r, g, b, a).endVertex();
+        wireBuf.pos(ex, ey, 0.0).color(r, g, b, a).endVertex();
     }
 
     public float text(String s, float x, float y, float size, int color, float spacing, boolean bold, float maxW) {
@@ -448,9 +577,46 @@ public class GuiQuestEditor extends GuiCanvasScreen {
         drawItem(spec, count, x, y, w, h, false, false);
     }
 
+    /** Рисует фоновую сетку графа одним вызовом Tessellator (убирает лаги при панораме и зуме). */
+    void drawGridBatch(int x0, int y0, int x1, int y1, double panX, double panY, double zoom, int color) {
+        double step = 64.0 * zoom;
+        if (step < 16.0) {
+            return;
+        }
+        float a = (color >>> 24 & 255) / 255.0F;
+        float r = (color >> 16 & 255) / 255.0F;
+        float g = (color >> 8 & 255) / 255.0F;
+        float b = (color & 255) / 255.0F;
+        GlStateManager.disableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        net.minecraft.client.renderer.Tessellator tess = net.minecraft.client.renderer.Tessellator.getInstance();
+        net.minecraft.client.renderer.BufferBuilder buf = tess.getBuffer();
+        buf.begin(org.lwjgl.opengl.GL11.GL_QUADS, net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR);
+        double startX = x0 + ((-panX * zoom) % step);
+        if (startX < x0) startX += step;
+        for (double x = startX; x < x1; x += step) {
+            buf.pos(x, y1, 0).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y1, 0).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y0, 0).color(r, g, b, a).endVertex();
+            buf.pos(x, y0, 0).color(r, g, b, a).endVertex();
+        }
+        double startY = y0 + ((-panY * zoom) % step);
+        if (startY < y0) startY += step;
+        for (double y = startY; y < y1; y += step) {
+            buf.pos(x0, y + 1, 0).color(r, g, b, a).endVertex();
+            buf.pos(x1, y + 1, 0).color(r, g, b, a).endVertex();
+            buf.pos(x1, y, 0).color(r, g, b, a).endVertex();
+            buf.pos(x0, y, 0).color(r, g, b, a).endVertex();
+        }
+        tess.draw();
+        GlStateManager.enableTexture2D();
+    }
+
     void drawField(int[] r, String id, String label, String val, boolean focused) {
         text(label, r[0], r[1] - 15, 11.0F, C_LABEL, 0.1F, false, r[2] - r[0]);
-        box(r[0], r[1], r[2], r[3], 0xFF121316, focused ? 0xFFE8B84A : 0xFF343842);
+        box(r[0], r[1], r[2], r[3], 0xFF121316, focused ? 0xFFFFFFFF : 0xFF343842);
         String shown = (val == null ? "" : val) + (focused && (System.currentTimeMillis() / 450L) % 2L == 0L ? "|" : "");
         scissor(r[0] + 4, r[1] + 2, r[2] - 4, r[3] - 2);
         textMid(shown.replace('\n', ' '), r[0] + 8, (r[1] + r[3]) / 2.0F, 12.5F, C_TEXT, 0.0F, false, 0.0F);
@@ -459,7 +625,7 @@ public class GuiQuestEditor extends GuiCanvasScreen {
 
     void drawMultiField(int[] r, String label, String val, boolean focused) {
         text(label, r[0], r[1] - 15, 11.0F, C_LABEL, 0.1F, false, r[2] - r[0]);
-        box(r[0], r[1], r[2], r[3], 0xFF121316, focused ? 0xFFE8B84A : 0xFF343842);
+        box(r[0], r[1], r[2], r[3], 0xFF121316, focused ? 0xFFFFFFFF : 0xFF343842);
         String shown = (val == null ? "" : val) + (focused && (System.currentTimeMillis() / 450L) % 2L == 0L ? "|" : "");
         int maxW = r[2] - r[0] - 16;
         int lineH = 16;
@@ -474,8 +640,16 @@ public class GuiQuestEditor extends GuiCanvasScreen {
     }
 
     java.util.List<String> wrapLines(String raw, float maxW, float size) {
-        java.util.List<String> out = new java.util.ArrayList<>();
         String txt = raw == null ? "" : raw;
+        String key = Math.round(maxW) + "|" + Math.round(size * 10.0F) + "|" + txt;
+        List<String> cached = wrapCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        if (wrapCache.size() > 32) {
+            wrapCache.clear();
+        }
+        java.util.List<String> out = new java.util.ArrayList<>();
         for (String p : txt.split("\n", -1)) {
             StringBuilder line = new StringBuilder();
             for (String w : p.split(" ", -1)) {
@@ -489,6 +663,7 @@ public class GuiQuestEditor extends GuiCanvasScreen {
             }
             out.add(line.toString());
         }
+        wrapCache.put(key, out);
         return out;
     }
 

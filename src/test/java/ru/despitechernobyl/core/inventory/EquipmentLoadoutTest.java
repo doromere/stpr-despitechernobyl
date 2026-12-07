@@ -17,7 +17,7 @@ public class EquipmentLoadoutTest {
     @Test
     public void slotCounts() {
         EquipmentLoadout l = new EquipmentLoadout();
-        assertEquals(5, l.slotCount(SlotKind.DEVICE));
+        assertEquals(6, l.slotCount(SlotKind.DEVICE));
         assertEquals(1, l.slotCount(SlotKind.ARMOR));
         assertEquals(1, l.slotCount(SlotKind.BACKPACK));
         assertEquals(0, l.slotCount(SlotKind.ARTIFACT_CONTAINER)); // отдельного слота нет, он делит слот рюкзака
@@ -42,13 +42,14 @@ public class EquipmentLoadoutTest {
     }
 
     @Test
-    public void devicesFillFiveSlotsThenFail() {
+    public void devicesFillSixSlotsThenFail() {
         EquipmentLoadout l = new EquipmentLoadout();
         assertEquals(0, l.equipFirstFree(item("plate", SlotKind.DEVICE, 2)));
         assertEquals(1, l.equipFirstFree(item("mesh", SlotKind.DEVICE, 1)));
         assertEquals(2, l.equipFirstFree(item("x", SlotKind.DEVICE, 1)));
         assertEquals(3, l.equipFirstFree(item("y", SlotKind.DEVICE, 1)));
         assertEquals(4, l.equipFirstFree(item("z", SlotKind.DEVICE, 1)));
+        assertEquals(5, l.equipFirstFree(item("v", SlotKind.DEVICE, 1)));
         assertEquals(-1, l.equipFirstFree(item("w", SlotKind.DEVICE, 1)));
     }
 
@@ -56,7 +57,7 @@ public class EquipmentLoadoutTest {
     public void badIndexAndNullAreSafe() {
         EquipmentLoadout l = new EquipmentLoadout();
         ItemSpec dev = item("d", SlotKind.DEVICE, 1);
-        assertFalse(l.equip(dev, SlotKind.DEVICE, 5));
+        assertFalse(l.equip(dev, SlotKind.DEVICE, 6));
         assertFalse(l.equip(dev, SlotKind.DEVICE, -1));
         assertFalse(l.equip(null, SlotKind.DEVICE, 0));
         assertNull(l.get(SlotKind.DEVICE, 9));

@@ -12,9 +12,13 @@ import ru.despitechernobyl.core.radiation.HazardType;
  */
 public final class PlayerInventory {
 
+    /** Число слотов быстрого доступа (F1..F5). Изначально все пустые — назначает сам игрок. */
+    public static final int QUICK_SLOT_COUNT = 5;
+
     private final InventoryGrid grid;
     private final EquipmentLoadout loadout;
     private final EncumbranceSettings settings;
+    private final String[] quickSlots = new String[QUICK_SLOT_COUNT];
 
     public PlayerInventory() {
         this(new InventoryGrid(InventoryDefaults.GRID_WIDTH, InventoryDefaults.GRID_HEIGHT, InventoryDefaults.ALLOW_ROTATION),
@@ -50,6 +54,10 @@ public final class PlayerInventory {
                 return equipFromGrid(action.fromX(), action.fromY(), action.kind(), action.slot());
             case UNEQUIP:
                 return unequipToGrid(action.kind(), action.slot());
+            case SET_QUICK_SLOT:
+                return assignQuickSlotFromGrid(action.fromX(), action.fromY(), action.slot());
+            case CLEAR_QUICK_SLOT:
+                return clearQuickSlot(action.slot());
             default: // DROP выполняет слой Minecraft (предмет нужно создать в мире), см. takeStack
                 return false;
         }
@@ -184,7 +192,72 @@ public final class PlayerInventory {
         return loadout.totalBulletResistance();
     }
 
+    /** Защита надетой брони от кровотечения в процентах (снижает шанс и силу раны при ударе). */
+    public double bleedProtection() {
+        return loadout.totalBleedProtection();
+    }
+
     public Encumbrance encumbrance() {
         return Encumbrance.evaluate(totalWeight(), carryProfile(), settings);
+    }
+
+    /** ID предмета, назначенного игроком в быстрый слот {@code index} (0..4), или null, если слот пуст. */
+    public String getQuickSlot(int index) {
+        if (index < 0 || index >= QUICK_SLOT_COUNT) {
+            return null;
+        }
+        return quickSlots[index];
+    }
+
+    /** Назначает ID предмета в быстрый слот {@code index} (0..4). Если этот предмет был в другом слоте, переносит его. */
+    public boolean setQuickSlot(int index, String itemId) {
+        if (index < 0 || index >= QUICK_SLOT_COUNT) {
+            return false;
+        }
+        String clean = (itemId == null || itemId.trim().isEmpty()) ? null : itemId.trim();
+        if (clean != null) {
+            for (int i = 0; i < QUICK_SLOT_COUNT; i++) {
+                if (i != index && clean.equals(quickSlots[i])) {
+                    quickSlots[i] = null;
+                }
+            }
+        }
+        quickSlots[index] = clean;
+        return true;
+    }
+
+    /** Очищает быстрый слот {@code index} (0..4). */
+    public boolean clearQuickSlot(int index) {
+        if (index < 0 || index >= QUICK_SLOT_COUNT || quickSlots[index] == null) {
+            return false;
+        }
+        quickSlots[index] = null;
+        return true;
+    }
+
+    /** Назначает применяемый предмет из клетки сетки (x, y) в быстрый слот {@code slotIndex} (0..4). */
+    public boolean assignQuickSlotFromGrid(int cellX, int cellY, int slotIndex) {
+        if (slotIndex < 0 || slotIndex >= QUICK_SLOT_COUNT) {
+            return false;
+        }
+        PlacedItem item = grid.itemAt(cellX, cellY);
+        if (item == null || !item.getSpec().isUsable()) {
+            return false;
+        }
+        return setQuickSlot(slotIndex, item.getSpec().getId());
+    }
+
+    /** Сколько всего штук предмета {@code itemId} сейчас лежит в рюкзаке игрока. */
+    public int countInGrid(String itemId) {
+        if (itemId == null || itemId.isEmpty()) {
+            return 0;
+        }
+        int total = 0;
+        for (PlacedItem item : grid.items()) {
+            if (itemId.equals(item.getSpec().getId())) {
+                total += item.getCount();
+            }
+        }
+        return total;
     }
 }

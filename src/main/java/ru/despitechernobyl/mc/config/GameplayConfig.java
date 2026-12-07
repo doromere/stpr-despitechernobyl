@@ -57,6 +57,60 @@ public class GameplayConfig {
     @Config.Comment("Официальный личный схрон на базах: общий для всех официальных схронов игрока, предел по весу (по умолчанию 450 кг) и число строк сетки (по 9 клеток).")
     public static final Stash stash = new Stash();
 
+    @Config.Name("bleeding")
+    @Config.Comment("Кровотечение (шкала 0..100%): шанс от физических ударов, самозаживление по уровням и потеря здоровья.")
+    public static final Bleeding bleeding = new Bleeding();
+
+    public static class Bleeding {
+
+        @Config.Comment("Включена ли механика кровотечения.")
+        public boolean enabled = true;
+
+        @Config.Comment("Базовый шанс (0..1) получить кровотечение при физическом ударе (до учёта урона, артефактов и брони).")
+        @Config.RangeDouble(min = 0.0, max = 1.0)
+        public double baseHitChance = 0.25;
+
+        @Config.Comment("Дополнительный шанс кровотечения за каждую 1 единицу полученного физического урона.")
+        @Config.RangeDouble(min = 0.0, max = 0.5)
+        public double chancePerDamage = 0.04;
+
+        @Config.Comment("Минимальный физический урон (в ед. здоровья Minecraft), способный вызвать кровотечение.")
+        @Config.RangeDouble(min = 0.0, max = 20.0)
+        public double minPhysicalDamage = 1.0;
+
+        @Config.Comment("Сколько % кровотечения добавляется за 1 единицу физического урона (до снижения защитой брони).")
+        @Config.RangeDouble(min = 0.5, max = 30.0)
+        public double amountPerDamage = 4.5;
+
+        @Config.Comment("Скорость самозаживления слабого кровотечения (1..35%), % в секунду.")
+        @Config.RangeDouble(min = 0.0, max = 20.0)
+        public double lightDecayPerSecond = 1.1;
+
+        @Config.Comment("Скорость самозаживления среднего кровотечения (36..70%), % в секунду.")
+        @Config.RangeDouble(min = 0.0, max = 20.0)
+        public double mediumDecayPerSecond = 0.25;
+
+        @Config.Comment("Скорость самозаживления сильного кровотечения (71..100%), % в секунду.")
+        @Config.RangeDouble(min = 0.0, max = 20.0)
+        public double heavyDecayPerSecond = 0.05;
+
+        @Config.Comment("Потеря здоровья в секунду при слабом кровотечении (2 = одно сердечко).")
+        @Config.RangeDouble(min = 0.0, max = 10.0)
+        public double lightDamagePerSecond = 0.20;
+
+        @Config.Comment("Потеря здоровья в секунду при среднем кровотечении.")
+        @Config.RangeDouble(min = 0.0, max = 10.0)
+        public double mediumDamagePerSecond = 0.50;
+
+        @Config.Comment("Потеря здоровья в секунду при сильном кровотечении.")
+        @Config.RangeDouble(min = 0.0, max = 10.0)
+        public double heavyDamagePerSecond = 1.00;
+
+        @Config.Comment("Общий множитель урона от кровотечения (1.0 по умолчанию).")
+        @Config.RangeDouble(min = 0.0, max = 10.0)
+        public double damageScale = 1.0;
+    }
+
     public static class Stash {
 
         @Config.Comment("Максимальный суммарный вес предметов в официальном личном схроне игрока, кг.")

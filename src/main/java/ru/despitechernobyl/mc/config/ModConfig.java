@@ -150,6 +150,9 @@ public class ModConfig {
         @Config.Comment("Эффекты перегрева на экране: тёплый оттенок, жаркое марево, красная виньетка, слепящий налёт. Выключите, если от них укачивает.")
         public boolean thermalEffects = true;
 
+        @Config.Comment("Красная пульсирующая виньетка по краям экрана при кровотечении (шейдер).")
+        public boolean bleedingEffects = true;
+
         @Config.Comment("Показывать окно сообщений (уведомления об обмене, друзьях, отрядах, выбросе и другие) слева на экране.")
         public boolean showNotifications = true;
 
@@ -206,6 +209,25 @@ public class ModConfig {
         @Config.RangeDouble(min = 0.3, max = 1.5)
         public double statusHudScale = 0.7;
 
+        @Config.Comment("Общий масштаб всего HUD v3 (1.0 = как в макете 1920x1080; 1.3..1.6 = крупнее). Работает поверх авто-масштабирования; меняется в игре командой /dchud <число>.")
+        @Config.RangeDouble(min = 0.5, max = 2.5)
+        public double hudScale = 1.0;
+
+        @Config.Comment("Автоматическое масштабирование HUD под разрешение экрана (720p, 1080p, 1440p, 4K, 16:10, 21:9, оконный режим). Переключается командой /dchud auto on|off.")
+        public boolean autoScaleHud = true;
+
+        @Config.Comment("Показывать верхний компас по центру экрана.")
+        public boolean showCompass = true;
+
+        @Config.Comment("Показывать панель 5 слотов быстрого доступа в левом нижнем углу.")
+        public boolean showQuickSlots = true;
+
+        @Config.Comment("Показывать радар / миникарту в правом верхнем углу.")
+        public boolean showMinimap = true;
+
+        @Config.Comment("Показывать блок отряда слева под трекером квестов (когда игрок в отряде или включён /dchud preview).")
+        public boolean showSquadHud = true;
+
         @Config.Comment("Размер текста на наших экранах. 1.0 = как в макете, 1.3 и больше удобнее на маленьком окне или экране 4K.")
         @Config.RangeDouble(min = 0.6, max = 2.5)
         public double textScale = 1.2;
@@ -254,25 +276,74 @@ public class ModConfig {
 
     public static class Pda {
 
-        /** Вертикальное поле зрения камеры из Blender (50 мм объектив), градусы. */
-        public static final double DEFAULT_FOV = 22.9;
+        /** Вертикальное поле зрения камеры из Blender (pda_animations_60fps.glb), градусы. */
+        public static final double DEFAULT_FOV = 58.72;
+        /** Сдвиг ПДА по горизонтали в руках (метры, центрирует экран по прицелу). */
+        public static final double DEFAULT_HAND_SHIFT_X = 0.012;
+        /** Сдвиг ПДА по вертикали в руках (метры, опускает ниже линии прицела, чтобы не перекрывал обзор). */
+        public static final double DEFAULT_HAND_SHIFT_Y = -0.085;
+        /** Сдвиг ПДА по глубине в руках (метры; отрицательно = чуть дальше от глаз, компактнее). */
+        public static final double DEFAULT_HAND_PULL = -0.075;
+        /** Вертикальное поле зрения в режиме зума (приближение ПДА к глазам), градусы. */
+        public static final double DEFAULT_ZOOM_FOV = 50.0;
+        /** Доп. приближение ПДА по оси Z в зуме (метры; сама анимация уже приближает на +0.179 м). */
+        public static final double DEFAULT_ZOOM_PULL = 0.0;
+        /** Центрирование ПДА по горизонтали в режиме зума (метры, компенсирует -0.0226 м смещение модели). */
+        public static final double DEFAULT_ZOOM_SHIFT_X = 0.023;
+        /** Центрирование ПДА по вертикали в режиме зума (метры, компенсирует -0.0128 м смещение модели). */
+        public static final double DEFAULT_ZOOM_SHIFT_Y = 0.013;
         /** Фоновая яркость по умолчанию: светлее, чем у ванильных предметов (0.4), иначе руки получаются тёмными. */
         public static final double DEFAULT_LIGHT_AMBIENT = 0.8;
 
-        @Config.Comment("Включить анимацию ПДА (клавиша P достаёт и убирает).")
+        @Config.Comment("Включить 3D-ПДА (клавиша P достаёт и убирает, ПКМ приближает к глазам).")
         public boolean enabled = true;
 
-        @Config.Comment("Скорость анимации: 1 = как нарисована.")
+        @Config.Comment("Скорость анимации: 1 = как нарисована (60 к/с).")
         @Config.RangeDouble(min = 0.1, max = 3.0)
         public double speed = 1.0;
 
-        @Config.Comment("Вертикальное поле зрения руки (градусы). 22.9 = как камера в Blender; больше значит дальше и шире.")
+        @Config.Comment("Вертикальное поле зрения ПДА в руках (градусы). 58.72 = как камера в Blender.")
         @Config.RangeDouble(min = 5.0, max = 90.0)
         public double fov = DEFAULT_FOV;
+
+        @Config.Comment("Сдвиг ПДА по горизонтали в обычном режиме в руках (метры, вправо положительно).")
+        @Config.RangeDouble(min = -0.25, max = 0.25)
+        public double handShiftX = DEFAULT_HAND_SHIFT_X;
+
+        @Config.Comment("Сдвиг ПДА по вертикали в обычном режиме в руках (метры, вниз отрицательно — чтобы не перекрывал прицел).")
+        @Config.RangeDouble(min = -0.35, max = 0.25)
+        public double handShiftY = DEFAULT_HAND_SHIFT_Y;
+
+        @Config.Comment("Сдвиг ПДА по глубине в обычном режиме в руках (метры; отрицательно = дальше от глаз и компактнее).")
+        @Config.RangeDouble(min = -0.35, max = 0.25)
+        public double handPull = DEFAULT_HAND_PULL;
+
+        @Config.Comment("Вертикальное поле зрения в режиме приближения (ПКМ), градусы. Меньше = крупнее экран.")
+        @Config.RangeDouble(min = 20.0, max = 75.0)
+        public double zoomFov = DEFAULT_ZOOM_FOV;
+
+        @Config.Comment("Насколько приблизить ПДА к глазам в режиме зума (метры, 0 = как в Blender, 0.165 = удобно читать).")
+        @Config.RangeDouble(min = -0.25, max = 0.35)
+        public double zoomPull = DEFAULT_ZOOM_PULL;
+
+        @Config.Comment("Сдвиг ПДА по горизонтали в режиме зума (метры, чтобы экран был строго по центру).")
+        @Config.RangeDouble(min = -0.2, max = 0.2)
+        public double zoomShiftX = DEFAULT_ZOOM_SHIFT_X;
+
+        @Config.Comment("Сдвиг ПДА по вертикали в режиме зума (метры, чтобы экран был строго по центру).")
+        @Config.RangeDouble(min = -0.2, max = 0.2)
+        public double zoomShiftY = DEFAULT_ZOOM_SHIFT_Y;
+
+        @Config.Comment("Сила инерции рук с ПДА (поворот мыши, стрейф, шаги, приземление): 1 = как задумано, 0 = выключена.")
+        @Config.RangeDouble(min = 0.0, max = 2.0)
+        public double inertia = 1.0;
 
         @Config.Comment("Фоновая яркость освещения рук и ПДА (0..1). 0.4 = как у ванильных предметов (темно), 0.8 = светлее.")
         @Config.RangeDouble(min = 0.0, max = 1.0)
         public double lightAmbient = DEFAULT_LIGHT_AMBIENT;
+
+        @Config.Comment("Включить GLSL-шейдеры ПДА (объём/блики корпуса по normal-карте и живое стекло/помехи 3D-экрана).")
+        public boolean shaders = true;
 
         @Config.Comment("Сдвиг картинки по горизонтали (доля экрана, вправо положительно).")
         @Config.RangeDouble(min = -1.0, max = 1.0)

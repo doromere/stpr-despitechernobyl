@@ -25,6 +25,7 @@ public final class DialogEffect {
     private final long takeMoney;
     private final String serviceAction;
     private final String nextNodeId;
+    private final String playSceneId;
 
     private DialogEffect(Builder b) {
         this.setFlags = Collections.unmodifiableList(new ArrayList<>(b.setFlags));
@@ -41,6 +42,7 @@ public final class DialogEffect {
         this.takeMoney = Math.max(0L, b.takeMoney);
         this.serviceAction = norm(b.serviceAction);
         this.nextNodeId = norm(b.nextNodeId);
+        this.playSceneId = norm(b.playSceneId);
     }
 
     private static String norm(String raw) {
@@ -103,6 +105,10 @@ public final class DialogEffect {
         return nextNodeId;
     }
 
+    public String getPlaySceneId() {
+        return playSceneId;
+    }
+
     public static final class Builder {
         private final List<String> setFlags = new ArrayList<>();
         private final List<String> clearFlags = new ArrayList<>();
@@ -118,6 +124,7 @@ public final class DialogEffect {
         private long takeMoney = 0L;
         private String serviceAction = "";
         private String nextNodeId = "";
+        private String playSceneId = "";
 
         public Builder setFlags(List<String> list) {
             this.setFlags.clear();
@@ -180,6 +187,11 @@ public final class DialogEffect {
 
         public Builder nextNodeId(String nextNodeId) {
             this.nextNodeId = nextNodeId;
+            return this;
+        }
+
+        public Builder playSceneId(String playSceneId) {
+            this.playSceneId = playSceneId;
             return this;
         }
 

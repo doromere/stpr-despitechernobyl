@@ -58,9 +58,11 @@ public final class ItemUseHandler {
         RadiationState toxic = PlayerToxic.of(player);
         RadiationState psi = PlayerPsi.of(player);
         RadiationState thermal = PlayerThermal.of(player);
+        ru.despitechernobyl.core.bleeding.BleedingState bleeding = ru.despitechernobyl.mc.bleeding.PlayerBleeding.of(player);
         return new PlayerNeeds(radiation == null ? 0.0 : radiation.getDose(), toxic == null ? 0.0 : toxic.getDose(),
-                psi == null ? 0.0 : psi.getDose(), thermal == null ? 0.0 : thermal.getDose(), player.getHealth(),
-                player.getMaxHealth(), player.getFoodStats().getFoodLevel());
+                psi == null ? 0.0 : psi.getDose(), thermal == null ? 0.0 : thermal.getDose(),
+                bleeding == null ? 0.0 : bleeding.getLevel(),
+                player.getHealth(), player.getMaxHealth(), player.getFoodStats().getFoodLevel());
     }
 
     /** Начать применение предмета {@code spec} (он должен лежать в рюкзаке). Тихо игнорируется, если нечего лечить или уже идёт другое применение. */
@@ -121,6 +123,10 @@ public final class ItemUseHandler {
         if (profile.getThermalCure() > 0.0 && thermal != null) {
             ItemUse.applyThermalEffect(use.getSpec(), thermal);
         }
+        ru.despitechernobyl.core.bleeding.BleedingState bleeding = ru.despitechernobyl.mc.bleeding.PlayerBleeding.of(player);
+        if (profile.getBleedCure() > 0.0 && bleeding != null) {
+            ItemUse.applyBleedingEffect(use.getSpec(), bleeding);
+        }
         if (profile.getHeal() > 0.0) {
             ITEM_HEALING = true;
             try {
@@ -137,13 +143,15 @@ public final class ItemUseHandler {
         ToxicSync.send(player);
         PsiSync.send(player);
         ThermalSync.send(player);
+        ru.despitechernobyl.mc.bleeding.BleedingSync.send(player);
     }
 
     @SubscribeEvent
     public static void onHurt(LivingHurtEvent event) {
-        // урон от самой радиации не должен срывать применение антирада (им как раз лечатся от неё)
+        // урон от самой радиации и кровотечения не должен срывать применение антирада или бинта
         if (event.getSource() == RadiationDamageHandler.SOURCE || event.getSource() == ToxicDamageHandler.SOURCE
-                || event.getSource() == PsiDamageHandler.SOURCE || event.getSource() == ThermalDamageHandler.SOURCE) {
+                || event.getSource() == PsiDamageHandler.SOURCE || event.getSource() == ThermalDamageHandler.SOURCE
+                || event.getSource() == ru.despitechernobyl.mc.bleeding.BleedingHandler.SOURCE) {
             return;
         }
         if (event.getEntityLiving() instanceof EntityPlayerMP && event.getAmount() > 0.0F) {

@@ -16,9 +16,9 @@ public class StashGridTest {
     @Test
     public void defaultStashDimensionsAndWeightLimitAre450Kg() {
         InventoryGrid stash = StashDefaults.createGrid(StashDefaults.GRID_ROWS, StashDefaults.DEFAULT_MAX_WEIGHT);
-        assertEquals(9, stash.getWidth());
+        assertEquals(8, stash.getWidth());
         assertEquals(36, stash.getHeight());
-        assertEquals(324, stash.freeCells());
+        assertEquals(288, stash.freeCells());
         assertTrue(stash.hasWeightLimit());
         assertEquals(450.0, stash.getMaxWeight(), 0.001);
         assertEquals(450.0, stash.remainingWeight(), 0.001);
@@ -57,7 +57,7 @@ public class StashGridTest {
         // copy() сохраняет предел веса для клиентского предпросмотра
         InventoryGrid copy = stash.copy();
         assertEquals(450.0, copy.getMaxWeight(), 0.001);
-        assertFalse(copy.place(AMMO, 1, 8, 35, false));
+        assertFalse(copy.place(AMMO, 1, 7, 35, false));
     }
 
     @Test
@@ -67,7 +67,7 @@ public class StashGridTest {
         stash.add(CRATE_PART, 9); // 450 кг
 
         byte[] encoded = GridCodec.encode(stash);
-        InventoryGrid lowered = GridCodec.decode(encoded, 9, 36, 200.0, catalog);
+        InventoryGrid lowered = GridCodec.decode(encoded, 8, 36, 200.0, catalog);
         assertEquals(450.0, lowered.totalWeight(), 0.001);
         assertEquals(9, lowered.totalCount(CRATE_PART.getId()));
         // Добавить ещё нельзя, пока перевес не снят
